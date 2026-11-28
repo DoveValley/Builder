@@ -212,6 +212,11 @@ function lpc_admin_nav_items(): array {
         // amounts to once built.
         $items[] = ['key' => 'pluscities_niche_info', 'href' => 'pluscities_niche_info.php', 'label' => 'Niche Information',
             'icon' => '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'];
+        // Block-first view/edit of the same family pool data Niche Library edits
+        // family-first — 2026-11-28, closing a real gap: editing block membership
+        // meant typing slugs into a free-text field with no visible catalog.
+        $items[] = ['key' => 'pluscities_blocks', 'href' => 'pluscities_blocks.php', 'label' => 'Block Library',
+            'icon' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'];
         // "Demo Sites" (lpc_demo_sites.php) removed 2026-11-23 (LPC Stage 3,
         // final step) — it only ever rehearsed the old LPC delivery
         // mechanism. The demo-sites box, its WordPress installs, and the SSH
