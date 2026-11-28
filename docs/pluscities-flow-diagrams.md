@@ -51,8 +51,8 @@ input.*
 │    blocks_off[]  ·  service_blocks_off[]                              │
 │                                                                        │
 │  NICHE-WIDE shared content (same for every service/city in the niche): │
-│    niche_table · climate_chart_ids[] · safety_toolkit_items[] ·       │
-│    trust_bar_items[] · image_slots[]                                  │
+│    niche_table · climate_chart_ids[] · wants_soil_snapshot ·          │
+│    safety_toolkit_items[] · trust_bar_items[] · image_slots[]         │
 │                                                                        │
 │  SERVICES — the keyword backbone:                                      │
 │    services[] = [{ slug, label, primary_keyword,                      │
@@ -84,9 +84,12 @@ input.*
 │     cost_factors, why_choose_us, … — shown to the agency split into     │
 │     Recommended (the family's happy-path picks, pre-checked) and       │
 │     Optional (everything else), not one flat list (added 2026-11-26)  │
-│  4. FURNITURE (unconditional, keyed city_id[+niche_id], not a pick):   │
-│     trust_bar → City Info + Area Map → Housing Chart → Climate         │
-│     Chart(s) → … → safety_toolkit                                      │
+│  4. FURNITURE (keyed city_id[+niche_id], not a pick):                  │
+│     trust_bar → City Info + Area Map + Soil Snapshot → Housing Chart   │
+│     → Climate Chart(s) → … → safety_toolkit                            │
+│     Most are unconditional or pool-block-gated; Soil Snapshot          │
+│     (2026-11-28) is the first gated per NICHE (wants_soil_snapshot),   │
+│     narrower than family-level — on today only for foundation-repair.  │
 │  PLUS: niche_data_table renders niche.niche_table — same table on      │
 │     every service's pages in that niche (the thing the 2026-11-26      │
 │     mismatch sweep fixed — see §2.3a)                                  │
@@ -168,8 +171,8 @@ STEP 7 — CONTENT GENERATION, per block
 STEP 8 — RENDER (production)
   admin/pluscities_sync.php
   → blocks rendered in stored position order, PLUS furniture spliced in at fixed points:
-    service_area → City Info + Area Map · housing_stock → Housing Chart ·
-    climate_data → Climate Chart(s)
+    service_area → City Info + Area Map + Soil Snapshot (niche-gated, wants_soil_snapshot) ·
+    housing_stock → Housing Chart · climate_data → Climate Chart(s)
                               │
                               ▼
 STEP 9 — LIVE PAGE

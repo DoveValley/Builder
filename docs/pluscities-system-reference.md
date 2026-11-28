@@ -561,12 +561,58 @@ already covered indirectly once those are editable here); Climate Chart has a se
 `climate_chart_ids[]`, picking which specific chart types. Building one honest checkbox grid across all
 three shapes would mean either faking uniformity that doesn't exist, or quietly deciding some of
 today's always-on furniture should become optional — a real design decision, not a UI task, left for
-whenever there's an actual reason to make one of those pieces niche-optional (e.g. the planned soil/
-pier-depth furniture block for `foundation-repair`, scoped in conversation but not yet built).
+whenever there's an actual reason to make one of those pieces niche-optional. (The soil/pier-depth
+furniture block discussed in that same conversation has since been built — see §2.3g below — and
+turned out to prove the point: it's the first furniture piece gated NARROWER than family-level,
+opt-in per NICHE, not something a family-wide checkbox grid could have expressed anyway.)
 
 Verified before shipping: a dry run of the save logic against the real `home-trades` family data
 (resubmitting its own current state) round-tripped byte-identical to what's on disk — confirms the
 computation can't silently drop or duplicate anything before it's ever pointed at a real write.
+
+### 2.3g Soil & Foundation Snapshot — the 5th furniture piece, and the 1st gated per-niche not per-family, 2026-11-28
+
+Real USDA Soil Data Access (SDA) lookup per city — point in (a city's own lat/lng, already on file),
+shrink-swell risk classification out (Low/Moderate/High, the standard NRCS linear-extensibility
+bucketing: LEP < 3% / 3-6% / > 6%), rendered as a text/table card right after the Area Map. New module
+`admin/infra/lib/soil_data.php` (one module per external service, per CLAUDE.md) — confirmed live
+against the same 5 real DFW cities validated earlier in the same research conversation (Highland
+Village/Corinth: moderate risk, 42-50% clay, the `Birome-Rayex-Aubrey complex`; Flower Mound: low risk,
+8-25% clay, `Gasil fine sandy loam` — real, meaningfully different results ~8 miles apart, not a flat
+regional answer).
+
+**No new caching mechanism** — unlike the 4 image-based furniture pieces (which each rasterize an
+SVG→webp), this is a handful of real numbers, so it reuses the EXISTING generic dataset cache
+(`pluscities_dataset_get()`, §2.1/§3.4, already caching Census ACS and NOAA data by `(city_id,
+provider)`) via one new `provider === 'soil_sda'` branch — the whole cache layer is one new `elseif`,
+not a new table or new file plumbing.
+
+**Gated per NICHE, not per family** — a real first for this engine's furniture. Every other furniture
+piece is either universal (Area Map, City Info, Safety Toolkit) or gated on a POOL BLOCK's membership
+(Housing Snapshot ← `housing_stock`, Climate Chart ← `climate_data`), which is itself a family-level
+decision. The soil snapshot's new `wants_soil_snapshot` niche field (`pluscities_niche_defaults()`,
+same opt-in shape as `climate_chart_ids`) is set directly on ONE niche (`foundation-repair`), with
+every other niche — including its own family-mates `hvac`/`water-damage-restoration` under
+home-trades — defaulting to `false`. Pure data, no code path checks `niche_id` by name anywhere;
+turning it on for a future niche is a one-field change, not a code change — confirmed directly when
+Scott asked "is this currently only foundation-repair, just a notation, no coding guardrails" and the
+answer, checked against the real code, was yes on both counts.
+
+**Real bug caught live, before it ever reached a page**: `pluscities_niche_resolved()` explicitly
+whitelists which niche fields it passes through into its return array (one line per field — it's not a
+generic merge). The new `wants_soil_snapshot` field wasn't added to that whitelist at first, so the
+resolved niche read it as unset even though the blueprint file genuinely had it set `true` — caught
+immediately because the real backfill against real cities failed (`{"ok":false}` for all 3), not
+silently. Fixed by adding the one missing line; same class of bug `climate_chart_ids` would have hit if
+that field were ever added without updating this same whitelist.
+
+**Real caching gotcha found live, same session**: after fixing the bug above and backfilling, the CSS
+for the new section (`includes/pluscities_writer.php`'s `pluscities_page_style_css()`) didn't show up
+on the real published page on the first check — not a bug in the CSS itself, but because the WP
+Delivery plugin caches fetched page content in a WordPress transient keyed off `site_rev`, and the
+`site_rev` bump had happened BEFORE the CSS was written, so the cached copy predated it. A second
+`site_rev` bump (content and styling both need one, not just content) resolved it — confirmed the
+amber "Moderate" badge on Highland Village's real page and the green "Low" badge on Flower Mound's.
 
 ### 2.4 Block `content_json` shapes, by classification
 

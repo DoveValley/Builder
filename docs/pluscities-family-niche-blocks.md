@@ -102,7 +102,10 @@ never two.
    only narrow its family's pool, never add to it).
 4. **Furniture** — rendered unconditionally, outside the pick system entirely (Safety Toolkit,
    Area Map, Housing/Climate charts). Gated on whether the niche carries the underlying data for
-   it (e.g. `climate_chart_ids`), not on family membership or a page-builder's checkbox.
+   it (e.g. `climate_chart_ids`), not on family membership or a page-builder's checkbox. The 5th
+   piece, Soil & Foundation Snapshot (`wants_soil_snapshot`, 2026-11-28, true only on
+   `foundation-repair`), is the clearest example of this — gated purely per niche, not even shared
+   by its own family-mates (`hvac`/`water-damage-restoration` don't have it either).
 
 The real merge happens in `pluscities_niche_resolved()`
 (`includes/pluscities_niche_library.php:389`):

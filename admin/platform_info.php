@@ -246,6 +246,14 @@ function platform_info_roadmap_data(): array {
             ],
         ],
         [
+            'title' => 'Soil & Foundation Snapshot: 5th furniture piece, real USDA data (2026-11-28)',
+            'rows' => [
+                ['cap' => 'Soil & Foundation Snapshot furniture, live on foundation-repair pages', 'roles' => 'n/a', 'status' => 'complete',
+                 'simple' => 'Foundation-repair pages now show a real card with the actual soil type and shrink-swell risk (the real cause of most foundation problems) for that specific city, pulled from a real federal government soil survey — not generic text. Two nearby Texas cities tested live came back genuinely different (one moderate risk, one low), so this is real differentiation page to page, not a templated filler.',
+                 'detail' => "New admin/infra/lib/soil_data.php (USDA Soil Data Access API), new includes/pluscities_soil_snapshot.php (generate/render split, same discipline as every other furniture piece). No new caching mechanism — reuses the existing generic dataset cache (pluscities_dataset_get(), already caching Census/NOAA data) via one new provider branch, since this is a handful of real numbers, not an image to rasterize like the other 4 furniture pieces. Gated via a new wants_soil_snapshot niche field, true only on foundation-repair — the first furniture piece gated per NICHE rather than per family or via a pool-block pick. 2 real bugs caught live before reaching a real page: pluscities_niche_resolved() hadn't been updated to pass the new field through (an explicit whitelist, not a generic merge) — found because the real backfill failed outright, not silently; and the new CSS didn't show on the real site until a second site_rev bump, since the WP plugin's fetch cache had already been primed by the content-only bump that came first."],
+            ],
+        ],
+        [
             'title' => 'Role model & permissions',
             'rows' => [
                 ['cap' => '5-role model (Platform Admin / Agency Admin / Agency Editor / Client Approver / Client Viewer)', 'roles' => 'All', 'status' => 'todo', 'gate' => 'retain', 'effort' => 'major',

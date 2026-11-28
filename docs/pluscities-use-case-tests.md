@@ -1782,4 +1782,38 @@ toggle-and-revert test against real family data — a family change affects ever
 simultaneously (med-spa alone has `lumina-med-spa.json` live), so the dry-run-against-real-data +
 render-logic verification was judged sufficient without risking a live write for a UI smoke test.
 
-**Artifacts**: `55be1222`, pushed.
+**Artifacts**: `55be1222` (code), `c1a8481e` (docs sync), pushed.
+
+## UC35, 2026-11-28 — Soil & Foundation Snapshot shipped: the 5th furniture piece, the 1st gated
+per-niche not per-family, built on the scope locked in conversation — ✅ PASS
+
+Built exactly to the scope agreed across several turns of design conversation before any code: a real
+USDA Soil Data Access lookup per city, reusing the existing generic dataset cache (one new
+`soil_sda` provider branch, no new table), same generate/render split as every other furniture piece,
+gated via a new niche-level `wants_soil_snapshot` field (same opt-in shape as `climate_chart_ids`).
+
+**Verified against real data, not assumed**: ran it live for the 3 real cities already under
+`cornerstone-foundation-repair` — Highland Village and Corinth correctly classified "Moderate"
+(42-50% clay, `Birome-Rayex-Aubrey complex`), Flower Mound correctly classified "Low" (8-25% clay,
+`Gasil fine sandy loam`) — the exact same real variance found during the earlier live SDA research in
+this same conversation, now actually driving real published pages instead of just a research finding.
+
+**2 real bugs caught live, both by actually running the thing, not by review:**
+1. `pluscities_niche_resolved()` explicitly whitelists which niche fields pass through — the new
+   `wants_soil_snapshot` field wasn't added to that list, so the resolved niche read it as unset even
+   though the blueprint file had it set `true`. Caught because the real backfill against the 3 real
+   cities failed outright (`{"ok":false}` x3), not silently — fixed by adding the one missing line,
+   re-ran, all 3 succeeded.
+2. The new section's CSS didn't appear on the real published page on first check. Not a CSS bug — the
+   WP Delivery plugin caches fetched page content in a transient keyed off `site_rev`, and that rev had
+   already been bumped (for the content) before the CSS was written, so the cached copy predated it. A
+   second `site_rev` bump fixed it — confirmed real: amber "Moderate" badge live on Highland Village's
+   page, green "Low" badge live on Flower Mound's.
+
+**Scott confirmed the scoping explicitly, post-build**: asked directly whether this is "currently only
+identified as a foundation-repair block... just a notation, no coding guardrails" — checked against the
+real code and confirmed yes on both: `wants_soil_snapshot` defaults `false` for every niche, is `true`
+only on `foundation-repair`'s own blueprint, and nothing in the render path checks `niche_id` by name —
+turning it on elsewhere is a one-field change, not a code change.
+
+**Artifacts**: `778cdd8f`, pushed.

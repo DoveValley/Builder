@@ -18,6 +18,13 @@ every page it creates automatically, with no inline picker at all — see `docs/
 reference.md` §3.2a. Everything in this section is now
 the real behavior, not a target to build toward. This is the one section to build against — everything
 below it in this doc is the rationale/history that produced these numbers, kept for context, not a
+
+**Note, 2026-11-28**: every "N furniture pieces" count below assumes a niche WITHOUT the new Soil &
+Foundation Snapshot (`wants_soil_snapshot`, `docs/pluscities-system-reference.md` §2.3g) — that piece
+is gated per NICHE, not per family, so it doesn't change any family's generic count here. Today it
+applies to exactly one real niche, `foundation-repair` (home-trades), which would show 8 furniture
+pieces, not home-trades' documented 7 — `hvac`/`water-damage-restoration`, the family's other real
+niches, are still accurately 7.
 second source of truth. "Default" means ships on every new page automatically (spine + always-on +
 the pre-selected happy-path picks); "Optional" means still in the family's pool and swappable in, just
 not pre-checked. Word targets are prose only (spine + always-on + default picks) and exclude furniture
