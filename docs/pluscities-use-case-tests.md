@@ -1743,7 +1743,43 @@ correct title/content), the hub page, and the floating "All Service Areas" pill 
 on the homepage — plus a genuine `last_seen_at` check-in recorded on the client record, not just a
 static render.
 
-**Artifacts**: not yet committed as of this writing — check `git log` for whether `niche_blueprints/
-foundation-repair.json`, `niche_default_images/foundation-repair/hero.png`,
-`pluscities_clients/cornerstone-foundation-repair.json`, `includes/wp_builder.php`'s `$theme` param,
-and this doc sync have landed.
+**Artifacts**: `5ed04e6a`, pushed.
+
+## UC34, 2026-11-28 — Block Library shipped: a block-first editing screen for the same family pool data
+Niche Library already edits, with spine/furniture shown but deliberately left read-only — ✅ PASS
+
+Scott: "there must be a page somewhere in the system for looking at the blocks and editing blocks" —
+confirmed there wasn't, beyond a read-only catalog (the "City Page" platform-info tab) and an indirect,
+free-text, family-first editor (Niche Library's own form, no visible catalog next to the input).
+
+Walked the scope question conversationally before building anything: should this cover furniture too,
+since it's "the same kind of thing" conceptually? Answered concretely, not just by feel — furniture
+pieces don't share one storage shape the way pool blocks do (Area Map/City Info/Safety Toolkit render
+unconditionally; Housing Snapshot/Climate Chart piggyback on the `housing_stock`/`climate_data` pool
+blocks rather than having an independent toggle; Climate Chart has a second `climate_chart_ids[]` layer
+on top) — building one checkbox grid across all of that would mean either faking uniformity or quietly
+deciding some always-on furniture should become optional, a real design decision not to make
+incidentally inside a UI build. Scoped to Spine (shown, read-only, universal) + Pool (shown, editable)
++ Furniture (shown, read-only, with an explicit per-piece note on why), not Pool alone and not
+everything.
+
+**Built**: `admin/pluscities_blocks.php` (`super_admin`, Build Tools nav, next to Niche Library) + 
+`admin/pluscities_blocks_save.php`. One row per block (18 pool blocks, reusing the real existing
+catalog, not a new one), one checkbox per family. Save writes the FULL family record back through
+`pluscities_family_save()`, not a partial array (that function deep-merges against blank defaults, not
+against what's on disk — a partial submit would have silently blanked `label`/`compliance_preset`/etc.,
+same footgun `pluscities_niches_save.php`'s own `save_family` action already has to avoid). Unchecking a
+block also strips it from that family's always-on/happy-path lists if present, so there's no stale
+"always on" entry left pointing at a block no longer in the pool.
+
+**Verified before ever pointing it at a real write**: a dry run of the save computation against the
+real `home-trades` family — resubmitted its own current state, confirmed the result round-tripped
+byte-identical to what's actually on disk — then separately verified the page's full render-prep logic
+directly (all 4 families loading, all 18 blocks' checkbox state matching documented reality, e.g.
+`medical-wellness` correctly showing only 3 of 9 city blocks checked). Confirmed the live page returns
+a clean redirect (not a fatal error) when hit unauthenticated. Deliberately did NOT do a live
+toggle-and-revert test against real family data — a family change affects every real client under it
+simultaneously (med-spa alone has `lumina-med-spa.json` live), so the dry-run-against-real-data +
+render-logic verification was judged sufficient without risking a live write for a UI smoke test.
+
+**Artifacts**: `55be1222`, pushed.

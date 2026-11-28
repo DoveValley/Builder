@@ -533,6 +533,41 @@ both working. Separately, `wpb_create_site()` (WP Builder, not PlusCities) gaine
 parameter — previously hardcoded to `'astra'` — so a second theme (GeneratePress) could be used without
 another hardcoded literal; defaults to `'astra'`, zero behavior change for every existing caller.
 
+### 2.3f Block Library — a block-first editing screen, added 2026-11-28
+
+New `admin/pluscities_blocks.php` (`super_admin` only, "Build Tools" nav, next to Niche Library). Same
+underlying data as the Niche Library family form's `default_city_blocks`/`default_service_blocks`
+fields — this doesn't add a new storage mechanism, it's a second, block-first VIEW onto the exact same
+family arrays, built because the only existing way to edit pool membership was a free-text comma-
+separated field with no visible catalog next to it. Reads `includes/pluscities_block_catalog.php`
+(the same source the agency-facing Add Page/New Client pickers already use) as its row source, so it
+can't show a block that doesn't actually exist. One row per block, one checkbox per family; saving
+writes the full family record back through `pluscities_family_save()` (never a partial array — that
+function deep-merges against blank defaults, not against what's on disk, so a partial submit would
+silently blank out unrelated fields like `label`/`compliance_preset`). Unchecking a block also strips
+it from that family's `always_city_blocks`/`happy_path_city_blocks` (and the service-side equivalents)
+if present, so there's never a stale "always-on" entry pointing at a block no longer in the pool.
+
+**Deliberately scoped to pool-block MEMBERSHIP only** — not always-on/happy-path ranking, which stays
+on Niche Library's own form; changing always-on status is a bigger decision (forces a block onto every
+page in the family) than a simple available/not-available toggle, so it wasn't folded in.
+
+**Spine and furniture are shown but not editable here, by explicit decision, not an oversight.** Spine
+is trivial (universal, nothing to toggle). Furniture was the real scoping question — it doesn't share
+one storage shape the way pool blocks do: Area Map/City Info/Safety Toolkit render unconditionally on
+every page regardless of niche; Housing Snapshot and Climate Chart aren't independently toggled at all,
+they piggyback on whether the `housing_stock`/`climate_data` POOL blocks are present (so they're
+already covered indirectly once those are editable here); Climate Chart has a second layer on top,
+`climate_chart_ids[]`, picking which specific chart types. Building one honest checkbox grid across all
+three shapes would mean either faking uniformity that doesn't exist, or quietly deciding some of
+today's always-on furniture should become optional — a real design decision, not a UI task, left for
+whenever there's an actual reason to make one of those pieces niche-optional (e.g. the planned soil/
+pier-depth furniture block for `foundation-repair`, scoped in conversation but not yet built).
+
+Verified before shipping: a dry run of the save logic against the real `home-trades` family data
+(resubmitting its own current state) round-tripped byte-identical to what's on disk — confirms the
+computation can't silently drop or duplicate anything before it's ever pointed at a real write.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:

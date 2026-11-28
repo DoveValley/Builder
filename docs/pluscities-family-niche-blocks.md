@@ -4,6 +4,13 @@ How the Niche Library decides what's on a page, and exactly where that decision 
 Niche Library's job and starts being a client's. Written 2026-11-26, verified directly against
 the real code and the real family/niche files on disk — not the original design spec.
 
+**Update, 2026-11-28**: every block-pool membership fact in this doc can now also be viewed and edited
+block-first, not just family-first — the new **Block Library** admin screen (`admin/pluscities_
+blocks.php`, Build Tools nav, `super_admin` only) lists every block type with a checkbox per family,
+reading/writing the exact same `default_city_blocks`/`default_service_blocks` arrays described below.
+It's a second view onto this same data, not a second source of truth. Scoped to pool membership only —
+always-on/happy-path status is still edited on the Niche Library family form this doc describes.
+
 ## What a family is
 
 A **family** is a fixed, hand-authored grouping of niches that share one block template —

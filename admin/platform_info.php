@@ -238,6 +238,14 @@ function platform_info_roadmap_data(): array {
             ],
         ],
         [
+            'title' => 'Block Library: a block-first editing screen (2026-11-28)',
+            'rows' => [
+                ['cap' => 'Block Library — view and edit which families a block belongs to, from the block\'s own side', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'Until now, the only way to change which content blocks a business type can use was a plain text box where you had to type the exact internal name of each block, with no list to check against. Now there\'s a real screen listing every block with a checkbox per business-type family — check or uncheck instead of typing.',
+                 'detail' => "New admin/pluscities_blocks.php, super_admin only, Build Tools nav next to Niche Library. Not a new data model — it edits the exact same family default_city_blocks/default_service_blocks arrays Niche Library already does, just block-first instead of family-first, reading the real existing catalog (includes/pluscities_block_catalog.php, the same source the agency-facing pickers use) as its row source. Scoped deliberately to pool-block MEMBERSHIP only, not always-on/happy-path ranking (stays on Niche Library's form — a bigger decision than a simple toggle). Spine shown read-only (universal, nothing to toggle). Furniture shown read-only with an explicit per-piece reason why: Area Map/City Info/Safety Toolkit render unconditionally regardless of niche; Housing Snapshot/Climate Chart aren't independently toggled, they piggyback on the housing_stock/climate_data pool blocks (already covered indirectly); Climate Chart has a second climate_chart_ids[] layer on top. Verified via a dry run against real home-trades family data (resubmitting its current state round-tripped byte-identical) and direct render-logic checks (all 4 families, 18 blocks, matching documented pool membership) before ever pointing it at a real write — deliberately did not do a live toggle-and-revert test, since a family change affects every real client under it at once."],
+            ],
+        ],
+        [
             'title' => 'Role model & permissions',
             'rows' => [
                 ['cap' => '5-role model (Platform Admin / Agency Admin / Agency Editor / Client Approver / Client Viewer)', 'roles' => 'All', 'status' => 'todo', 'gate' => 'retain', 'effort' => 'major',
