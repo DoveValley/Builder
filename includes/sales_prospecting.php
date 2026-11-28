@@ -45,6 +45,10 @@ const SALES_AHREFS_RATE_DELAY_US = 1100000; // ~1.1s between calls — Ahrefs' d
 // cost estimate as a low/high range, not billed from here.
 const SALES_COST_PER_CITY_SEARCH      = 0.01;
 const SALES_COST_PER_DOMAIN_RANK_CALL = 0.0005;
+// Real, published price (not a placeholder like the two above) — confirmed on
+// DataForSEO's own serp/google/maps/live/advanced docs 2026-11-27: billed per SERP
+// containing up to 100 results.
+const SALES_COST_PER_MAPS_SERP_100    = 0.002;
 
 function sales_runs_dir(): string { return BASE_DIR . '/sales_runs'; }
 function sales_state_dir(): string { return BASE_DIR . '/admin/infra/state'; }
@@ -93,8 +97,28 @@ function sales_db(): PDO
     if (!in_array('office_cities', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN office_cities TEXT DEFAULT ""');
     }
+    // The literal keyword a keyword-GROUP search actually used to find this lead — blank
+    // for category searches and for leads found before keyword groups existed. The
+    // `niche` column itself stays the stable GROUP NAME (or category slug) either way, so
+    // filtering/grouping by niche keeps working the same regardless of which specific
+    // phrasing turned up a given business.
+    if (!in_array('niche_keyword', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN niche_keyword TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
+    // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
+    // a growing list of free-text phrases that all roll up under it, for niches with no
+    // real DataForSEO/GMB category (sales_category_exists() returns false for them) — the
+    // keyword equivalent of a category slug, so re-running under the same name later
+    // still buckets together in the leads table instead of fragmenting by exact phrasing.
+    $db->exec('CREATE TABLE IF NOT EXISTS sales_keyword_groups (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT UNIQUE NOT NULL,
+        keywords    TEXT NOT NULL DEFAULT "[]",
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    )');
     // A durable ledger of REAL spend, not an estimate — DataForSEO reports its own
     // per-call dollar cost directly (infra_kw_dfs_interpret()'s 'cost'); Ahrefs
     // reports no dollar figure, only API units consumed per call (the
@@ -345,6 +369,113 @@ function sales_category_label(string $slug): string
     return ucwords(str_replace('_', ' ', $slug));
 }
 
+/* ----------------------------------------------------------- keyword groups */
+
+function sales_keyword_group_row_out(array $row): array
+{
+    $keywords = json_decode((string) $row['keywords'], true);
+    $row['keywords'] = is_array($keywords) ? array_values($keywords) : [];
+    return $row;
+}
+
+/**
+ * Gives every PRE-EXISTING free-text niche (searches run before keyword groups
+ * existed, or before this backfill was added) its own group row, so it behaves
+ * like a group going forward — shows up in the datalist, accepts new keywords
+ * under the same name — instead of being invisible to this feature just because
+ * it predates it. Idempotent (INSERT OR IGNORE + a per-request guard), cheap
+ * (one DISTINCT query over sales_prospects, not called from any hot path).
+ */
+function sales_keyword_groups_backfill(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true; // set BEFORE doing the work — sales_keyword_group_find() below must not recurse into this
+    $niches = sales_db()->query('SELECT DISTINCT niche FROM sales_prospects WHERE niche != ""')->fetchAll(PDO::FETCH_COLUMN);
+    $now = gmdate('c');
+    $ins = sales_db()->prepare('INSERT OR IGNORE INTO sales_keyword_groups (name, keywords, created_at, updated_at) VALUES (?, ?, ?, ?)');
+    foreach ($niches as $n) {
+        if (sales_category_exists($n)) continue;      // a real DataForSEO category, not a keyword group
+        if (sales_keyword_group_find($n)) continue;    // already has a group row
+        $ins->execute([$n, json_encode([$n]), $now, $now]);
+    }
+}
+
+/** Every saved keyword group, for the "existing group names" datalist. */
+function sales_keyword_groups_list(): array
+{
+    sales_keyword_groups_backfill();
+    $rows = sales_db()->query('SELECT * FROM sales_keyword_groups ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+    return array_map('sales_keyword_group_row_out', $rows);
+}
+
+/** Case-insensitive — group names are typed into the same free-text field as categories. */
+function sales_keyword_group_find(string $name): ?array
+{
+    sales_keyword_groups_backfill();
+    $stmt = sales_db()->prepare('SELECT * FROM sales_keyword_groups WHERE LOWER(name) = LOWER(?)');
+    $stmt->execute([trim($name)]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ? sales_keyword_group_row_out($row) : null;
+}
+
+/**
+ * Finds-or-creates a group by name, then appends $keyword to its list if it's new
+ * (case-insensitive dedupe) — the "typing a new keyword under this group auto-saves
+ * it for next time" behavior. Always returns the group's current full row.
+ */
+function sales_keyword_group_touch(string $name, string $keyword): array
+{
+    $name = trim($name);
+    $keyword = trim($keyword);
+    $db = sales_db();
+    $now = gmdate('c');
+    $group = sales_keyword_group_find($name);
+    if (!$group) {
+        $db->prepare('INSERT INTO sales_keyword_groups (name, keywords, created_at, updated_at) VALUES (?, ?, ?, ?)')
+            ->execute([$name, json_encode($keyword !== '' ? [$keyword] : []), $now, $now]);
+        return sales_keyword_group_find($name);
+    }
+    $keywords = $group['keywords'];
+    $already = false;
+    foreach ($keywords as $k) { if (strtolower($k) === strtolower($keyword)) { $already = true; break; } }
+    if ($keyword !== '' && !$already) {
+        $keywords[] = $keyword;
+        $db->prepare('UPDATE sales_keyword_groups SET keywords = ?, updated_at = ? WHERE id = ?')
+            ->execute([json_encode($keywords), $now, $group['id']]);
+        $group['keywords'] = $keywords;
+        $group['updated_at'] = $now;
+    }
+    return $group;
+}
+
+/**
+ * Resolves the New Search form's niche inputs into everything the launcher and CLI
+ * worker need, in one place — category mode is unchanged from before keyword groups
+ * existed; keyword-group mode finds-or-creates the named group and auto-saves the
+ * typed keyword into it (sales_keyword_group_touch()).
+ * @return array{is_category:bool,niche_label:string,search_term:string,niche_keyword:string,error:string}
+ */
+function sales_resolve_niche_selection(string $nicheInput, string $keywordInput): array
+{
+    $nicheInput = trim($nicheInput);
+    if ($nicheInput === '') {
+        return ['is_category' => false, 'niche_label' => '', 'search_term' => '', 'niche_keyword' => '', 'error' => 'Enter a business category or keyword group.'];
+    }
+    if (sales_category_exists($nicheInput)) {
+        return ['is_category' => true, 'niche_label' => $nicheInput, 'search_term' => $nicheInput, 'niche_keyword' => '', 'error' => ''];
+    }
+    $keyword = trim($keywordInput) !== '' ? trim($keywordInput) : $nicheInput;
+    $group = sales_keyword_group_touch($nicheInput, $keyword);
+    return [
+        'is_category'   => false,
+        'niche_label'   => $group['name'],
+        'search_term'   => $keyword,
+        'niche_keyword' => $keyword,
+        'error'         => '',
+    ];
+}
+
 /* --------------------------------------------------------------- DataForSEO */
 
 /** One category search near one lat/lng. $lat/$lng are the plain decimal strings fleet.db's cities table already stores. */
@@ -368,6 +499,61 @@ function sales_dataforseo_business_search(array $c, string $niche, bool $isCateg
     ];
     $task[$isCategory ? 'categories' : 'title'] = $isCategory ? [$niche] : $niche;
     $r = infra_kw_dfs_post($c, 'business_data/business_listings/search/live', $task);
+    $cost = (float) ($r['cost'] ?? 0);
+    if (!$r['ok']) return ['ok' => false, 'msg' => $r['msg'], 'items' => [], 'cost' => $cost];
+    $items = $r['result'];
+    if (isset($items[0]['items']) && is_array($items[0]['items'])) $items = $items[0]['items'];
+    return ['ok' => true, 'msg' => '', 'items' => $items, 'cost' => $cost];
+}
+
+/**
+ * Keyword-GROUP searches use THIS endpoint, not sales_dataforseo_business_search()'s
+ * `title` field — confirmed against DataForSEO's own docs 2026-11-27: `title` on
+ * business_listings/search is a literal filter on the business's own LISTING NAME,
+ * querying DataForSEO's indexed snapshot of Maps data, not a live search. A real
+ * business like "WebFX" or "SmartSites" never matches a title filter of "digital
+ * marketing agency" even though Google Maps itself would surface it for that exact
+ * search — which is why a keyword search was returning a small fraction of what
+ * typing the same phrase into Google Maps shows. serp/google/maps/live/advanced is
+ * DataForSEO's actual live Google Maps SERP scrape for a keyword — what Scott is
+ * comparing against when he says "I go onto Google Maps and type X."
+ *
+ * This endpoint takes a zoom LEVEL (3-21), not a radius in km, for its
+ * location_coordinate (unlike business_listings/search's lat,lng,radius_km) —
+ * sales_radius_km_to_zoom() is a documented bucket-approximation, not an exact
+ * conversion (Google's zoom-to-ground-distance relationship depends on viewport
+ * size and latitude, neither of which DataForSEO's crawler publishes), same
+ * "close enough for this tool's purpose" spirit as sales_resolve_cities()'s
+ * population-ranked-city stand-in for a real CBSA/metro table.
+ *
+ * Response item field names (title/domain/url/phone/rating.value/rating.votes_count)
+ * are IDENTICAL to business_listings/search's, confirmed against DataForSEO's docs —
+ * the CLI worker's existing item-parsing loop needs no changes for this item shape.
+ */
+function sales_radius_km_to_zoom(float $radiusKm): int
+{
+    if ($radiusKm <= 2)   return 15;
+    if ($radiusKm <= 5)   return 13;
+    if ($radiusKm <= 10)  return 12;
+    if ($radiusKm <= 20)  return 11;
+    if ($radiusKm <= 50)  return 10;
+    if ($radiusKm <= 100) return 9;
+    return 8;
+}
+
+/** @return array{ok:bool,msg:string,items:array,cost:float} same shape sales_dataforseo_business_search() returns. */
+function sales_dataforseo_maps_search(array $c, string $keyword, string $lat, string $lng, int $radiusKm, int $depth): array
+{
+    $zoom  = sales_radius_km_to_zoom($radiusKm);
+    $depth = max(1, min(700, $depth));
+    $task = [
+        'keyword'             => $keyword,
+        'location_coordinate' => $lat . ',' . $lng . ',' . $zoom . 'z',
+        'language_code'       => 'en',
+        'device'              => 'desktop',
+        'depth'               => $depth,
+    ];
+    $r = infra_kw_dfs_post($c, 'serp/google/maps/live/advanced', $task);
     $cost = (float) ($r['cost'] ?? 0);
     if (!$r['ok']) return ['ok' => false, 'msg' => $r['msg'], 'items' => [], 'cost' => $cost];
     $items = $r['result'];
@@ -586,10 +772,10 @@ function sales_prospect_exists(string $domain): bool
 function sales_insert_prospect(array $row): bool
 {
     $stmt = sales_db()->prepare('INSERT OR IGNORE INTO sales_prospects
-        (domain, website_url, business_name, phone, niche, city, state, google_rating, google_review_count,
+        (domain, website_url, business_name, phone, niche, niche_keyword, city, state, google_rating, google_review_count,
          is_wordpress, sitemap_url_count, office_cities, domain_rank, domain_rank_checked_at, status, found_run_id, found_at, last_checked_at)
         VALUES
-        (:domain, :website_url, :business_name, :phone, :niche, :city, :state, :google_rating, :google_review_count,
+        (:domain, :website_url, :business_name, :phone, :niche, :niche_keyword, :city, :state, :google_rating, :google_review_count,
          :is_wordpress, :sitemap_url_count, :office_cities, :domain_rank, :domain_rank_checked_at, \'new\', :found_run_id, :found_at, :last_checked_at)');
     $now = gmdate('c');
     $stmt->execute([
@@ -598,6 +784,7 @@ function sales_insert_prospect(array $row): bool
         ':business_name'          => $row['business_name'] ?? '',
         ':phone'                  => $row['phone'] ?? '',
         ':niche'                  => $row['niche'] ?? '',
+        ':niche_keyword'          => $row['niche_keyword'] ?? '',
         ':city'                   => $row['city'] ?? '',
         ':state'                  => $row['state'] ?? '',
         ':google_rating'          => $row['google_rating'] ?? null,
@@ -681,7 +868,7 @@ function sales_refresh_prospect(int $id): bool
     // Refresh is an explicit, one-lead-at-a-time click — always worth a rank
     // lookup too, not just when one already exists (that gate used to mean a
     // lead that never had its rank checked could never get one via Refresh;
-    // see sales_bulk_lookup_rank() for the filtered-many-at-once version).
+    // see sales_launch_rank_job() for the filtered-many-at-once version).
     require_once __DIR__ . '/../admin/infra/lib/keywords.php';
     $c = infra_kw_provider('ahrefs');
     if (!empty($c['api_key'])) {
@@ -698,45 +885,24 @@ function sales_refresh_prospect(int $id): bool
     return sales_db()->prepare('UPDATE sales_prospects SET ' . implode(', ', $sets) . ' WHERE id = :id')->execute($params);
 }
 
-/**
- * Looks up domain rank for every SAVED lead matching $filters that doesn't
- * already have one — the "found the WordPress ones, now rank them" action:
- * filter the results table (e.g. WordPress = yes), then run this over just
- * that filtered set. Ahrefs has no multi-domain batch endpoint, so this is N
- * paced calls (sales_ahrefs_bulk_rank()'s own rate-limit delay), not one.
- * @return array{ok:bool,msg:string,checked:int,updated:int}
- */
-function sales_bulk_lookup_rank(array $filters): array
-{
-    require_once __DIR__ . '/../admin/infra/lib/keywords.php';
-    $c = infra_kw_provider('ahrefs');
-    if (empty($c['api_key'])) return ['ok' => false, 'msg' => 'Ahrefs is not configured.', 'checked' => 0, 'updated' => 0];
-
-    $rows = sales_list_prospects($filters);
-    $domains = array_values(array_unique(array_column(
-        array_filter($rows, fn($r) => $r['domain_rank'] === null), 'domain'
-    )));
-    if (!$domains) return ['ok' => true, 'msg' => 'Nothing to look up — every matching lead already has a rank.', 'checked' => 0, 'updated' => 0];
-
-    $result = sales_ahrefs_bulk_rank($c, $domains);
-    sales_log_cost('', 'ahrefs', 'domain_rank', (float) $result['units_total'], 'units');
-    $upd = sales_db()->prepare('UPDATE sales_prospects SET domain_rank = :rank, domain_rank_checked_at = :checked WHERE domain = :domain');
-    $checkedAt = gmdate('c'); $updated = 0;
-    foreach ($result['ranks'] as $domain => $rank) {
-        $upd->execute([':rank' => $rank, ':checked' => $checkedAt, ':domain' => $domain]);
-        $updated += $upd->rowCount();
-    }
-    return ['ok' => true, 'msg' => '', 'checked' => count($domains), 'updated' => $updated];
-}
-
 /* -------------------------------------------------------------- job launch */
 
-/** $cities is the exact picked list — [{city,state,ss,lat,lng,radius_km}, ...] — no re-resolution needed. */
-function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domainRankEnabled): array
+/**
+ * $cities is the exact picked list — [{city,state,ss,lat,lng,radius_km}, ...] — no
+ * re-resolution needed. The two niche modes bill completely differently, so this
+ * needs to know which one it's estimating: a category/keyword-title search is a flat
+ * SALES_COST_PER_CITY_SEARCH regardless of how many results come back, while the
+ * Maps SERP endpoint keyword-group mode uses (sales_dataforseo_maps_search()) bills
+ * per 100 results — confirmed on DataForSEO's own docs 2026-11-27 ($0.002/100).
+ */
+function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domainRankEnabled, bool $isCategory = true): array
 {
     $citiesTotal   = count($cities);
-    $businessesEst = $citiesTotal * max(1, $businessesPerCity);
-    $costLow       = $citiesTotal * SALES_COST_PER_CITY_SEARCH;
+    $perCity       = max(1, $businessesPerCity);
+    $businessesEst = $citiesTotal * $perCity;
+    $costLow       = $isCategory
+        ? $citiesTotal * SALES_COST_PER_CITY_SEARCH
+        : $citiesTotal * ceil(min(700, $perCity) / 100) * SALES_COST_PER_MAPS_SERP_100;
     $costHigh      = $costLow + ($domainRankEnabled ? $businessesEst * SALES_COST_PER_DOMAIN_RANK_CALL : 0);
     return [
         'cities_total'   => $citiesTotal,
@@ -754,10 +920,18 @@ function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domain
  * Required lazily so multisite's globals/constants aren't pulled into every
  * ordinary Sales page view, only when a search is actually launched or checked.
  *
+ * $niche is the output of sales_resolve_niche_selection(), already decided
+ * before launch: for a category it's a straight passthrough; for a keyword
+ * group, 'niche_label' is the group's stable display name (saved into every
+ * found lead's `niche` column) while 'search_term' is the literal phrase this
+ * run actually sends to DataForSEO — the two differ on purpose so leads found
+ * under different keywords in the same group still bucket together.
+ *
  * @param array $cities exact picked list — [{city,state,ss,lat,lng,radius_km}, ...]
+ * @param array $niche {is_category:bool,niche_label:string,search_term:string,niche_keyword:string}
  * @return array{run_id:string,started:bool,msg:string}
  */
-function sales_launch_job(string $categorySlug, array $cities, int $businessesPerCity, bool $domainRankEnabled): array
+function sales_launch_job(array $niche, array $cities, int $businessesPerCity, bool $domainRankEnabled): array
 {
     require_once __DIR__ . '/multisite/batch.php';
 
@@ -766,7 +940,7 @@ function sales_launch_job(string $categorySlug, array $cities, int $businessesPe
         return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
     }
 
-    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $categorySlug, $cities, $businessesPerCity, $domainRankEnabled) {
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $niche, $cities, $businessesPerCity, $domainRankEnabled) {
         $active = ms_active_run($dir . '/runs');
         if ($active) {
             return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
@@ -775,7 +949,10 @@ function sales_launch_job(string $categorySlug, array $cities, int $businessesPe
         $script = __DIR__ . '/sales_prospecting_cli.php';
         $args = [
             '--run-id=' . $runId,
-            '--niche=' . $categorySlug,
+            '--niche=' . $niche['niche_label'],
+            '--search-term=' . $niche['search_term'],
+            '--is-category=' . ($niche['is_category'] ? '1' : '0'),
+            '--niche-keyword=' . $niche['niche_keyword'],
             // Each picked city carries its OWN radius now — a single JSON arg rather than
             // --states=/--cities-per-state=/--radius-km=. Safe as one escapeshellarg()'d
             // string: even a few dozen cities is a couple KB, far under any shell limit.
@@ -792,11 +969,9 @@ function sales_launch_job(string $categorySlug, array $cities, int $businessesPe
  * Backfills office_cities for every SAVED lead matching $filters that's still
  * blank — "I have 1,373 leads already, the detector didn't exist yet for most of
  * them." Could mean a thousand-plus sequential website fetches, so this is a real
- * background job (includes/sales_detect_offices_cli.php), not a synchronous button
- * like sales_bulk_lookup_rank() — that one is fine in-request because it's a paid
- * API call per domain capped at modest batches; this is free but genuinely slow at
- * this data's actual scale. Shares the SAME launch lock as a discovery search
- * (sales_launch_job()) — one background job of either kind at a time, deliberately,
+ * background job (includes/sales_detect_offices_cli.php). Shares the SAME launch
+ * lock as a discovery search and the rank-lookup job below (sales_launch_job(),
+ * sales_launch_rank_job()) — one background job of any kind at a time, deliberately,
  * so this doesn't pile a thousand extra concurrent fetches on top of a live search.
  * @return array{run_id:string,started:bool,msg:string}
  */
@@ -816,6 +991,41 @@ function sales_launch_office_detect_job(array $filters): array
         }
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_detect_offices_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * Looks up Ahrefs Domain Rating for every SAVED lead matching $filters that
+ * doesn't already have one — the "found the WordPress ones, now rank them"
+ * action. A real background job (includes/sales_rank_lookup_cli.php), NOT the
+ * old synchronous button: Ahrefs has no multi-domain batch endpoint, so a few
+ * hundred domains means a few hundred paced calls (~1.1s apart) — minutes, not
+ * seconds, which blew past Cloudflare's own proxy timeout when it ran inside a
+ * single HTTP request (a real 524 seen live) and, since nothing was written to
+ * the database until the very end, lost the whole run's progress with it.
+ * Shares the SAME launch lock as a discovery search and the office backfill —
+ * one background job of any kind at a time, deliberately.
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function sales_launch_rank_job(array $filters): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_rank_lookup_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];

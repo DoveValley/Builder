@@ -6,13 +6,23 @@
  *   - GET  action=cities_near: the N nearest cities to a given lat/lng — the
  *     "pick an anchor, see what's around it, pick some, repeat with a new
  *     anchor" round-trip for building up one big multi-city search.
+ *   - GET  action=keyword_group: looks up one saved keyword group by name (for
+ *     the New Search form's "keyword to search" suggestions once a non-category
+ *     niche name is typed) — read-only, no CSRF needed, same as search_cities.
  *   - POST action=backfill_offices: launches includes/sales_detect_offices_cli.php
  *     detached via sales_launch_office_detect_job() — backfills office_cities for
  *     every saved lead matching the current results-table filters that's missing one.
+ *   - POST action=rank_lookup: launches includes/sales_rank_lookup_cli.php detached
+ *     via sales_launch_rank_job() — Ahrefs Domain Rating for every saved lead
+ *     matching the current results-table filters that doesn't have one yet. Used
+ *     to run synchronously inside admin/sales_save.php's old `bulk_rank` action;
+ *     moved here after a real few-hundred-domain run outran Cloudflare's proxy
+ *     timeout (a live 524) while holding the request's PHP session lock, which
+ *     made the entire admin panel look down, not just this one page.
  *   - POST preview=1: validates inputs and returns the cost estimate, nothing launched.
  *   - POST (default): validates inputs and launches includes/sales_prospecting_cli.php
  *     detached via sales_launch_job(). Mirrors admin/save.php's CSRF check exactly.
- * All five folded into one file rather than five, per the plan's file-count discipline.
+ * All six folded into one file rather than six, per the plan's file-count discipline.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
@@ -40,6 +50,14 @@ if (($_GET['action'] ?? '') === 'search_cities') {
     }
     unset($row);
     echo json_encode($rows);
+    exit;
+}
+
+if (($_GET['action'] ?? '') === 'keyword_group') {
+    $name = trim((string) ($_GET['name'] ?? ''));
+    if ($name === '' || sales_category_exists($name)) { echo json_encode(['exists' => false, 'keywords' => []]); exit; }
+    $group = sales_keyword_group_find($name);
+    echo json_encode($group ? ['exists' => true, 'keywords' => $group['keywords']] : ['exists' => false, 'keywords' => []]);
     exit;
 }
 
@@ -75,7 +93,19 @@ if (($_POST['action'] ?? '') === 'backfill_offices') {
     exit;
 }
 
-$niche = trim((string) ($_POST['niche'] ?? ''));
+if (($_POST['action'] ?? '') === 'rank_lookup') {
+    $filters = [
+        'niche'        => trim((string) ($_POST['niche'] ?? '')),
+        'state'        => trim((string) ($_POST['state'] ?? '')),
+        'status'       => trim((string) ($_POST['status'] ?? '')),
+        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
+    ];
+    echo json_encode(sales_launch_rank_job(array_filter($filters, fn($v) => $v !== '')));
+    exit;
+}
+
+$nicheInput = trim((string) ($_POST['niche'] ?? ''));
+$keywordInput = trim((string) ($_POST['keyword'] ?? ''));
 $businessesPerCity = max(1, min(1000, (int) ($_POST['businesses_per_city'] ?? 20)));
 $domainRankEnabled = !empty($_POST['domain_rank']);
 
@@ -98,18 +128,25 @@ foreach ($cities as $city) {
     ];
 }
 
-if ($niche === '') { echo json_encode(['error' => 'Enter a business category or keyword.']); exit; }
-// Not every real niche has a matching DataForSEO category (confirmed live:
-// "foundation repair" has none, Google's own taxonomy doesn't either) — if it
-// doesn't match a real category slug, it's used as a free-text title/keyword
-// search instead of being rejected (sales_dataforseo_business_search()'s
-// $isCategory flag, resolved the same way in the CLI worker).
+if ($nicheInput === '') { echo json_encode(['error' => 'Enter a business category or keyword group.']); exit; }
 if (!$cleanCities) { echo json_encode(['error' => 'Add at least one city.']); exit; }
 
 if (!empty($_POST['preview'])) {
-    echo json_encode(sales_cost_estimate($cleanCities, $businessesPerCity, $domainRankEnabled));
+    // Read-only existence check, no group created/touched — sales_resolve_niche_selection()
+    // (which DOES create/touch a group) only runs at actual launch, below, not on every
+    // debounced keystroke this preview fires on.
+    $isCategory = sales_category_exists($nicheInput);
+    echo json_encode(sales_cost_estimate($cleanCities, $businessesPerCity, $domainRankEnabled, $isCategory));
     exit;
 }
+
+// Not every real niche has a matching DataForSEO category (confirmed live:
+// "foundation repair" has none, Google's own taxonomy doesn't either) — if it
+// doesn't match a real category slug, sales_resolve_niche_selection() treats it
+// as a keyword-GROUP search instead, finding-or-creating the named group and
+// auto-saving $keywordInput (or $nicheInput itself, for a brand new group) into it.
+$niche = sales_resolve_niche_selection($nicheInput, $keywordInput);
+if ($niche['error'] !== '') { echo json_encode(['error' => $niche['error']]); exit; }
 
 $result = sales_launch_job($niche, $cleanCities, $businessesPerCity, $domainRankEnabled);
 echo json_encode($result);

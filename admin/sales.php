@@ -26,6 +26,7 @@ if (!empty($_GET['refresh_categories'])) {
 }
 
 $categories = sales_categories_cached();
+$keywordGroups = sales_keyword_groups_list();
 $states = sales_us_states();
 $activeRunId = sales_active_run_id(); // a search started in another tab/session, or before a refresh, is still live — resume showing it
 
@@ -110,20 +111,30 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         <form id="sales-search-form" style="margin-top:12px;">
             <div class="sales-form-row">
                 <div style="flex:1;min-width:260px;">
-                    <label for="sales-niche">Business category or keyword</label>
+                    <label for="sales-niche">Business category or keyword group</label>
                     <input type="text" id="sales-niche" name="niche" list="sales-categories" autocomplete="off"
-                        placeholder="e.g. roofing_contractor, or a phrase like foundation repair" required>
+                        placeholder="e.g. roofing_contractor, or a group name like Digital Marketing Agency" required>
                     <datalist id="sales-categories">
                         <?php foreach ($categories as $slug): ?>
                             <option value="<?= h($slug) ?>" label="<?= h(sales_category_label($slug)) ?>">
                         <?php endforeach; ?>
+                        <?php foreach ($keywordGroups as $g): ?>
+                            <option value="<?= h($g['name']) ?>" label="keyword group, <?= count($g['keywords']) ?> keyword(s)">
+                        <?php endforeach; ?>
                     </datalist>
-                    <small style="color:var(--pc-muted,#52607a);">
+                    <small id="sales-niche-help" style="color:var(--pc-muted,#52607a);">
                         If this matches one of <?= count($categories) ?> real DataForSEO categories, it searches by
-                        category (<a href="sales.php?refresh_categories=1">refresh list</a>). If not — e.g. "foundation
-                        repair," which has no matching category — it searches businesses whose own listing name
-                        contains that phrase instead. Not every niche has a category; this covers those.
+                        category (<a href="sales.php?refresh_categories=1">refresh list</a>). Otherwise it's a
+                        <strong>keyword group</strong> — a saved name (new or existing) that every keyword search
+                        under it rolls up under, same as a category does.
                     </small>
+                </div>
+                <div id="sales-keyword-wrap" style="flex:1;min-width:220px;display:none;">
+                    <label for="sales-keyword">Keyword to search</label>
+                    <input type="text" id="sales-keyword" name="keyword" list="sales-keyword-options" autocomplete="off"
+                        placeholder="e.g. digital marketing agency">
+                    <datalist id="sales-keyword-options"></datalist>
+                    <small id="sales-keyword-help" style="color:var(--pc-muted,#52607a);"></small>
                 </div>
             </div>
             <label style="font-size:.8rem;font-weight:600;color:var(--pc-muted,#52607a);">Cities to search</label>
@@ -182,7 +193,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <p id="sales-no-cities" style="color:var(--pc-muted,#52607a);font-size:.82rem;">No cities added yet.</p>
             <input type="hidden" name="cities" id="sales-cities-json" value="[]">
             <div class="sales-form-row">
-                <div><label for="sales-businesses-per-city">Businesses per city</label>
+                <div><label for="sales-businesses-per-city" id="sales-businesses-per-city-label">Businesses per city</label>
                     <input type="number" id="sales-businesses-per-city" name="businesses_per_city" value="20" min="1" max="1000"></div>
                 <div style="justify-content:flex-end;">
                     <label><input type="checkbox" id="sales-domain-rank" name="domain_rank" value="1">
@@ -285,6 +296,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     <table class="sales-table">
         <thead><tr>
             <th><?= sales_sort_link('business_name', 'Business', $filters) ?></th>
+            <th>Niche</th>
             <th>Phone</th>
             <th>Domain</th>
             <th>City / State</th>
@@ -299,11 +311,14 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="12" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="13" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
                 <td><?= h($r['business_name']) ?></td>
+                <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
+                    <div style="color:var(--pc-muted,#52607a);font-size:.74rem;">via "<?= h($r['niche_keyword']) ?>"</div>
+                <?php endif; ?></td>
                 <td><?= h($r['phone']) ?></td>
                 <td><a href="<?= h($r['website_url'] ?: ('https://' . $r['domain'])) ?>" target="_blank" rel="noopener"><?= h($r['domain']) ?></a></td>
                 <td><?= h($r['city']) ?>, <?= h($r['state']) ?></td>
@@ -330,6 +345,64 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 <script>
 (function() {
     var csrfToken = <?= json_encode($csrfToken) ?>;
+    var knownCategories = <?= json_encode(array_map('strtolower', $categories)) ?>;
+
+    /* ---- niche field: category vs keyword-group mode ---- */
+    var nicheInput = document.getElementById('sales-niche');
+    var nicheHelp = document.getElementById('sales-niche-help');
+    var keywordWrap = document.getElementById('sales-keyword-wrap');
+    var keywordInput = document.getElementById('sales-keyword');
+    var keywordHelp = document.getElementById('sales-keyword-help');
+    var keywordOptionsEl = document.getElementById('sales-keyword-options');
+    var businessesPerCityInput = document.getElementById('sales-businesses-per-city');
+    var businessesPerCityLabel = document.getElementById('sales-businesses-per-city-label');
+    var nicheModeTimer = null;
+    var lastNicheMode = null; // 'category' | 'keyword' | null — only adjust defaults on an actual mode CHANGE
+
+    function isKnownCategory(v) { return knownCategories.indexOf(v.trim().toLowerCase()) !== -1; }
+
+    function refreshNicheMode() {
+        var v = nicheInput.value.trim();
+        var isCategory = v === '' || isKnownCategory(v);
+        var mode = isCategory ? 'category' : 'keyword';
+        var modeChanged = lastNicheMode !== null && lastNicheMode !== mode;
+        lastNicheMode = mode;
+
+        if (isCategory) {
+            keywordWrap.style.display = 'none';
+            keywordInput.required = false;
+            businessesPerCityLabel.textContent = 'Businesses per city';
+            businessesPerCityInput.max = 1000;
+            // Switching BACK from keyword mode restores the category default, but only if
+            // nothing else changed it meanwhile — never clobbers a value Scott typed on purpose.
+            if (modeChanged && businessesPerCityInput.value === '300') businessesPerCityInput.value = '20';
+            return;
+        }
+        keywordWrap.style.display = 'block';
+        keywordInput.required = false; // falls back to the group name itself if left blank
+        businessesPerCityLabel.textContent = 'Maps results per city (depth, max 700)';
+        businessesPerCityInput.max = 700;
+        // This endpoint bills per 100 results and is usually far more complete than the
+        // old title-filter search — 300 is a reasonable default depth, not the old
+        // 20-businesses default which was tuned for the OTHER endpoint entirely.
+        if (modeChanged && businessesPerCityInput.value === '20') businessesPerCityInput.value = '300';
+        fetch('sales_launch.php?action=keyword_group&name=' + encodeURIComponent(v))
+            .then(function(r) { return r.json(); })
+            .then(function(s) {
+                keywordOptionsEl.innerHTML = (s.keywords || []).map(function(k) {
+                    return '<option value="' + k.replace(/"/g, '&quot;') + '">';
+                }).join('');
+                keywordHelp.textContent = s.exists
+                    ? ('Existing keyword group — ' + s.keywords.length + ' keyword(s) saved. Pick one or type a new one to add it.')
+                    : ('New keyword group — will be created. Leave blank to search "' + v + '" itself.');
+            }).catch(function() {});
+    }
+    nicheInput.addEventListener('input', function() {
+        clearTimeout(nicheModeTimer);
+        nicheModeTimer = setTimeout(refreshNicheMode, 300);
+    });
+    lastNicheMode = nicheInput.value.trim() === '' || isKnownCategory(nicheInput.value) ? 'category' : 'keyword'; // initial state, no default-swap on first load
+    if (nicheInput.value.trim() !== '' && lastNicheMode === 'keyword') refreshNicheMode(); // populate keyword suggestions if the field was pre-filled
 
     function post(url, data) {
         var body = new URLSearchParams(data);
@@ -598,6 +671,12 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far found an office city.',
             stale: 'The backfill stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'rank_lookup' ? ({
+            running: 'Looking up ' + s.done + ' of ' + s.total + ' domains&hellip; (' + s.found_new + ' ranked so far)',
+            done: 'Done — found a rank for ' + s.found_new + ' of ' + s.total + ' leads.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far got a rank.',
+            stale: 'The lookup stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -635,6 +714,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var costLine = 'Real cost so far: $' + s.cost_dataforseo_usd.toFixed(4) + ' on DataForSEO';
             if (s.cost_ahrefs_units) costLine += ' + ' + s.cost_ahrefs_units + ' Ahrefs units';
             progressCost.textContent = costLine;
+        } else if (s.cost_ahrefs_units) {
+            progressCost.textContent = 'Real cost so far: ' + s.cost_ahrefs_units + ' Ahrefs units';
         }
         progressResults.innerHTML = (s.results || []).map(function(r) {
             return '<div>' + (r.city || '') + ', ' + (r.state || '') + ' — ' + (r.msg || r.status || '') + '</div>';
@@ -668,29 +749,52 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         poll(activeRunId);
     }
 
+    var submitBtn = form.querySelector('button[type=submit]');
     form.addEventListener('submit', function(e) {
         e.preventDefault();
         if (!selectedCities.length) { alert('Add at least one city.'); return; }
-        // Overlap is advisory, not a hard block — warn and let the user proceed, same
-        // confirm-before-spend pattern the cost estimate and bulk-rank button already use.
-        var overlaps = computeOverlaps();
-        var overlapCities = Object.keys(overlaps).map(function(i) { return selectedCities[i].city + ', ' + selectedCities[i].ss; });
-        if (overlapCities.length && !confirm(
-            'These cities\' search areas overlap and may re-discover (and re-pay for) the same businesses: '
-            + overlapCities.join('; ') + '. Continue anyway?'
-        )) return;
+        // Overlap is advisory, not a hard block — each overlapping city row already shows
+        // its own inline warning (renderSelectedCities()'s .overlap styling), so launch
+        // proceeds without a SECOND blocking native confirm() here. A blocking dialog with
+        // dozens of overlapping city names in it (common on a dense metro sweep) is easy to
+        // dismiss as Cancel by accident — which silently aborted the ENTIRE launch with no
+        // visible explanation, reading as "I clicked Start search and nothing happened."
+
+        // Instant feedback the moment the button is pressed — resolving the niche
+        // (finding/creating a keyword group) and launching the detached worker is a
+        // real round-trip that can take a few seconds, and until this, the button gave
+        // no sign anything had happened at all until that request came back.
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Starting search…';
+        progressCard.style.display = 'block';
+        progressState.textContent = 'Starting search…';
+        progressBar.style.width = '0%';
+        progressActivity.textContent = '';
+        progressActivityBarWrap.style.display = 'none';
+        progressCost.textContent = '';
+        progressResults.innerHTML = '';
 
         var data = new URLSearchParams(formData());
         data.append('csrf_token', csrfToken);
         fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
-            if (s.error) { alert(s.error); return; }
+            if (s.error) {
+                alert(s.error); progressCard.style.display = 'none';
+                submitBtn.disabled = false; submitBtn.textContent = 'Start search';
+                return;
+            }
             // sales_launch_job() uses started/msg, NOT error, for an "already running" rejection —
             // this used to fall through silently and quietly start polling whatever job WAS
             // running as if it were the one just launched, with no visible explanation at all.
-            if (s.started === false) { alert(s.msg || 'Could not start the search.'); return; }
-            progressCard.style.display = 'block';
+            if (s.started === false) {
+                alert(s.msg || 'Could not start the search.'); progressCard.style.display = 'none';
+                submitBtn.disabled = false; submitBtn.textContent = 'Start search';
+                return;
+            }
             poll(s.run_id);
-        }).catch(function(err) { alert('Could not reach the server to start the search: ' + err); });
+        }).catch(function(err) {
+            alert('Could not reach the server to start the search: ' + err); progressCard.style.display = 'none';
+            submitBtn.disabled = false; submitBtn.textContent = 'Start search';
+        });
     });
 
     /* ---- inline status/notes/refresh on the results table ---- */
@@ -713,21 +817,27 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         });
     });
 
-    /* ---- bulk domain-rank lookup, scoped to the current filter ---- */
+    /* ---- bulk domain-rank lookup, scoped to the current filter — a real background job, not a quick button ---- */
     var bulkRankBtn = document.getElementById('sales-bulk-rank-btn');
     if (bulkRankBtn) {
         bulkRankBtn.addEventListener('click', function() {
             var missing = bulkRankBtn.dataset.missing;
             var cost = bulkRankBtn.dataset.cost;
-            if (!confirm('Look up domain rank for ' + missing + ' lead(s) missing one — estimated cost $' + cost + '. Continue?')) return;
-            bulkRankBtn.disabled = true; bulkRankBtn.textContent = 'Looking up…';
-            post('sales_save.php', {
-                action: 'bulk_rank', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
-                status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress
-            }).then(function(s) {
-                if (s.ok) { window.location.reload(); }
-                else { alert(s.msg || s.error || 'Lookup failed'); bulkRankBtn.disabled = false; bulkRankBtn.textContent = 'Look up domain rank (' + missing + ' missing)'; }
+            if (!confirm('Look up domain rank for ' + missing + ' lead(s) missing one — rough estimated cost $' + cost + '. Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
+            bulkRankBtn.disabled = true; bulkRankBtn.textContent = 'Starting…';
+            var resetBtn = function() { bulkRankBtn.disabled = false; bulkRankBtn.textContent = 'Look up domain rank (' + missing + ' missing)'; };
+            var data = new URLSearchParams({
+                action: 'rank_lookup', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
+                status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress, csrf_token: csrfToken
             });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                // sales_launch_rank_job() uses started/msg, NOT error, for an "already
+                // running" rejection — matches the other two launchers on this page.
+                if (s.started === false) { alert(s.msg || 'Could not start the lookup.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the lookup: ' + err); resetBtn(); });
         });
     }
 

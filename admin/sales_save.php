@@ -1,13 +1,13 @@
 <?php
 /**
  * admin/sales_save.php — POST-only JSON endpoint, by a posted `action` field:
- *   - update:    save one row's status/notes (inline edit on the results table)
- *   - refresh:   re-check WordPress/sitemap/domain-rank for one row, in-request
- *   - bulk_rank: domain-rank lookup for every SAVED lead matching the current
- *                results-table filters that doesn't already have one — the
- *                "found the WordPress ones, now rank them" action. One batched
- *                DataForSEO call either way (sales_dataforseo_bulk_rank()).
+ *   - update:  save one row's status/notes (inline edit on the results table)
+ *   - refresh: re-check WordPress/sitemap/domain-rank for one row, in-request
  * Folded into one file rather than several, per the plan's file-count discipline.
+ * (The bulk domain-rank lookup used to live here as a synchronous `bulk_rank`
+ * action — moved to admin/sales_launch.php's `rank_lookup` background job after
+ * a real few-hundred-domain run outran Cloudflare's proxy timeout, see
+ * sales_launch_rank_job()'s docblock in includes/sales_prospecting.php.)
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
@@ -25,18 +25,6 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
 }
 
 $action = $_POST['action'] ?? 'update';
-
-if ($action === 'bulk_rank') {
-    $filters = [
-        'niche'        => trim((string) ($_POST['niche'] ?? '')),
-        'state'        => trim((string) ($_POST['state'] ?? '')),
-        'status'       => trim((string) ($_POST['status'] ?? '')),
-        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
-    ];
-    $result = sales_bulk_lookup_rank(array_filter($filters, fn($v) => $v !== ''));
-    echo json_encode($result);
-    exit;
-}
 
 $id = (int) ($_POST['id'] ?? 0);
 if ($id <= 0 || !sales_get_prospect($id)) { echo json_encode(['error' => 'Lead not found']); exit; }

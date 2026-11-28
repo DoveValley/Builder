@@ -16,9 +16,17 @@
  * is a short ROLLING window for the progress screen, not the real list —
  * the real list is every row in sales.db, written as soon as it's found.
  *
- * Usage: php includes/sales_prospecting_cli.php --run-id=X --niche=slug
+ * Usage: php includes/sales_prospecting_cli.php --run-id=X --niche=label
+ *   --search-term=term --is-category=0|1 --niche-keyword=keyword
  *   --cities=<json array of {city,state,ss,lat,lng,radius_km}>
  *   --businesses-per-city=20 --domain-rank=0|1
+ *
+ * --niche is the stable display label saved into every found lead's `niche`
+ * column (a category slug, or a keyword GROUP's name); --search-term is the
+ * literal string actually sent to DataForSEO (identical to --niche for a
+ * category, but the specific keyword phrase for a keyword-group run) —
+ * resolved once by admin/sales_launch.php's sales_resolve_niche_selection()
+ * before this worker ever launches, not re-derived here.
  */
 if (PHP_SAPI !== 'cli') { fwrite(STDERR, "sales_prospecting_cli.php is CLI only\n"); exit(2); }
 
@@ -27,14 +35,19 @@ require_once __DIR__ . '/sales_prospecting.php';
 require_once __DIR__ . '/multisite/batch.php'; // ms_pid_start_time() — liveness bookkeeping, shared not reinvented
 require_once __DIR__ . '/../admin/infra/lib/keywords.php';
 
-$runId = ''; $niche = ''; $citiesArg = ''; $businessesPerCity = 20; $domainRankEnabled = false;
+$runId = ''; $niche = ''; $searchTerm = ''; $isCategory = false; $nicheKeyword = '';
+$citiesArg = ''; $businessesPerCity = 20; $domainRankEnabled = false;
 foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--run-id='))              $runId = substr($a, 9);
     if (str_starts_with($a, '--niche='))                $niche = substr($a, 8);
+    if (str_starts_with($a, '--search-term='))          $searchTerm = substr($a, 14);
+    if (str_starts_with($a, '--is-category='))          $isCategory = substr($a, 14) === '1';
+    if (str_starts_with($a, '--niche-keyword='))        $nicheKeyword = substr($a, 16);
     if (str_starts_with($a, '--cities='))                $citiesArg = substr($a, 9);
     if (str_starts_with($a, '--businesses-per-city='))    $businessesPerCity = (int) substr($a, 22);
     if (str_starts_with($a, '--domain-rank='))            $domainRankEnabled = substr($a, 14) === '1';
 }
+if ($searchTerm === '') $searchTerm = $niche; // back-compat guard, should always be set by the launcher
 if ($runId === '' || !preg_match('/^[A-Za-z0-9._-]{1,64}$/', $runId)) {
     fwrite(STDERR, "Missing or invalid run-id\n"); exit(2);
 }
@@ -100,12 +113,6 @@ if ($niche === '' || !$cities) {
     fwrite(STDERR, "Missing niche or cities\n");
     exit(1);
 }
-// Not every real niche has a matching DataForSEO/GMB category (confirmed live:
-// "foundation repair" has none, Google's own taxonomy doesn't have one either) —
-// when $niche doesn't match a real category, it's used as a free-text title/
-// keyword search instead (sales_dataforseo_business_search()'s $isCategory flag),
-// computed once here so every city in this run searches the same way.
-$isCategory = sales_category_exists($niche);
 $c = infra_kw_provider('dataforseo');
 if (empty($c['login'])) {
     $writeStatus('failed', 0, 0, 0, 0, 0);
@@ -125,9 +132,18 @@ foreach ($cities as $city) {
     ]);
 
     $radiusKm = max(1, min(100000, (int) ($city['radius_km'] ?? 20))); // each picked city carries its OWN radius
-    $search = sales_dataforseo_business_search($c, $niche, $isCategory, (string) $city['lat'], (string) $city['lng'], $radiusKm, $businessesPerCity);
+    // Category mode stays on business_listings/search (a real GMB taxonomy match,
+    // querying DataForSEO's own indexed data). Keyword-GROUP mode uses the live Maps
+    // SERP endpoint instead of a `title` filter — confirmed against DataForSEO's docs
+    // 2026-11-27 that `title` only matches a business's own LISTING NAME, not a real
+    // search of what Google Maps shows for that phrase (see sales_dataforseo_maps_search()'s
+    // own docblock for the full reasoning — this is the fix for "Google Maps shows
+    // hundreds, this tool only found 23").
+    $search = $isCategory
+        ? sales_dataforseo_business_search($c, $searchTerm, true, (string) $city['lat'], (string) $city['lng'], $radiusKm, $businessesPerCity)
+        : sales_dataforseo_maps_search($c, $searchTerm, (string) $city['lat'], (string) $city['lng'], $radiusKm, $businessesPerCity);
     $costUsd += $search['cost'];
-    sales_log_cost($runId, 'dataforseo', 'business_search', $search['cost'], 'usd');
+    sales_log_cost($runId, 'dataforseo', $isCategory ? 'business_search' : 'maps_search', $search['cost'], 'usd');
     if (!$search['ok']) {
         $errors++;
         $results[] = ['city' => $city['city'], 'state' => $city['ss'], 'status' => 'failed', 'msg' => $search['msg']];
@@ -167,6 +183,7 @@ foreach ($cities as $city) {
             'business_name'        => (string) ($item['title'] ?? ''),
             'phone'                => (string) ($item['phone'] ?? ''),
             'niche'                => $niche,
+            'niche_keyword'        => $nicheKeyword,
             'city'                 => $city['city'],
             'state'                => $city['ss'],
             'google_rating'        => $item['rating']['value'] ?? null,
