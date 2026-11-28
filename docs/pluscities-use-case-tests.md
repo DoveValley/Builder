@@ -1847,3 +1847,27 @@ published pages, while Flower Mound's genuinely different soil shows no link. Bu
 confirmed live on the actual domain.
 
 **Artifacts**: `74a48d11`, pushed.
+
+## UC37, 2026-11-28 — role/access confirmation question surfaced 2 real doc-staleness gaps, found
+against the actual code and fixed, not just answered — ✅ PASS
+
+Scott asked a direct confirmation question (Platform Admin owns Niche Library + Block Library; Agency
+Admin/Editor create and maintain clients) rather than reading the docs himself. Answered against the
+real role gates, not recollection — and in the process of verifying, found the Users tab and the
+Claude tab's own §5 (which Users explicitly says it summarizes) hadn't been updated for 2 real things
+already shipped and documented elsewhere this session:
+1. **Block Library was missing everywhere** Niche Library was mentioned as a Platform-Admin-only
+   screen (3 spots in Users' prose, both the prose and the diagram; 3 more spots in the Claude tab's
+   §5 role table, screen inventory, and nav structure list).
+2. **The validator-override restriction was never documented at all** — Agency Admin and Platform
+   Admin can override a failed check, Agency Editor flatly cannot, confirmed directly in
+   `pluscities_page.php`'s own role check. Unlike Approve/Publish (which Users already documented
+   correctly as agency-configurable), this one isn't configurable at all — a real, previously-
+   undocumented distinction.
+
+Fixed both in both docs. Product Roadmap, Flow Diagrams, Family to Niche Blocks, Niche to Family,
+Family to Default Blocks, Building a Niche Blueprint: checked, genuinely unaffected — no capability
+shipped this round, purely a documentation-accuracy correction surfaced by answering the question
+carefully instead of from memory.
+
+**Artifacts**: docs-only, same commit as this entry.

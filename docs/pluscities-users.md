@@ -22,6 +22,8 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 - The **only** role that can impersonate (both "become an agency" and "become a client").
 - Manage the entire Niche Library — families, niches, compliance presets, including the real
   type-to-confirm **delete** action for niches/presets (added 2026-11-26).
+- Manage the **Block Library** (added 2026-11-28) — view and edit which families a pool block belongs
+  to, block-first instead of family-first (same underlying data Niche Library edits).
 - **Suspend a client's whole site** (the platform's kill switch — unpublishes every live page
   immediately, no grace period, no agency override).
 - Permanently **delete a client** (Danger Zone, type-to-confirm, soft-delete to a recoverable
@@ -48,8 +50,8 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 - Toggle their agency's own **approval gate** (whether an Agency Editor can approve a page at all, or
   only an Agency Admin can).
 - Sees their **own agency's branding** (name/logo) in the shared sidebar, not "PlusCities."
-- **Blocked** from every platform-only screen (Agencies, Niche Library, Settings, WP Builder, Site
-  Factory) and from permanently deleting a client (that's Platform Admin only).
+- **Blocked** from every platform-only screen (Agencies, Niche Library, Block Library, Settings,
+  WP Builder, Site Factory) and from permanently deleting a client (that's Platform Admin only).
 
 ### Agency Editor (`agency_editor`)
 
@@ -68,6 +70,9 @@ means they see every client in the agency, a real list means only those specific
   just hidden in the UI.
 - **Publish is conditionally blocked**: blocked by default unless the agency's "editors can publish"
   flag is explicitly turned on — same enforcement discipline, inside the publish function itself.
+- **Cannot override a failed validator check** — unlike Approve/Publish, this isn't agency-configurable;
+  only Agency Admin and Platform Admin can override, full stop (`admin/pluscities_page.php`'s own role
+  check, not just the UI hiding the button).
 - **Cannot** manage the team roster, cancel/suspend clients, or touch anything platform-only.
 
 ### End Client (`end_client`)
@@ -108,18 +113,18 @@ real self-service login for either of them — remains unbuilt.
 │  PLATFORM ADMIN (super_admin)                                          │
 │  Default role whenever no session role is set — every login.php login. │
 │  Sees every agency, every client, every page. Only role that can        │
-│  impersonate. Only role with Niche Library + client-delete + site-      │
-│  suspend + Agencies/Settings/Build Tools.                               │
+│  impersonate. Only role with Niche Library + Block Library +            │
+│  client-delete + site-suspend + Agencies/Settings/Build Tools.          │
 └──────────────┬───────────────────────────────────────┬──────────────────┘
                │ "Log in as" → becomes that agency's     │ manages directly
                │ own Agency Admin, one hop, no stacking   ▼
                ▼                                  ┌─────────────────────────┐
 ┌───────────────────────────────┐                 │ Platform-only screens:   │
 │  AGENCY ADMIN                   │                │ Agencies · Niche Library │
-│  agency_login.php, own agency_id│                │ · Settings · WP Builder  │
-│                                  │                │ · Site Factory           │
-│  Manages: clients, pages,       │                └─────────────────────────┘
-│  Business Info, SEO fields,     │
+│  agency_login.php, own agency_id│                │ · Block Library ·        │
+│                                  │                │ Settings · WP Builder ·  │
+│  Manages: clients, pages,       │                │ Site Factory             │
+│  Business Info, SEO fields,     │                └─────────────────────────┘
 │  branding, cancel/approval-gate │
 └──────────────┬───────────────────┘
                │ adds/assigns via Team roster
@@ -135,7 +140,10 @@ real self-service login for either of them — remains unbuilt.
 │  blocked by 2 agency-level gates  │
 │  (requires_approval_gate /        │
 │  editor_can_publish), enforced    │
-│  server-side either way.          │
+│  server-side either way. Validator│
+│  override is NOT agency-          │
+│  configurable — Admin/Platform    │
+│  Admin only, always.              │
 └───────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────────┐
