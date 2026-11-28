@@ -64,6 +64,23 @@ function pluscities_dataset_get(string $city_id, string $provider, bool $force =
         $result = pluscities_climate_chart_shell_fetch($city, $oldNicheSlug);
         if ($result === null || empty($result['updates'])) return null;
         $values = $result['updates'];
+    } elseif ($provider === 'soil_sda') {
+        // includes/pluscities_soil_snapshot.php — real USDA Soil Data Access
+        // lookup (admin/infra/lib/soil_data.php), one point per city. Unlike
+        // census_acs/noaa_climate above, this is the ONLY place that calls
+        // soil_data_shrink_swell_snapshot() — no separate per-feature fetch
+        // function needed, the generic dataset cache IS the whole cache layer
+        // for this provider (no image to rasterize, just a few real numbers).
+        if (!function_exists('soil_data_shrink_swell_snapshot')) return null; // caller forgot to require soil_data.php
+        if (!function_exists('infra_city_get')) return null; // caller forgot to require cities.php
+        $city = infra_city_get($city_id);
+        if (!$city) return null;
+        $r = soil_data_shrink_swell_snapshot((float) $city['lat'], (float) $city['lng']);
+        if (!$r['ok']) return null;
+        $values = [
+            'soil_name' => $r['soil_name'], 'clay_pct' => $r['clay_pct'],
+            'lep' => $r['lep'], 'risk' => $r['risk'],
+        ];
     }
     if ($values === null) return null; // unknown provider or no data available yet
 

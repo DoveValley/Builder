@@ -309,6 +309,15 @@ function pluscities_niche_defaults(): array
         // safety_toolkit_items.
         'climate_chart_ids' => [],
 
+        // Whether this niche shows the Soil & Foundation Snapshot furniture
+        // (includes/pluscities_soil_snapshot.php) — a real USDA Soil Data
+        // Access lookup per city (shrink-swell risk classification), same
+        // opt-in discipline as climate_chart_ids/safety_toolkit_items.
+        // Default false; true only for foundation-repair to start — this is
+        // niche-specific content (soil behavior directly causes foundation
+        // movement), not a universal furniture piece like Area Map.
+        'wants_soil_snapshot' => false,
+
         'created_at' => '',
         'updated_at' => '',
     ];
@@ -467,6 +476,7 @@ function pluscities_niche_resolved(string $niche_id): ?array
         'image_slots'       => $niche['image_slots'],
         'safety_toolkit_items' => $niche['safety_toolkit_items'],
         'climate_chart_ids' => $niche['climate_chart_ids'],
+        'wants_soil_snapshot' => $niche['wants_soil_snapshot'],
     ];
 }
 

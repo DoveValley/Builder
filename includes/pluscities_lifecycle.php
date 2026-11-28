@@ -409,6 +409,14 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     // just means no chart renders later — never blocks page creation.
     pluscities_ensure_climate_chart($city_id, $client['niche_id'] ?? '');
 
+    // Soil & Foundation Snapshot (includes/pluscities_soil_snapshot.php) —
+    // real USDA Soil Data Access lookup, city+niche-level furniture (gated
+    // on wants_soil_snapshot, same opt-in shape as climate_chart_ids).
+    // Best-effort: a niche that hasn't opted in, or a point SSURGO has no
+    // coverage for, just means no snapshot renders later — never blocks
+    // page creation.
+    pluscities_ensure_soil_snapshot($city_id, $client['niche_id'] ?? '');
+
     pluscities_touch_page($pageId);
     pluscities_log_event($actor, 'create_page', 'page:' . $pageId, '');
     return ['ok' => true, 'msg' => '', 'page_id' => $pageId];

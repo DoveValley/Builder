@@ -124,6 +124,10 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
             if ($areaMapHtml !== '') {
                 $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Area Map', 'html' => $areaMapHtml];
             }
+            $soilSnapshotHtml = pluscities_render_soil_snapshot($cityId, $client['niche_id'] ?? '');
+            if ($soilSnapshotHtml !== '') {
+                $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Soil & Foundation Snapshot', 'html' => $soilSnapshotHtml];
+            }
         }
         if ($row['block_type'] === 'housing_stock' && $cityId) {
             $chartHtml = pluscities_render_housing_chart($cityId, $client['domain'] ?? '');

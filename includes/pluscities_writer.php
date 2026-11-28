@@ -752,6 +752,19 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-area-map-img{width:100%;height:auto;border-radius:10px;display:block;}'
         . '.pluscities-page section.lpc-area-map .lpc-area-map-side p{font-size:.95rem;line-height:1.65;color:#334155;margin:0 0 14px;}'
         . '.lpc-area-map-link{display:inline-block;font-weight:700;font-size:.9rem;color:' . htmlspecialchars($brandColor) . ';text-decoration:none;}'
+        // Soil & Foundation Snapshot — a text/table card, not an image (the
+        // one furniture piece with nothing to rasterize), so this is just a
+        // bordered card with a colored risk badge (semantic green/amber/red,
+        // not brand-colored — this is a real risk level, not decoration).
+        . '.pluscities-page section.lpc-soil-snapshot .lpc-eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:' . htmlspecialchars($brandColor) . ';margin:0 0 6px;}'
+        . '.lpc-soil-snapshot-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:20px 22px;margin-top:4px;}'
+        . '.lpc-soil-risk-badge{display:inline-block;font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;padding:4px 12px;border-radius:999px;margin-bottom:10px;}'
+        . '.lpc-soil-risk-low{background:#dcfce7;color:#166534;}'
+        . '.lpc-soil-risk-moderate{background:#fef3c7;color:#92400e;}'
+        . '.lpc-soil-risk-high{background:#fee2e2;color:#991b1b;}'
+        . '.pluscities-page section.lpc-soil-snapshot .lpc-soil-snapshot-card p{font-size:.95rem;line-height:1.65;color:#334155;margin:0 0 10px;}'
+        . '.lpc-soil-snapshot-source{font-size:.78rem;color:#6b7280;margin-top:10px;}'
+        . '.lpc-soil-snapshot-disclaimer{font-size:.76rem;color:#94a3b8;font-style:italic;margin-top:4px;}'
         // Housing Snapshot chart — the image already carries its own card
         // styling (drawn in white/neutral tones, includes/pluscities_data_
         // chart.php), so this just centers it and styles the caption below.
