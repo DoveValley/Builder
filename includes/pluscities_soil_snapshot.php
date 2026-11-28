@@ -52,12 +52,57 @@ function pluscities_soil_snapshot_copy(string $risk): array
 }
 
 /**
+ * A real sibling-city cross-reference, scoped entirely within this file per
+ * explicit decision (2026-11-28): "the scope of the block should be kept
+ * within the block if possible." Pure local comparison against already-
+ * cached data — no new fetch, no new cache, no network call of its own.
+ * Only returns a match when there's a genuinely live page to send a visitor
+ * to; a soil match to a city with no real page (or only a draft) isn't
+ * worth a dead/pointless link.
+ *
+ * @param array $client the full client record (needs target_cities + client_id)
+ * @return array{city_id:string,city_label:string,url:string}|null
+ */
+function pluscities_soil_snapshot_sibling_match(array $client, string $city_id, string $service_key): ?array
+{
+    $st = pluscities_db()->prepare('SELECT values_json FROM datasets WHERE city_id = ? AND provider = ?');
+    $st->execute([$city_id, 'soil_sda']);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    $mukey = $row ? (json_decode((string) $row['values_json'], true)['mukey'] ?? null) : null;
+    if (!$mukey) return null;
+
+    $pageStmt = pluscities_db()->prepare(
+        'SELECT slug FROM pages WHERE client_id = ? AND city_id = ? AND service_key = ? AND status = "live"'
+    );
+    $siblingStmt = pluscities_db()->prepare('SELECT values_json FROM datasets WHERE city_id = ? AND provider = ?');
+
+    foreach (($client['target_cities'] ?? []) as $target) {
+        $siblingId = $target['city_id'] ?? '';
+        if ($siblingId === '' || $siblingId === $city_id) continue;
+
+        $siblingStmt->execute([$siblingId, 'soil_sda']);
+        $siblingRow = $siblingStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$siblingRow) continue;
+        $siblingMukey = json_decode((string) $siblingRow['values_json'], true)['mukey'] ?? null;
+        if ($siblingMukey !== $mukey) continue;
+
+        $pageStmt->execute([$client['client_id'] ?? '', $siblingId, $service_key]);
+        $slug = $pageStmt->fetchColumn();
+        if (!$slug) continue; // real soil match, but no live page there to send anyone to
+
+        $siblingLabel = function_exists('pluscities_city_label') ? pluscities_city_label($siblingId) : $siblingId;
+        return ['city_id' => $siblingId, 'city_label' => $siblingLabel, 'url' => 'https://' . $client['domain'] . $slug];
+    }
+    return null;
+}
+
+/**
  * Cache-read only — reads the `datasets` row directly rather than calling
  * pluscities_dataset_get() (which would fetch on a miss). Returns '' for a
  * niche that hasn't opted in or a city with nothing generated yet, same
  * graceful no-op every other furniture piece uses.
  */
-function pluscities_render_soil_snapshot(string $city_id, string $niche_id): string
+function pluscities_render_soil_snapshot(string $city_id, string $niche_id, array $client = [], string $service_key = ''): string
 {
     if ($city_id === '' || $niche_id === '') return '';
     $niche = pluscities_niche_resolved($niche_id);
@@ -77,12 +122,21 @@ function pluscities_render_soil_snapshot(string $city_id, string $niche_id): str
         ? ' Subsoil samples in this area run around ' . (int) round((float) $values['clay_pct']) . '% clay.'
         : '';
 
+    $siblingSentence = '';
+    if ($client && $service_key !== '') {
+        $match = pluscities_soil_snapshot_sibling_match($client, $city_id, $service_key);
+        if ($match) {
+            $siblingSentence = ' <a href="' . htmlspecialchars($match['url']) . '">' . htmlspecialchars($match['city_label'])
+                . '</a> sits on this same soil type, if you\'re comparing notes with a neighboring area.';
+        }
+    }
+
     return '<section class="lpc-soil-snapshot lpc-fullbleed"><div class="lpc-band-inner">'
         . '<p class="lpc-eyebrow">Local Soil &amp; Foundation Risk</p>'
         . '<h3>What\'s Under ' . htmlspecialchars($cityLabel) . '</h3>'
         . '<div class="lpc-soil-snapshot-card">'
         . '<span class="lpc-soil-risk-badge lpc-soil-risk-' . htmlspecialchars((string) $values['risk']) . '">' . htmlspecialchars($copy['label']) . ' Shrink-Swell Risk</span>'
-        . '<p>' . htmlspecialchars($copy['text']) . htmlspecialchars($claySentence) . '</p>'
+        . '<p>' . htmlspecialchars($copy['text']) . htmlspecialchars($claySentence) . $siblingSentence . '</p>'
         . '<p class="lpc-soil-snapshot-source">Source: USDA NRCS Soil Survey (Web Soil Survey / Soil Data Access)'
         . (!empty($values['soil_name']) ? ' — ' . htmlspecialchars((string) $values['soil_name']) : '') . '</p>'
         . '<p class="lpc-soil-snapshot-disclaimer">General public soil-survey data, not a substitute for a licensed on-site foundation inspection.</p>'

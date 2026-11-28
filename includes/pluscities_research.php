@@ -78,7 +78,7 @@ function pluscities_dataset_get(string $city_id, string $provider, bool $force =
         $r = soil_data_shrink_swell_snapshot((float) $city['lat'], (float) $city['lng']);
         if (!$r['ok']) return null;
         $values = [
-            'soil_name' => $r['soil_name'], 'clay_pct' => $r['clay_pct'],
+            'mukey' => $r['mukey'], 'soil_name' => $r['soil_name'], 'clay_pct' => $r['clay_pct'],
             'lep' => $r['lep'], 'risk' => $r['risk'],
         ];
     }

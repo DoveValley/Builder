@@ -181,7 +181,7 @@ if ($action === 'page') {
             // php), cache read only; same graceful no-op as the others for a
             // niche with wants_soil_snapshot off or a city with nothing
             // generated yet.
-            $html .= pluscities_render_soil_snapshot($page['city_id'], $client['niche_id'] ?? '');
+            $html .= pluscities_render_soil_snapshot($page['city_id'], $client['niche_id'] ?? '', $client, $page['service_key']);
         }
         // Housing Snapshot chart sits right after the housing_stock block it
         // visualizes — city-level furniture (includes/pluscities_data_chart.

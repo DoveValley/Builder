@@ -124,7 +124,7 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
             if ($areaMapHtml !== '') {
                 $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Area Map', 'html' => $areaMapHtml];
             }
-            $soilSnapshotHtml = pluscities_render_soil_snapshot($cityId, $client['niche_id'] ?? '');
+            $soilSnapshotHtml = pluscities_render_soil_snapshot($cityId, $client['niche_id'] ?? '', $client, $selectedPage['service_key'] ?? '');
             if ($soilSnapshotHtml !== '') {
                 $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Soil & Foundation Snapshot', 'html' => $soilSnapshotHtml];
             }
