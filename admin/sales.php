@@ -31,12 +31,14 @@ $states = sales_us_states();
 $activeRunId = sales_active_run_id(); // a search started in another tab/session, or before a refresh, is still live — resume showing it
 
 $filters = [
-    'niche'        => trim((string) ($_GET['niche'] ?? '')),
-    'state'        => trim((string) ($_GET['state'] ?? '')),
-    'status'       => trim((string) ($_GET['status'] ?? '')),
-    'is_wordpress' => trim((string) ($_GET['is_wordpress'] ?? '')),
-    'sort'         => trim((string) ($_GET['sort'] ?? 'found_at')),
-    'dir'          => trim((string) ($_GET['dir'] ?? 'desc')),
+    'niche'         => trim((string) ($_GET['niche'] ?? '')),
+    'state'         => trim((string) ($_GET['state'] ?? '')),
+    'status'        => trim((string) ($_GET['status'] ?? '')),
+    'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
+    'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
+    'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
+    'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
+    'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
 $rows = sales_list_prospects(array_filter($filters, fn($v) => $v !== ''));
 
@@ -264,6 +266,13 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <option value="no" <?= $filters['is_wordpress'] === 'no' ? 'selected' : '' ?>>No</option>
             <option value="unknown" <?= $filters['is_wordpress'] === 'unknown' ? 'selected' : '' ?>>Unknown</option>
         </select>
+        <input type="number" name="min_dr" placeholder="Min DR" step="0.1" min="0" style="width:90px;"
+            value="<?= h($filters['min_dr']) ?>" onchange="this.form.submit()" title="Only show leads with an Ahrefs DR of at least this">
+        <select name="keyword_match" onchange="this.form.submit()">
+            <option value="">Keyword check: any</option>
+            <option value="yes" <?= $filters['keyword_match'] === 'yes' ? 'selected' : '' ?>>Passed</option>
+            <option value="no" <?= $filters['keyword_match'] === 'no' ? 'selected' : '' ?>>Failed</option>
+        </select>
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
@@ -275,7 +284,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline"
                 data-missing="<?= (int) $missingRank ?>" data-cost="<?= h(number_format($rankCostEstimate, 2)) ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
-                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>">
+                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
                 Look up domain rank (<?= (int) $missingRank ?> missing)
             </button>
         <?php endif; ?>
@@ -287,11 +297,27 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline"
                 data-missing="<?= (int) $missingOffices ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
-                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>">
+                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
                 Backfill office cities for WordPress leads (<?= (int) $missingOffices ?> missing)
             </button>
         <?php endif; ?>
     </form>
+
+    <div class="sales-filters" style="margin-top:8px;">
+        <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:260px;">
+        <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline"
+            data-count="<?= count($rows) ?>"
+            data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
+            data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
+            data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
+            Verify homepage contains phrase (<?= count($rows) ?> shown)
+        </button>
+        <small style="color:var(--pc-muted,#52607a);">
+            Checks every lead currently shown above (use the filters to narrow it first) — fetches each
+            one's real homepage and marks Pass/Fail in the Keyword Check column.
+        </small>
+    </div>
 
     <table class="sales-table">
         <thead><tr>
@@ -305,13 +331,14 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <th>WordPress</th>
             <th><?= sales_sort_link('sitemap_url_count', 'Sitemap pages', $filters) ?></th>
             <th><?= sales_sort_link('domain_rank', 'Ahrefs DR', $filters) ?></th>
+            <th>Keyword Check</th>
             <th>Status</th>
             <th>Notes</th>
             <th></th>
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="13" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="14" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
@@ -327,6 +354,12 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 <td><span class="sales-pill sales-pill-<?= h($r['is_wordpress']) ?>"><?= h($r['is_wordpress']) ?></span></td>
                 <td><?= $r['sitemap_url_count'] !== null ? (int) $r['sitemap_url_count'] : '&mdash;' ?></td>
                 <td><?= $r['domain_rank'] !== null ? (int) $r['domain_rank'] : '&mdash;' ?></td>
+                <td><?php if ($r['homepage_keyword_match'] === ''): ?>&mdash;<?php else: ?>
+                    <span class="sales-pill sales-pill-<?= $r['homepage_keyword_match'] === 'yes' ? 'yes' : 'no' ?>">
+                        <?= $r['homepage_keyword_match'] === 'yes' ? 'Pass' : 'Fail' ?>
+                    </span>
+                    <div style="color:var(--pc-muted,#52607a);font-size:.74rem;">"<?= h($r['homepage_keyword']) ?>"</div>
+                <?php endif; ?></td>
                 <td>
                     <select class="sales-status-select" data-id="<?= (int) $r['id'] ?>">
                         <?php foreach ($statusLabels as $k => $label): ?>
@@ -677,6 +710,12 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far got a rank.',
             stale: 'The lookup stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'keyword_verify' ? ({
+            running: 'Checking ' + s.done + ' of ' + s.total + ' homepages&hellip; (' + s.found_new + ' passed so far)',
+            done: 'Done — ' + s.found_new + ' of ' + s.total + ' leads passed.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far passed.',
+            stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -828,7 +867,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var resetBtn = function() { bulkRankBtn.disabled = false; bulkRankBtn.textContent = 'Look up domain rank (' + missing + ' missing)'; };
             var data = new URLSearchParams({
                 action: 'rank_lookup', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
-                status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress, csrf_token: csrfToken
+                status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress,
+                min_dr: bulkRankBtn.dataset.minDr, keyword_match: bulkRankBtn.dataset.keywordMatch, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -851,7 +891,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var resetBtn = function() { backfillBtn.disabled = false; backfillBtn.textContent = 'Backfill office cities for WordPress leads (' + missing + ' missing)'; };
             var data = new URLSearchParams({
                 action: 'backfill_offices', niche: backfillBtn.dataset.niche, state: backfillBtn.dataset.state,
-                status: backfillBtn.dataset.status, is_wordpress: backfillBtn.dataset.isWordpress, csrf_token: csrfToken
+                status: backfillBtn.dataset.status, is_wordpress: backfillBtn.dataset.isWordpress,
+                min_dr: backfillBtn.dataset.minDr, keyword_match: backfillBtn.dataset.keywordMatch, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -861,6 +902,34 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 progressCard.style.display = 'block';
                 poll(s.run_id);
             }).catch(function(err) { alert('Could not reach the server to start the backfill: ' + err); resetBtn(); });
+        });
+    }
+
+    /* ---- bulk homepage-keyword verification, scoped to the current filter — a real background job ---- */
+    var verifyBtn = document.getElementById('sales-verify-keyword-btn');
+    var verifyPhraseInput = document.getElementById('sales-verify-phrase');
+    if (verifyBtn) {
+        verifyBtn.addEventListener('click', function() {
+            var count = verifyBtn.dataset.count;
+            var phrase = verifyPhraseInput.value.trim();
+            if (!phrase) { alert('Enter a word or phrase to check for first.'); return; }
+            if (!confirm('Check ' + count + ' lead(s) for "' + phrase + '" on their homepage. This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            verifyBtn.disabled = true; verifyBtn.textContent = 'Starting…';
+            var resetBtn = function() { verifyBtn.disabled = false; verifyBtn.textContent = 'Verify homepage contains phrase (' + count + ' shown)'; };
+            var data = new URLSearchParams({
+                action: 'verify_keyword', phrase: phrase,
+                niche: verifyBtn.dataset.niche, state: verifyBtn.dataset.state,
+                status: verifyBtn.dataset.status, is_wordpress: verifyBtn.dataset.isWordpress,
+                min_dr: verifyBtn.dataset.minDr, keyword_match: verifyBtn.dataset.keywordMatch, csrf_token: csrfToken
+            });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                // sales_launch_keyword_verify_job() uses started/msg, NOT error, for an "already
+                // running" rejection — matches the other two launchers on this page.
+                if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the check: ' + err); resetBtn(); });
         });
     }
 })();

@@ -19,10 +19,13 @@
  *     moved here after a real few-hundred-domain run outran Cloudflare's proxy
  *     timeout (a live 524) while holding the request's PHP session lock, which
  *     made the entire admin panel look down, not just this one page.
+ *   - POST action=verify_keyword: launches includes/sales_verify_keyword_cli.php
+ *     detached via sales_launch_keyword_verify_job() — checks every saved lead
+ *     matching the current results-table filters for a phrase on its own homepage.
  *   - POST preview=1: validates inputs and returns the cost estimate, nothing launched.
  *   - POST (default): validates inputs and launches includes/sales_prospecting_cli.php
  *     detached via sales_launch_job(). Mirrors admin/save.php's CSRF check exactly.
- * All six folded into one file rather than six, per the plan's file-count discipline.
+ * All seven folded into one file rather than seven, per the plan's file-count discipline.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
@@ -101,6 +104,18 @@ if (($_POST['action'] ?? '') === 'rank_lookup') {
         'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
     ];
     echo json_encode(sales_launch_rank_job(array_filter($filters, fn($v) => $v !== '')));
+    exit;
+}
+
+if (($_POST['action'] ?? '') === 'verify_keyword') {
+    $filters = [
+        'niche'        => trim((string) ($_POST['niche'] ?? '')),
+        'state'        => trim((string) ($_POST['state'] ?? '')),
+        'status'       => trim((string) ($_POST['status'] ?? '')),
+        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
+    ];
+    $phrase = trim((string) ($_POST['phrase'] ?? ''));
+    echo json_encode(sales_launch_keyword_verify_job(array_filter($filters, fn($v) => $v !== ''), $phrase));
     exit;
 }
 

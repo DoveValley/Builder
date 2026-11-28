@@ -105,6 +105,17 @@ function sales_db(): PDO
     if (!in_array('niche_keyword', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN niche_keyword TEXT DEFAULT ""');
     }
+    // Manual QA check: "does this lead's own homepage actually say the phrase it was
+    // supposedly found for" — a real need for keyword-group leads (a Maps SERP match
+    // doesn't guarantee the business's own site mentions the phrase at all). Blank
+    // until a verification job has run; the phrase itself is stored alongside the
+    // yes/no so a later check against a DIFFERENT phrase doesn't read as stale data.
+    if (!in_array('homepage_keyword', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN homepage_keyword TEXT DEFAULT ""');
+    }
+    if (!in_array('homepage_keyword_match', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN homepage_keyword_match TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -660,6 +671,19 @@ function sales_check_wordpress(string $url, ?array $fetched = null): string
     return 'unknown';                                          // couldn't reach the site at all
 }
 
+/**
+ * Plain case-insensitive substring check for a phrase on a business's own
+ * homepage — the manual QA step for a keyword-group lead (a Maps SERP hit
+ * doesn't guarantee the business's own site mentions the phrase at all).
+ * $fetched reuses whatever sales_fetch_homepage() already downloaded, same
+ * one-fetch-per-business pattern as sales_check_wordpress()/office detection.
+ */
+function sales_check_homepage_keyword(array $fetched, string $phrase): bool
+{
+    if ($phrase === '' || $fetched['raw'] === '') return false;
+    return stripos($fetched['raw'], $phrase) !== false;
+}
+
 /** Exact match (case-insensitive) against the real `cities` table — guards the text-pattern fallback below from matching arbitrary capitalized words. */
 function sales_city_is_real(string $city, string $ss): bool
 {
@@ -832,6 +856,13 @@ function sales_list_prospects(array $filters = []): array
     foreach (['niche', 'state', 'status', 'is_wordpress'] as $key) {
         if (!empty($filters[$key])) { $where[] = "$key = ?"; $params[] = $filters[$key]; }
     }
+    if (isset($filters['min_dr']) && $filters['min_dr'] !== '') {
+        // NULL domain_rank fails a numeric >= comparison in SQLite, same as everywhere
+        // else in SQL — an unranked lead correctly drops out without a separate check.
+        $where[] = 'domain_rank >= ?';
+        $params[] = (float) $filters['min_dr'];
+    }
+    if (!empty($filters['keyword_match'])) { $where[] = 'homepage_keyword_match = ?'; $params[] = $filters['keyword_match']; }
     $sql = 'SELECT * FROM sales_prospects';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
 
@@ -1027,6 +1058,42 @@ function sales_launch_rank_job(array $filters): array
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_rank_lookup_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * Checks every SAVED lead matching $filters for a phrase on its own homepage —
+ * manual QA for a keyword-group lead (a Maps SERP match doesn't guarantee the
+ * business's own site mentions the phrase at all). A real background job
+ * (includes/sales_verify_keyword_cli.php), same shape as the office backfill:
+ * free (no paid API), but one real website fetch per lead, so genuinely slow
+ * at real scale. Always re-checks every matching lead against $phrase, not
+ * just leads never checked before — the phrase can change between runs, so
+ * "already checked" isn't meaningful the way "already has a rank" is. Shares
+ * the SAME launch lock as the other two jobs — one background job of any kind
+ * at a time, deliberately.
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function sales_launch_keyword_verify_job(array $filters, string $phrase): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    if ($phrase === '') return ['run_id' => '', 'started' => false, 'msg' => 'Enter a word or phrase to check for.'];
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters, $phrase) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_verify_keyword_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters), '--phrase=' . $phrase];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];
     });
