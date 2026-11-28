@@ -614,6 +614,32 @@ Delivery plugin caches fetched page content in a WordPress transient keyed off `
 `site_rev` bump (content and styling both need one, not just content) resolved it — confirmed the
 amber "Moderate" badge on Highland Village's real page and the green "Low" badge on Flower Mound's.
 
+### 2.3h Soil Snapshot sibling-city cross-reference, 2026-11-28
+
+Scott walked the scope question conversationally before any code, same discipline as the Block Library
+scoping conversation: the general "link to a related page" capability already exists platform-wide
+(the spine `service_area` block), so what was actually missing was narrower — a link that exists
+*because the real data says two cities genuinely match*, which only the Soil Snapshot (today's only
+furniture piece with real per-city comparable data) can honestly produce. Explicit instruction before
+building: "the scope of the block should be kept within the block if possible."
+
+**Built entirely inside `includes/pluscities_soil_snapshot.php`** — the two call sites
+(`pluscities_sync.php`, `pluscities_page_styling.php`) only widen by two parameters (`$client`,
+`$service_key`) they already had in scope; no comparison logic lives outside this one file. New
+`pluscities_soil_snapshot_sibling_match($client, $city_id, $service_key)`: pure local comparison
+against already-cached `datasets` rows (no new fetch, no new cache, no network call) — walks the
+client's other `target_cities`, compares each sibling's cached `mukey` (the exact SSURGO map-unit key,
+not a fuzzy name match) against the current city's, and only returns a match if that sibling ALSO has
+a real `live` row in the `pages` table for the same `service_key` — a soil match with nothing live to
+link to renders nothing, same graceful no-op as every other furniture piece's missing-data case.
+
+`pluscities_dataset_get()`'s `soil_sda` branch now also persists the real `mukey` it was already
+computing but previously discarding — the 3 already-cached cities were force-refetched to backfill it.
+Verified live against the exact real-world case this whole soil-research thread started with: Highland
+Village and Corinth share the identical real map unit (confirmed back when this was still live SDA
+research, before any niche existed) and now genuinely cross-link to each other's real published pages;
+Flower Mound's genuinely different soil correctly shows no link at all.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:

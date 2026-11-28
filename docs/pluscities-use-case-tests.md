@@ -1816,4 +1816,34 @@ real code and confirmed yes on both: `wants_soil_snapshot` defaults `false` for 
 only on `foundation-repair`'s own blueprint, and nothing in the render path checks `niche_id` by name —
 turning it on elsewhere is a one-field change, not a code change.
 
-**Artifacts**: `778cdd8f`, pushed.
+**Artifacts**: `778cdd8f` (code), `ab6975db` (docs sync), pushed.
+
+## UC36, 2026-11-28 — real sibling-city cross-reference added to the Soil Snapshot, scoped and verified
+against the exact real-world case this whole research thread started with — ✅ PASS
+
+Scoping conversation, not straight to code: Scott asked "if I add the internal link cross-reference
+now, is that a new block?" — answered no (it extends the existing furniture piece, doesn't add a new
+`block_type`), but flagged the real complexity honestly: every furniture piece today is deliberately
+city-level only, and this needs client/page awareness, which none of them have. Scott then pushed
+further — "why wouldn't I create a block so it can be for all niches" — which surfaced a real
+distinction: generic "related page" linking already exists platform-wide (the `service_area` spine
+block), so what was actually being asked for was narrower — a link justified by a genuine DATA match,
+which only makes sense where comparable data exists (soil, today; a future niche could plug in its own
+comparison). Scott confirmed he meant the narrow version and set the explicit constraint before any
+code: "the scope of the block should be kept within the block if possible."
+
+**Built exactly to that constraint**: all comparison logic lives inside `includes/
+pluscities_soil_snapshot.php`; the two render call sites only pass two more parameters they already
+had in scope. New `pluscities_soil_snapshot_sibling_match()` — pure local comparison against the
+already-cached `datasets` rows (no new fetch, no new cache), matches on the real `mukey` (added to
+what's persisted; it was already being computed, just discarded before this), and only returns a match
+with a confirmed real `live` page to link to.
+
+**Verified against the exact real case this thread opened with**, not a synthetic test: re-backfilled
+the 3 real cached cities to pick up the newly-persisted `mukey`, confirmed Highland Village and Corinth
+— the same pair whose matching soil was found live via raw SDA queries at the very start of this
+research, long before any niche or client existed — now correctly cross-link to each other's real
+published pages, while Flower Mound's genuinely different soil shows no link. Bumped `site_rev` and
+confirmed live on the actual domain.
+
+**Artifacts**: `74a48d11`, pushed.
