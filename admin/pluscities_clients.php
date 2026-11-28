@@ -208,7 +208,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 </div>
 
 <div class="pc-card">
-    <h3 style="margin-top:0;">+ New Client</h3>
+    <h3 style="margin-top:0;">+ New Client Wizard</h3>
     <div class="pc-steps">
         <div class="pc-step-pill is-active" data-step-pill="1">1. Business &amp; Niche</div>
         <div class="pc-step-pill" data-step-pill="2">2. Hub &amp; Hours</div>
