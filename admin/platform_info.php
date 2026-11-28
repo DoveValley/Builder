@@ -224,6 +224,20 @@ function platform_info_roadmap_data(): array {
             ],
         ],
         [
+            'title' => '7th real niche (foundation-repair) + a gap found in the niche-build process itself (2026-11-28)',
+            'rows' => [
+                ['cap' => 'foundation-repair niche built (7th real niche) and a real client fully live through it', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => 'A new business type — foundation repair — can now be sold through PlusCities. 10 real services with real search-volume/pricing data (this turned out to be one of the highest-value niches built so far — some keywords here cost over $50/click for an advertiser), and one real client is already live on it with 15 published pages across 3 cities.',
+                 'detail' => "Built through the documented process (Building a Niche Blueprint tab), home-trades family. All 10 services keyword-validated for real against DataForSEO — foundation repair itself: 60,500/mo volume, \$57.54 CPC. Client cornerstone-foundation-repair (Coastal Marketing) built through the real bulk wizard mode, happy-path blocks only: 5 services x 3 real DFW cities = 15 pages, 14 published clean on the first pass, 1 caught a genuine empty furniture block (climate_data) from the bulk run and was fixed by regenerating it for real, not by overriding the validator. Connected to a real live site (an existing WP Builder GeneratePress build) as its delivery host — the PlusCities Delivery plugin installed fresh, the client's domain field repointed to match (it drives canonical URLs/schema independent of the plugin's own API-key auth, so this had to match for real, not just the plugin being present) — confirmed live: real published pages, the hub page, and the floating Service Area pill all rendering correctly, plus a genuine plugin check-in recorded."],
+                ['cap' => 'Real gap found in the niche-build process itself: a declared photo that was never sourced', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'Every niche needs one real photo on file for its pages to show a hero image. The documented steps for building a new niche never actually said "and make sure that photo exists" — so it was possible to fully build a niche, build a real client on it, and publish real pages with nobody and nothing catching that the photo was missing, until someone looked at a live page.',
+                 'detail' => "Found live on foundation-repair's own pages: image_slots.hero pointed at a file that was never created, and nothing in the build sequence checks for this — pluscities_resolve_image_url() just silently returns null, so every page rendered with no hero photo and no error anywhere. Audited the other 6 real niches directly (file_exists() against each one's own declared path) — all 6 already had their real file, so this wasn't a systemic library problem, just a one-off miss on this niche. Fixed both ways: sourced the real photo, and added \"source the image\" as an explicit required step (not just a mentioned field) in docs/pluscities-building-a-niche-blueprint.md's build sequence, so it can't be silently skipped on the next niche the same way. One more real finding sourcing that photo: an unqualified AI prompt reproduced a real competitor's (Groundworks) actual logo and van branding, strongly enough associated with this trade in the model's training data to come through unprompted — caught by actually looking at the generated image before saving it, regenerated clean with explicit no-logo/no-brand-name constraints, now a documented requirement for any future niche photo."],
+                ['cap' => 'A second WP Builder theme (GeneratePress) shipped, and a WP Builder site connected to a real PlusCities client', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'The demo-site builder tool previously only ever used one WordPress theme (Astra). It can now use a second (GeneratePress), and — new capability — an already-built demo site can be turned into a real PlusCities client\'s actual live website instead of always needing a separate site stood up just for that client.',
+                 'detail' => "wpb_create_site() previously hardcoded 'astra' as a literal string; gained a real \$theme parameter (default 'astra', zero behavior change for every existing caller). Built and verified a real 5-page GeneratePress site, demo-foundationrepairco.q111.xyz — confirmed the theme actually activated and the page rendered clean with no leftover-chrome issue the way Astra originally had. Also found and fixed a real DNS gap along the way: wpb_create_site() provisions the vhost and content but never adds the site's public DNS record — confirmed via 4 independent public resolvers before concluding it was a real gap, then fixed via the existing Namecheap DNS module (q111.xyz turned out to be on Namecheap's own DNS, not Cloudflare)."],
+            ],
+        ],
+        [
             'title' => 'Role model & permissions',
             'rows' => [
                 ['cap' => '5-role model (Platform Admin / Agency Admin / Agency Editor / Client Approver / Client Viewer)', 'roles' => 'All', 'status' => 'todo', 'gate' => 'retain', 'effort' => 'major',
@@ -1949,9 +1963,10 @@ function platform_info_content_flow_data(): array {
     <p style="font-size:.88rem;line-height:1.7;">
         The locked ~50-niche buildout list (2026-11-26) — ranked by real agency purchase-demand, not
         build convenience — mapped to the 4 families on the Family to Niche Blocks tab, with an explicit
-        build-first order. 3 are already real (<code>hvac</code>, <code>water-damage-restoration</code>,
-        <code>dental-practice</code>); the other 47 are planning only, not yet authored as real
-        <code>niche_blueprints/*.json</code> files.
+        build-first order. 7 are already real (<code>hvac</code>, <code>water-damage-restoration</code>,
+        <code>foundation-repair</code>, <code>dental-practice</code>, <code>med-spa</code>,
+        <code>lawyer</code>, <code>insurance-agency</code>); the rest are planning only, not yet
+        authored as real <code>niche_blueprints/*.json</code> files.
     </p>
     <?php if ($roadmapText === null): ?>
         <div class="lpc-empty"><h2>File not found</h2>

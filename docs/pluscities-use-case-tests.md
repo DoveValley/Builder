@@ -1653,3 +1653,97 @@ which incidentally exercised UC30's stale-URL-cache fix for real, unplanned: Luf
 shared clone.
 
 **Artifacts:** `0e6cc700`, pushed.
+
+## UC33, 2026-11-28 — 7th real niche (`foundation-repair`) built end to end; a real gap in the build
+process itself found and fixed; a second WP Builder theme shipped; a real production outage root-caused,
+fixed, and verified live the same session — ✅ PASS
+
+Prompted by a real competitor comparison (Scott: "look at this landing page and see how it compares to
+the landing pages we're doing within PlusCities... avenuefoundationrepair.com") that surfaced a real gap
+(neighborhood-level soil/pier-depth content, no PlusCities equivalent), researched USDA's real Soil Data
+Access API live (confirmed genuine per-city variance across 5 real DFW cities — Flower Mound's sandy
+soil vs. Highland Village's expansive clay, ~8 miles apart), then pivoted to building the niche itself
+before returning to that furniture-block design.
+
+**Not actually part of this use case, but it happened first in the same session and is worth noting for
+anyone reading this file start to finish**: a separate real production outage was root-caused and fixed
+before any of the work below started — a bulk Ahrefs domain-rank lookup on the Sales tool ran
+synchronously in one HTTP request, outran Cloudflare's proxy timeout, and held a PHP session lock that
+froze the entire admin panel (not just Sales) for ~20 minutes. See the Sales tool's own memory/commit
+history (`572202ee`, `32e58b1f`) — unrelated to PlusCities' own code, mentioned here only because it's
+the same session.
+
+**Niche built through the documented process** (`docs/pluscities-building-a-niche-blueprint.md`):
+blueprint authored via `pluscities_niche_save()` (not hand-edited JSON), all 10 services keyword-
+validated for real against DataForSEO — `foundation repair` itself: 60,500/mo volume, $57.54 CPC,
+among the highest-value keyword sets of any niche built so far — resolved shape verified against
+`pluscities_niche_resolved()` before any client was created.
+
+**Client built through the real bulk wizard mode** ("Multiple pages," happy-path blocks only, no
+block-picker — Scott: "using the default set of blocks for foundation repair"): `cornerstone-
+foundation-repair` (Coastal Marketing), 5 services × 3 real DFW cities = 15 pages. 14 published clean
+on the first Validate → Approve → Publish pass; 1 (Highland Village's `foundation-repair` page) failed
+a real, non-overridable `unsupported_claim` check — its `climate_data` block's `content_json` was a
+bare `{}`, a genuine empty-content miss from the bulk-generation run. Fixed by regenerating that one
+block for real (`pluscities_regenerate_block()`), not by overriding the check — re-validated clean,
+published. All 15 pages confirmed `live` in the DB afterward.
+
+**The real gap this surfaced**: `image_slots.hero` was declared in the blueprint but the actual file
+was never created — nothing in the documented build sequence catches this (`pluscities_resolve_
+image_url()` just silently returns `null`), so every one of the 15 pages rendered with no hero photo
+and nothing flagged it anywhere — not the validator, not the bulk job. Found only because Scott asked
+why the hero photo wasn't showing on a real published page. Audited all 6 OTHER real niches directly
+(`file_exists()` against each one's own `image_slots` path) — every one already had a real file, so
+this was a one-off miss on this niche specifically, not a systemic library problem. Fixed two ways:
+sourced the actual photo (see below), and added this as an explicit required step (step 3) in `docs/
+pluscities-building-a-niche-blueprint.md`'s build sequence, so the next niche can't silently skip it
+the same way.
+
+**A second real finding sourcing that photo**: the first AI generation (`openai_images_generate()`,
+an unqualified "foundation repair technician installing a pier" prompt) came back wearing a REAL
+national competitor's ("Groundworks") actual logo, uniform branding, and van livery — legible brand
+name, service list, and website URL, not a vague resemblance. That imagery is apparently strongly
+enough associated with this specific trade in the model's training data that the brand came through
+unprompted. Caught by visually inspecting the generated image before saving it (not assumed clean),
+deleted, regenerated with explicit no-logo/no-brand-name/no-text constraints — came back clean on the
+second attempt. The doc now carries this as a required prompting discipline for any future niche
+photo, not just "generate something."
+
+**A second WP Builder theme, GeneratePress, shipped alongside this** — `wpb_create_site()` (WP
+Builder, a separate tool from PlusCities' own niche library) previously hardcoded `'astra'` as a
+literal string; gained a real `$theme` parameter (default `'astra'`, zero behavior change for every
+existing caller) rather than a second hardcoded literal. Built a real 5-page site,
+`demo-foundationrepairco.q111.xyz`, confirmed the theme actually activated (`wp theme list`) and the
+page rendered clean with no PHP errors and no leftover-chrome issue the way Astra originally had
+(GeneratePress's own footer markup is dynamically generated from the real site name, so there was
+nothing stale to leak even before the existing `.site-footer { display:none }` hide-rule caught it).
+
+**Real DNS gap found and fixed, not assumed**: the new WP Builder site had no public DNS record at
+all — `wpb_create_site()` provisions the vhost and content but never adds a public DNS record, a
+separate manual-ish step. Confirmed via a real public lookup (4 independent resolvers — Cloudflare,
+Google, Quad9, OpenDNS — all returned nothing) before concluding it was a real gap rather than local
+caching. q111.xyz turned out to be on Namecheap's own DNS (not Cloudflare — confirmed via its real
+nameservers), so fixed via `infra_reg_namecheap_set_a_record()` (already existed in `admin/infra/lib/
+registrar.php`, reads the full existing host-record list first since Namecheap's API replaces the
+whole set in one call, so this couldn't silently wipe the other 38 real records) rather than a
+Cloudflare function that wouldn't have applied.
+
+**Then the two tools were connected for real, not left as two separate demo properties**: Scott
+("we just set this side up didn't we... I think we just need to put the plug-in in the API") correctly
+identified that the already-built WP Builder site could just BE the PlusCities client's real delivery
+host instead of standing up a second, redundant site. Installed `pluscities-delivery` fresh on
+`demo-foundationrepairco.q111.xyz` (tarball, since `zip` wasn't available — `tar`/scp instead, same
+result), activated, set the real API key + delivery base URL. The one real correction needed: the
+client's own `domain` field had to be repointed from the placeholder domain it was created against to
+the real site — the plugin's own auth is purely API-key-based (no domain check at all), but `domain`
+separately drives canonical URLs/schema/redirects (§3.5 of the system reference), so leaving the
+mismatch would have shipped working pages with wrong canonical tags. Verified live end to end after
+the fix: a real service-area page (`/service-area/highland-village-tx/foundation-repair/`, `200`,
+correct title/content), the hub page, and the floating "All Service Areas" pill rendering bottom-right
+on the homepage — plus a genuine `last_seen_at` check-in recorded on the client record, not just a
+static render.
+
+**Artifacts**: not yet committed as of this writing — check `git log` for whether `niche_blueprints/
+foundation-repair.json`, `niche_default_images/foundation-repair/hero.png`,
+`pluscities_clients/cornerstone-foundation-repair.json`, `includes/wp_builder.php`'s `$theme` param,
+and this doc sync have landed.

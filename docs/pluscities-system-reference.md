@@ -130,6 +130,11 @@ work end to end), `lufkin-lawyers.json` (Coastal Marketing, `lawyer` niche), and
 (Coastal Marketing, `insurance-agency` niche, the client used to exercise §2.3d's family block-fit
 fix — on the same domain as a WP Builder demo site, where the PlusCities Delivery plugin turned out to
 already be present from the clone, still holding the prior client's API key, swapped for the real one).
+Plus a 7th real client, 2026-11-28: `cornerstone-foundation-repair.json` (Coastal Marketing, the new
+`foundation-repair` niche, bulk-built through the real "Multiple pages" wizard mode — 5 services × 3
+real DFW cities = 15 pages, happy-path blocks only, no block-picker — see §2.3e). Same "share a domain
+with an existing WP Builder site" pattern as `lufkin-insurance.json` above, except here the plugin had
+to be installed fresh rather than already being present from a clone.
 Plus 3 demo-only files, built 2026-11-24 specifically for sales demos, deliberately separate from both
 the real clients above and the QA suite's fixtures: `lone-star-comfort-heating-air-2.json`,
 `coastal-breeze-hvac-services.json`, `clearwater-restoration-pros.json` (under the demo agency
@@ -489,6 +494,44 @@ always-on to the optional pool (still pickable per-page, just not forced). `lega
 unchanged — nothing has shown ITS config to be a bad fit for `lawyer` yet, this was a targeted fix
 against a real observed mismatch, not a blanket re-audit. See the "Family to Niche Blocks" and "Family
 to Default Blocks" admin tabs for the full before/after data.
+
+### 2.3e `foundation-repair` niche built; a real gap found in the build process itself, 2026-11-28
+
+The 7th real niche, `home-trades` family, built end to end through the documented process (`docs/
+pluscities-building-a-niche-blueprint.md`): blueprint authored via `pluscities_niche_save()`, all 10
+services keyword-validated for real against DataForSEO (`foundation repair` alone: 60,500/mo volume,
+$57.54 CPC — among the highest-value keyword sets of any niche built so far), resolved shape verified,
+then one real client (`cornerstone-foundation-repair`, Coastal Marketing) bulk-built through the real
+"Multiple pages" wizard mode — 15 pages, zero manual block picks, 14 published clean on the first
+Validate pass, 1 caught a genuine empty `climate_data` block (a transient miss from the bulk-generation
+run, same class of issue as other clients have hit) and was fixed by regenerating that one block, not
+by overriding the check.
+
+**The real process gap this surfaced**: `image_slots.hero` was declared in the blueprint (pointing at
+`niche_default_images/foundation-repair/hero.png`) but the file itself was never actually created.
+Nothing in the 4-step build sequence catches this — `pluscities_resolve_image_url()` just returns
+`null` when the file doesn't exist, so every page quietly rendered with no hero photo and nothing
+flagged it, not the validator, not the bulk job, not page creation. Found only by visually checking a
+published page. Audited the other 6 real niches directly — every one of them already has a real file
+at its own `image_slots` path, so this was a one-off miss on this niche specifically, not a systemic
+gap in the library's actual data. But the *documented process* had no step that would have caught it
+either way, so it's now a required step (`docs/pluscities-building-a-niche-blueprint.md`'s sequence,
+step 3), with one more thing learned building the replacement photo: an unqualified AI image prompt
+("foundation repair technician installing a pier") reproduced a real national competitor's actual
+logo/uniform branding/van livery (Groundworks) — strongly associated enough in the model's training
+data that it came through unprompted. Regenerated with explicit no-logo/no-brand-name/no-text
+constraints; the doc now carries this as a required prompting discipline, not just "generate a photo."
+
+**Also established, not new architecture**: reusing an *existing* WP Builder site as a real PlusCities
+client's delivery host, by installing `pluscities-delivery` fresh and pointing the client's own
+`domain` field at that site — same pattern `lufkin-insurance.json` used (§2.2), except there the plugin
+was already present from a clone; here it had to be installed new. Confirmed this requires updating the
+client's `domain` field to match wherever the plugin actually lives, not just installing the plugin —
+`domain` drives canonical URLs/schema/redirects (§3.5), independent of the plugin's own API-key-based
+auth (§3.5), so a mismatch there would have shipped wrong canonical tags even with the pill and pages
+both working. Separately, `wpb_create_site()` (WP Builder, not PlusCities) gained a real `$theme`
+parameter — previously hardcoded to `'astra'` — so a second theme (GeneratePress) could be used without
+another hardcoded literal; defaults to `'astra'`, zero behavior change for every existing caller.
 
 ### 2.4 Block `content_json` shapes, by classification
 

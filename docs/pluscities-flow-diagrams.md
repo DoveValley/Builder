@@ -42,8 +42,9 @@ input.*
                                   │ inherits + overrides
                                   ▼
 ┌──────────────────────────────────────────────────────────────────────┐
-│  NICHE BLUEPRINT (3 real: hvac, water-damage-restoration,             │
-│  dental-practice)                                                      │
+│  NICHE BLUEPRINT (7 real: hvac, water-damage-restoration,             │
+│  foundation-repair, dental-practice, med-spa, lawyer,                 │
+│  insurance-agency)                                                     │
 │  niche_blueprints/{niche_id}.json                                     │
 │                                                                        │
 │  Denylists against the family baseline:                               │

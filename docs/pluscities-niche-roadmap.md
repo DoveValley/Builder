@@ -48,7 +48,7 @@ general retail store.
 21. Pressure washing
 22. Pool service & repair
 23. Solar installation
-24. Foundation repair / waterproofing
+24. Foundation repair / waterproofing — *built* (`foundation-repair`)
 
 **Tier 3 — real but smaller/more regional demand:**
 25. Moving companies

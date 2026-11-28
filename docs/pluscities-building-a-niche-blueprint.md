@@ -33,6 +33,12 @@ has had. 6 real niches exist today total: `hvac`, `water-damage-restoration` (`h
 `dental-practice`, `med-spa` (`medical-wellness`), `lawyer` (`legal`), `insurance-agency`
 (`professional-services`).
 
+**Update, 2026-11-28**: `foundation-repair` (`home-trades`) built — 7 real niches exist today. This
+build is what surfaced the missing "source the image" step added to the sequence below (step 3):
+the niche went through authoring, keyword validation, and a full 15-page real client build with
+nothing flagging that `image_slots.hero` had no actual file behind it, until a published page was
+visually inspected and had no hero photo.
+
 ## What's inherited for free — zero new work
 
 Everything the family already defines gets inherited automatically the moment
@@ -75,10 +81,25 @@ from home-trades' structure during the 2026-11-26 consolidation) actually fits a
 2. **Validate each service's keyword** — `pluscities_validate_service_keyword()`, one real API call
    per service against a real provider (Ahrefs/DataForSEO), writes `primary_keyword_data` with real
    volume/KD/CPC/score. This is what makes `services[]` real instead of guessed.
-3. **Verify the resolved shape** — `pluscities_niche_resolved($niche_id)` should return the expected
+3. **Source a real photo for every declared `image_slots` entry**, saved to the exact
+   `default_image_path` the blueprint declares (e.g. `niche_default_images/{niche_id}/hero.png`) —
+   AI-generated (`openai_images_generate()`) or real stock, either is fine, but the file has to
+   actually exist at that path before this niche is done. This step is easy to skip silently: a
+   missing file doesn't error anywhere, it just degrades to no image on every page in the niche
+   (`pluscities_resolve_image_url()` returns `null` when the file isn't there) — found live
+   2026-11-28 building `foundation-repair`, where this step was skipped and nobody noticed until a
+   real published page had no hero photo. **A niche is not done until this file exists on disk —
+   verify it with `file_exists()`, don't just trust that the path was declared.**
+   When generating via AI, explicitly prohibit logos/brand names/text in the prompt — the first
+   `foundation-repair` generation came back wearing a real national competitor's ("Groundworks")
+   actual logo, uniform branding, and van livery, because that imagery is so strongly associated
+   with the trade in the model's training data that an unqualified prompt reproduced it outright.
+   Always inspect the generated image directly before saving it, the same discipline as any other
+   AI-written content in this engine — don't assume a clean generation.
+4. **Verify the resolved shape** — `pluscities_niche_resolved($niche_id)` should return the expected
    `city_blocks`/`service_blocks`/`always_*`/`happy_path_*` with nothing surprising, before any real
    client is created against it.
-4. **Build one real client** in the niche (through the real New Client wizard, not hand-authored) to
+5. **Build one real client** in the niche (through the real New Client wizard, not hand-authored) to
    prove the whole chain actually produces a sensible page — this is where mismatches like the ones
    flagged above for Lawyer (climate chart, safety toolkit, niche_table) actually surface, the same
    way `medical-wellness`'s `housing_stock`/`climate_data` mismatches were found by direct review, not

@@ -190,7 +190,10 @@ of freely AI-phrased, rolled out to every existing real client's pages, catching
 the insurance-agency niche instead of re-creating it, finds and fixes a real professional-services
 family block-fit bug, clones a WP Builder demo site from an existing one (a new reusable capability),
 and builds a second real client that incidentally re-verifies UC30's stale-URL-cache fix on a real,
-unplanned case —
+unplanned case; UC33 (same doc, 2026-11-28) builds a 7th real niche (`foundation-repair`), finds and
+fixes a real gap in the documented niche-build process itself (a declared `image_slots` photo that
+was never actually sourced, caught by no step in the sequence), ships a second WP Builder theme
+(GeneratePress), and connects a WP Builder site to a real PlusCities client as its live delivery host —
 all capabilities/fixes added *after* this audit's row set was fixed to the
 2026-11-23 system reference, not part of the original spec being measured here. See
-`docs/pluscities-system-reference.md` §5.5 for what's there and UC19-32 for how it was verified.
+`docs/pluscities-system-reference.md` §5.5 for what's there and UC19-33 for how it was verified.

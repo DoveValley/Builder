@@ -1,0 +1,87 @@
+{
+    "client_id": "cornerstone-foundation-repair",
+    "agency_id": "coastal-marketing",
+    "niche_id": "foundation-repair",
+    "domain": "demo-foundationrepairco.q111.xyz",
+    "site_rev": 15,
+    "plugin_rev": 0,
+    "plugin_version": "0.3.1",
+    "last_seen_at": "2026-11-28T21:14:45+00:00",
+    "class_prefix": "lpc-cornerstonefoundationrepair",
+    "radius_minutes": 45,
+    "identity": {
+        "business_name": "Cornerstone Foundation Repair",
+        "hubs": [
+            {
+                "address": "2500 Justin Rd, Highland Village, TX 75077",
+                "phone": "(972) 555-0199"
+            }
+        ]
+    },
+    "licenses": [],
+    "years_in_business": 12,
+    "hours": {
+        "mon_fri": "7:00 AM - 6:00 PM",
+        "sat": "8:00 AM - 2:00 PM",
+        "sun": "Closed"
+    },
+    "banned_phrases": [],
+    "photos_by_city": [],
+    "reviews_by_city": [],
+    "price_ranges": null,
+    "billing": {
+        "tier": "50",
+        "custom_override": null
+    },
+    "requires_client_approval": false,
+    "status": "active",
+    "canceled_at": null,
+    "services": [
+        "foundation-repair",
+        "foundation-crack-repair",
+        "pier-and-beam-repair",
+        "foundation-leveling",
+        "concrete-slab-leveling",
+        "crawl-space-repair",
+        "french-drain-installation",
+        "foundation-inspection",
+        "helical-pier-installation",
+        "basement-waterproofing"
+    ],
+    "target_cities": [
+        {
+            "city_id": "highland-village-tx",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "flower-mound-tx",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "corinth-tx",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        }
+    ],
+    "url_base_path": "service-area",
+    "branding": {
+        "logo_url": "",
+        "brand_color": "",
+        "accent_override": null,
+        "dark_override": null,
+        "detected_accent": null,
+        "detected_dark": null,
+        "colors_detected_at": null
+    },
+    "images": [],
+    "hub_content": {
+        "top_text": "",
+        "footer_text": "",
+        "hub_city_format": "simple",
+        "hub_city_format_custom": ""
+    },
+    "theme": "GeneratePress",
+    "seo_plugin": "none"
+}

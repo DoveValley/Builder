@@ -1,0 +1,263 @@
+{
+    "family_id": "home-trades",
+    "label": "Foundation Repair",
+    "schema_subtype": "HomeAndConstructionBusiness",
+    "service_noun": "foundation repair contractor",
+    "local_angle": "Expansive clay soil and seasonal moisture swings cause foundations to shift, crack, and settle, driving steady year-round repair demand",
+    "seasonal_calendar": "Soil movement peaks during hot, dry summers (clay shrinkage) and after heavy spring rains (clay expansion), with crack and settlement complaints clustering during these swings",
+    "blocks_off": [],
+    "service_blocks_off": [],
+    "services": [
+        {
+            "slug": "foundation-repair",
+            "label": "Foundation Repair",
+            "primary_keyword": "foundation repair",
+            "primary_keyword_data": {
+                "volume": "60500",
+                "kd": "4",
+                "cpc": "57.54",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:51+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "foundation-crack-repair",
+            "label": "Foundation Crack Repair",
+            "primary_keyword": "foundation crack repair",
+            "primary_keyword_data": {
+                "volume": "8100",
+                "kd": "0",
+                "cpc": "22.50",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:52+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "pier-and-beam-repair",
+            "label": "Pier and Beam Repair",
+            "primary_keyword": "pier and beam repair",
+            "primary_keyword_data": {
+                "volume": "880",
+                "kd": "2",
+                "cpc": "20.61",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:53+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "foundation-leveling",
+            "label": "Foundation Leveling",
+            "primary_keyword": "foundation leveling",
+            "primary_keyword_data": {
+                "volume": "880",
+                "kd": "0",
+                "cpc": "68.69",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:54+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "concrete-slab-leveling",
+            "label": "Concrete Slab Leveling",
+            "primary_keyword": "concrete slab leveling",
+            "primary_keyword_data": {
+                "volume": "390",
+                "kd": "0",
+                "cpc": "18.00",
+                "score": 8,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:55+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "crawl-space-repair",
+            "label": "Crawl Space Repair",
+            "primary_keyword": "crawl space repair",
+            "primary_keyword_data": {
+                "volume": "12100",
+                "kd": "0",
+                "cpc": "49.75",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:55+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "french-drain-installation",
+            "label": "French Drain Installation",
+            "primary_keyword": "french drain installation",
+            "primary_keyword_data": {
+                "volume": "40500",
+                "kd": "22",
+                "cpc": "16.44",
+                "score": 4,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:56+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "foundation-inspection",
+            "label": "Foundation Inspection",
+            "primary_keyword": "foundation inspection",
+            "primary_keyword_data": {
+                "volume": "6600",
+                "kd": "0",
+                "cpc": "55.95",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:57+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "helical-pier-installation",
+            "label": "Helical Pier Installation",
+            "primary_keyword": "helical piers",
+            "primary_keyword_data": {
+                "volume": "12100",
+                "kd": "7",
+                "cpc": "8.91",
+                "score": 6,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:58+00:00"
+            },
+            "secondary_keywords": []
+        },
+        {
+            "slug": "basement-waterproofing",
+            "label": "Basement Waterproofing",
+            "primary_keyword": "basement waterproofing",
+            "primary_keyword_data": {
+                "volume": "40500",
+                "kd": "19",
+                "cpc": "39.16",
+                "score": 6,
+                "provider": "dataforseo",
+                "checked_at": "2026-11-28T20:38:58+00:00"
+            },
+            "secondary_keywords": []
+        }
+    ],
+    "approved_sources_extra": [],
+    "research_topics": [],
+    "custom_research_fields": [],
+    "niche_table": {
+        "title": "Foundation Repair Methods Reference",
+        "columns": [
+            "Method",
+            "Best For",
+            "Typical Depth"
+        ],
+        "rows": [
+            [
+                "Concrete Pressed Pilings",
+                "Lighter structures, moderate soil movement",
+                "8-15 ft"
+            ],
+            [
+                "Steel Push Piers",
+                "Heavier structures, needs deep stable soil",
+                "15-30+ ft"
+            ],
+            [
+                "Helical Piers",
+                "New construction or lighter loads, fast install",
+                "10-20 ft"
+            ],
+            [
+                "Mudjacking / Slabjacking",
+                "Minor settlement in concrete slabs, walkways, driveways",
+                "Surface-level, no deep piers"
+            ],
+            [
+                "Spot / Pier-and-Beam Repair",
+                "Homes with a crawl space foundation",
+                "Varies by pier spacing"
+            ]
+        ],
+        "source_topic": null
+    },
+    "radius_minutes_override": 45,
+    "compliance_preset_override": null,
+    "trust_bar_items": [
+        "Licensed & Insured",
+        "Free Foundation Inspection",
+        "Engineer-Backed Repairs",
+        "Transferable Warranty"
+    ],
+    "blog_topics": [],
+    "match_keywords": [],
+    "image_slots": [
+        {
+            "slot_id": "hero",
+            "label": "Main Photo",
+            "width": 1536,
+            "height": 1024,
+            "default_image_path": "niche_default_images/foundation-repair/hero.png"
+        }
+    ],
+    "safety_toolkit_items": [
+        {
+            "id": "nspe",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z\"/><path d=\"M9 12l2 2 4-4\"/></svg>",
+            "heading": "NSPE",
+            "text": "Major structural foundation work should be designed or reviewed by a licensed Professional Engineer (PE) — verify a real, current license through the engineer's state licensing board.",
+            "btn_text": "Find a Licensing Board",
+            "link": "https://www.nspe.org/about/about-professional-engineering/licensing-boards"
+        },
+        {
+            "id": "nachi",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 21h18\"/><path d=\"M5 21V10l7-6 7 6v11\"/><path d=\"M9 21v-6h6v6\"/></svg>",
+            "heading": "InterNACHI",
+            "text": "The home inspection industry's own published standards for what a real foundation inspection checks — cracks, settlement signs, water penetration, and out-of-level framing.",
+            "btn_text": "Foundation Inspection Standards",
+            "link": "https://www.nachi.org/foundation-systems-building-code.htm"
+        },
+        {
+            "id": "nahb",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 11l9-8 9 8\"/><path d=\"M5 10v10h14V10\"/></svg>",
+            "heading": "NAHB",
+            "text": "The national home builders' association publishes independent homeowner guidance on maintaining a home's structure and foundation over time.",
+            "btn_text": "Homeowner Resources",
+            "link": "https://www.nahb.org/other/consumer-resources"
+        },
+        {
+            "id": "epa",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2.5s6 7 6 11.5a6 6 0 0 1-12 0c0-4.5 6-11.5 6-11.5z\"/></svg>",
+            "heading": "EPA",
+            "text": "The federal government's own guidance on controlling crawl space moisture — the same conditions that drive both mold growth and long-term foundation movement.",
+            "btn_text": "Moisture Control Guide",
+            "link": "https://www.epa.gov/mold/brief-guide-mold-moisture-and-your-home"
+        },
+        {
+            "id": "bbb",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2l2.6 1.5L18 3l.5 3.4L21 9l-1.5 2.6L21 15l-2.5 1.6L18 21l-3.4-.5L12 22l-2.6-1.5L6 21l-.5-3.4L3 15l1.5-2.6L3 9l2.5-1.6L6 3l3.4.5L12 2z\"/><path d=\"M9 12l2 2 4-4\"/></svg>",
+            "heading": "BBB",
+            "text": "Look up any foundation repair company's complaint history, customer reviews, and accreditation status — a free, independent check before you sign a contract.",
+            "btn_text": "Check Standing",
+            "link": "https://www.bbb.org/search"
+        }
+    ],
+    "climate_chart_ids": [
+        "rainfall_vs_average",
+        "avg_temp_monthly",
+        "freeze_days",
+        "wet_days",
+        "heavy_rain_days",
+        "flood_decades"
+    ],
+    "niche_id": "foundation-repair",
+    "updated_at": "2026-11-28T20:38:58+00:00",
+    "created_at": "2026-11-28T20:38:51+00:00"
+}

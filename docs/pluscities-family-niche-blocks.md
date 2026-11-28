@@ -18,10 +18,10 @@ not copied from an existing field:
 
 | Family | What it's for | Real niches in it today |
 |---|---|---|
-| **home-trades** | Residential trade/contractor services performed at the customer's property — repair, install, maintenance, *or* emergency/disaster-response (water, fire, mold, storm damage), *or* exterior property services (pressure washing, lawn/landscape). All three used to be separate families (`home-trades`, `restoration`, `outdoor-cleaning`) until the 2026-11-26 consolidation found they were byte-identical in every field that matters — see "The consolidation" below. | `hvac`, `water-damage-restoration` |
+| **home-trades** | Residential trade/contractor services performed at the customer's property — repair, install, maintenance, *or* emergency/disaster-response (water, fire, mold, storm damage), *or* exterior property services (pressure washing, lawn/landscape). All three used to be separate families (`home-trades`, `restoration`, `outdoor-cleaning`) until the 2026-11-26 consolidation found they were byte-identical in every field that matters — see "The consolidation" below. | `hvac`, `water-damage-restoration`, `foundation-repair` |
 | **legal** | Attorneys / law firms serving a local area. Keeps the housing/neighborhood/climate always-on set (a firm's local-authority content still benefits from it) but drops the service-side blocks that only make sense for physical repair work (`repair_vs_replace`, `maintenance`, `before_the_tech_arrives`). | `lawyer` |
 | **professional-services** | Local professional/consultative services that aren't medical or legal (accounting, financial advising, insurance, and similar). | `insurance-agency` |
-| **medical-wellness** | Licensed medical/dental/wellness practices. The one family that's actually different in shape, not just in compliance text: no climate chart (a dental practice has no reason to show NOAA weather data), a much shorter always-on/pickable pool, and the `medical` compliance preset instead of `contractor`. | `dental-practice` |
+| **medical-wellness** | Licensed medical/dental/wellness practices. The one family that's actually different in shape, not just in compliance text: no climate chart (a dental practice has no reason to show NOAA weather data), a much shorter always-on/pickable pool, and the `medical` compliance preset instead of `contractor`. | `dental-practice`, `med-spa` |
 
 **Update, 2026-11-27**: both families now have a real niche in them (`lawyer` built 2026-11-26,
 `insurance-agency` built the same day), and they're **no longer byte-identical** — reviewing
@@ -144,13 +144,17 @@ what a new page actually ships with by default out of that pool — that's a sec
 Families), genuinely separate concern: this doc's table answers "can a page have X at all," the
 other doc answers "does a new page start with X pre-checked."
 
-## The 3 real niches today, and which family owns their blocks
+## The 7 real niches today, and which family owns their blocks
 
 | Niche | Family | What that gets it |
 |---|---|---|
 | `hvac` | home-trades | Full 9-type pool, climate chart always on, contractor compliance rules |
 | `water-damage-restoration` | home-trades | Same as above — repointed here from the old `restoration` family in the 2026-11-26 consolidation, with its 45-minute radius preserved via `radius_minutes_override` |
+| `foundation-repair` | home-trades | Same as above, unmodified — inherits home-trades' pool/always-on/compliance verbatim, with its own 45-minute `radius_minutes_override` (built 2026-11-28; also the niche that surfaced the missing "source the image" step, see Building a Niche Blueprint) |
 | `dental-practice` | medical-wellness | The short pool, no climate chart, medical compliance rules |
+| `med-spa` | medical-wellness | Same as `dental-practice` |
+| `lawyer` | legal | Legal's own narrower pool (3 contractor-specific service blocks dropped at the family level) |
+| `insurance-agency` | professional-services | Diverged from `legal`'s original byte-identical shape — `common_problems` dropped, `housing_stock`/`climate_data` demoted from always-on (see §2.3d in the Claude tab's System Reference) |
 
 A niche can only narrow what its family offers — `hvac`'s blueprint could deny `hazards` from its
 pickable pool if that stopped being useful, but it could never add a block type `medical-wellness`
