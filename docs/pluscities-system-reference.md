@@ -548,6 +548,18 @@ silently blank out unrelated fields like `label`/`compliance_preset`). Uncheckin
 it from that family's `always_city_blocks`/`happy_path_city_blocks` (and the service-side equivalents)
 if present, so there's never a stale "always-on" entry pointing at a block no longer in the pool.
 
+**No delete capability, and that's by design, not a gap** (confirmed directly, 2026-11-28 — zero
+references to any delete action anywhere in `pluscities_blocks.php`/`_save.php`/the catalog file).
+Two different things worth keeping separate: unchecking a family's box is a reversible TOGGLE, not a
+delete — no confirmation, no quarantine, because nothing is destroyed, the block still exists for
+every other family that still has it checked. Deleting a block *type* from the catalog entirely isn't
+possible through this screen at all, deliberately — a block type is defined in real PHP (a catalog
+entry plus matching render logic and a `content_json` shape elsewhere in the engine), not an
+admin-editable record the way a niche or compliance preset is. You can't create a new block type
+through the admin either; both creation and deletion of the TYPE roster require a real code change.
+Niche Library's real type-to-confirm delete (niches/presets, with quarantine and in-use checks) isn't
+a precedent this screen should follow, since blocks aren't in the same category of thing.
+
 **Deliberately scoped to pool-block MEMBERSHIP only** — not always-on/happy-path ranking, which stays
 on Niche Library's own form; changing always-on status is a bigger decision (forces a block onto every
 page in the family) than a simple available/not-available toggle, so it wasn't folded in.

@@ -1871,3 +1871,17 @@ shipped this round, purely a documentation-accuracy correction surfaced by answe
 carefully instead of from memory.
 
 **Artifacts**: docs-only, same commit as this entry.
+
+## UC38, 2026-11-28 — Block Library delete capability question, confirmed zero and documented why — ✅ PASS
+
+Scott asked directly whether Block Library has a delete capability. Checked against the real files
+(`pluscities_blocks.php`, `_save.php`, the catalog) rather than assumed — zero references to any
+delete action anywhere. Answered with the real distinction: unchecking a family's box is a reversible
+toggle (no confirmation, nothing destroyed), not the same thing as deleting a block *type* from the
+catalog, which isn't possible through this screen at all since a block type is code (catalog entry +
+render logic + content shape), not an admin-editable record like a niche or preset. §2.3f (Claude tab)
+didn't address this at all before — added the explicit clarification so the next reader doesn't have
+to ask the same question. Other 7 tabs: checked, genuinely unaffected — no behavior changed, pure
+documentation clarification.
+
+**Artifacts**: docs-only, same commit as this entry.
