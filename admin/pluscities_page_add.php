@@ -51,7 +51,6 @@ if (!empty($_GET['msg'])) {
 lpc_admin_open('pluscities_clients', 'Add Page');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
 .pc-form-row .fg{flex:1;min-width:180px;}
 .pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}

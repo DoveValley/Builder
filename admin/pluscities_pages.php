@@ -225,7 +225,7 @@ if ($downloadAgencyId): ?>
 <tbody>
 <?php foreach ($rows as $i => $r): $p = $r['page']; $d = $r['dots']; ?>
     <tr>
-        <td><input type="checkbox" name="page_ids[]" value="<?= h($p['page_id']) ?>" class="pc-row-check"></td>
+        <td><input type="checkbox" name="page_ids[]" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>"></td>
         <td class="pc-td-left">
             <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($r['client']['identity']['business_name'] ?? $p['client_id']) ?> — <?= h($p['city_id']) ?> / <?= h($p['service_key']) ?></a>
             <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
@@ -262,6 +262,26 @@ if ($downloadAgencyId): ?>
 </tbody>
 </table>
 </form>
+
+<script>
+(function () {
+    var form = document.getElementById('pc-pages-form');
+    if (!form) return;
+    form.addEventListener('submit', function (e) {
+        var action = e.submitter ? e.submitter.value : '';
+        if (action !== 'approve' && action !== 'publish') return;
+        var failing = 0;
+        document.querySelectorAll('.pc-row-check:checked').forEach(function (cb) {
+            if (cb.dataset.validated === '0') failing++;
+        });
+        if (failing > 0) {
+            var verb = action === 'approve' ? 'Approve' : 'Publish';
+            var ok = confirm(failing + ' of the selected page(s) are currently failing validation and will be skipped — ' + verb + ' the rest anyway?');
+            if (!ok) e.preventDefault();
+        }
+    });
+})();
+</script>
 
 <?php endif; ?>
 <?php endif; ?>

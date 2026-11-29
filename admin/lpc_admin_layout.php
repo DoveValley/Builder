@@ -34,6 +34,15 @@ function lpc_admin_head_assets(): void {
 body.admin-body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--pc-mist);color:var(--pc-ink);}
 .pcadmin-shell{display:flex;min-height:100vh;}
 
+/* Shared by every client-workspace screen (Overview, Business Info, Photos,
+   Pages, +Add Page, Service Area Page, Page Styling) — was copy-pasted
+   byte-identical into each one; centralized here so it's edited once. Each
+   screen's own <style> block still carries whatever CSS is genuinely its
+   own (e.g. .pc-form-row's per-page field widths still vary and stay local). */
+.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
+.pc-client-pick{display:block;padding:10px 14px;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;margin-bottom:8px;text-decoration:none;color:var(--pc-ink,#1c2b45);font-weight:600;}
+.pc-client-pick:hover{border-color:var(--pc-navy-line,#2b4670);background:var(--pc-mist,#f4f7fb);}
+
 .pcadmin-sidebar{width:232px;flex:0 0 232px;background:var(--pc-navy);color:var(--pc-on-navy);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;}
 .pcadmin-brand{padding:22px 20px;border-bottom:1px solid var(--pc-navy-line);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.05rem;color:#fff;display:flex;align-items:center;gap:10px;}
 .pcadmin-nav{flex:1;padding:14px 10px;overflow-y:auto;}

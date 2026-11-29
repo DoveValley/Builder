@@ -543,14 +543,16 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             var bulk = modeBulkRadio.checked;
             modeSingleWrap.style.display = bulk ? 'none' : 'flex';
             modeBulkWrap.style.display = bulk ? 'block' : 'none';
-            // Only the active mode's fields are actually required — a hidden
-            // field is exempt from constraint validation per spec, but being
-            // explicit here means validateStep()'s reportValidity() loop
-            // below never has to guess which half of the form is "real."
-            form.querySelector('[name="first_city_id"]').required = !bulk;
+            // Service is the one real required-toggle here — first_city_id/
+            // bulk_cities used to get the same treatment, but both are
+            // exempt from native constraint validation (hidden input; CSS-
+            // hidden textarea with no visible anchor for reportValidity() to
+            // use) and "pick at least one city" is enforced unconditionally
+            // below via a custom-validity check on the visible search input
+            // instead, so toggling their `required` never did anything.
             serviceSelect.required = !bulk;
-            form.querySelector('[name="bulk_cities"]').required = bulk;
             syncHiddenFields();
+            updateCityPickerLock();
         }
         modeSingleRadio.addEventListener('change', refreshMode);
         modeBulkRadio.addEventListener('change', refreshMode);
@@ -568,6 +570,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         var bulkCitiesField  = document.getElementById('pc-bulk-cities');
         var selectedCitiesEl = document.getElementById('pc-selected-cities');
         var noCitiesEl       = document.getElementById('pc-no-cities');
+        var citySearchEl     = document.getElementById('pc-city-search');
 
         function syncHiddenFields() {
             if (modeBulkRadio.checked) {
@@ -590,6 +593,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             });
             noCitiesEl.style.display = selectedCities.length ? 'none' : 'block';
             syncHiddenFields();
+            updateCityPickerLock();
         }
         function addCity(c) {
             if (selectedCities.some(function(s) { return s.id === c.id; })) return;
@@ -693,6 +697,17 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 addCity(JSON.parse(cb.dataset.cityJson));
             });
         });
+
+        // Single-city mode only ever uses selectedCities[0] — previously you
+        // could still add several and only a small-print note said the rest
+        // were ignored. Locking the picker once one city is in makes that the
+        // truth instead of a caveat: remove the city to pick a different one.
+        function updateCityPickerLock() {
+            var locked = !modeBulkRadio.checked && selectedCities.length >= 1;
+            citySearchEl.disabled = locked;
+            citySearchEl.placeholder = locked ? 'Remove the selected city to pick a different one' : 'Start typing a city name…';
+            anchorFindBtn.disabled = locked || !anchor;
+        }
 
         refreshMode();
 

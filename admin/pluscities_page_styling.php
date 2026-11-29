@@ -164,7 +164,6 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
 lpc_admin_open('pluscities_clients', 'Page Styling');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 </style>
 
 <?php if (!$client): ?>

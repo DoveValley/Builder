@@ -64,7 +64,6 @@ if (!empty($_GET['msg'])) {
 lpc_admin_open($client ? 'pluscities_clients' : 'pluscities_photos', 'Photos');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;}
 .pc-photo-tile img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;border:1px solid var(--pc-line,#e2e8f2);background:var(--pc-mist,#f4f7fb);}
 .pc-photo-tile .caption{font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 6px;}
@@ -72,8 +71,6 @@ lpc_admin_open($client ? 'pluscities_clients' : 'pluscities_photos', 'Photos');
 .pc-color-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
 .pc-color-row input[type=color]{width:46px;height:36px;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;padding:2px;}
 .pc-logo-preview{height:40px;width:auto;max-width:140px;object-fit:contain;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;padding:4px;background:#fff;}
-.pc-client-pick{display:block;padding:10px 14px;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;margin-bottom:8px;text-decoration:none;color:var(--pc-ink,#1c2b45);font-weight:600;}
-.pc-client-pick:hover{border-color:var(--pc-navy-line,#2b4670);background:var(--pc-mist,#f4f7fb);}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>

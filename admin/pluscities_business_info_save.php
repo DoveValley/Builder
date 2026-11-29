@@ -27,6 +27,9 @@ $client['identity']['hubs'][0] = [
     'phone'   => trim((string) ($_POST['hub_phone'] ?? '')),
 ];
 $client['years_in_business'] = trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'];
+if (trim((string) ($_POST['radius_minutes'] ?? '')) !== '') {
+    $client['radius_minutes'] = max(0, (int) $_POST['radius_minutes']);
+}
 $client['hours'] = [
     'mon_fri' => trim((string) ($_POST['hours_mon_fri'] ?? '')),
     'sat'     => trim((string) ($_POST['hours_sat'] ?? '')),
