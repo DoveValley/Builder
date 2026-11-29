@@ -98,9 +98,13 @@ framing hint — required when 2+ services share a driver), a `dual_visual` flag
 flagged `main`. A niche with no drivers authored on any service behaves exactly as before this shipped —
 nothing here is required to keep building niches the old way.
 
-**Update, same day**: two more optional per-service additions (folded into the sequence below as step
-1b), plus a real Build Checklist (step 7) — the exact 6 items in "How it's actually built" below, now
-auto-checked live in the Niche Library instead of prose to remember by hand.
+**Update, same day**: two more per-service additions (folded into the sequence below as step 1b), plus a
+real Build Checklist (step 7) — the exact 6 items in "How it's actually built" below, now auto-checked
+live in the Niche Library instead of prose to remember by hand. **Update, later the same day**: once
+`foundation-repair` proved every service can realistically get a real photo and a reviewed diagram
+choice, step 1b's two items became real requirements, not optional polish — the checklist now fails a
+niche that's missing either, the same way it already failed one missing a hero image file or a climate-
+chart mapping.
 
 ## How it's actually built (the real sequence, same for every niche)
 
@@ -117,13 +121,20 @@ auto-checked live in the Niche Library instead of prose to remember by hand.
    Worked example, 3 of `foundation-repair`'s real services: `docs/pluscities-niche-to-page-
    architecture.md`'s walkthrough section. Skipping this step entirely is completely fine — the niche
    just keeps today's manual/happy-path block picking, same as every niche before this shipped.
-1b. **(New, optional) Give a service its own photo and/or a deliberately reviewed diagram choice.**
-   Drag a photo onto that service's box in the Niche Library (falls back to the niche-wide default
-   photo if left unset — never required). If the service has at least one driver with a real chart,
-   pick which one it deliberately shows from the dropdown next to its driver list (defaults to the
-   implicit first-qualifying-driver order if left as "Default" — also never required, and the chosen
-   one still degrades gracefully to the next-best qualifying driver if it has no real data for a given
-   city). Both are purely additive polish on top of step 1a — skip either or both with zero consequence.
+1b. **Give every service its own photo, and a deliberately reviewed diagram choice (required, not
+   optional — reversed 2026-11-29).** Drag a real, service-specific photo onto that service's box in
+   the Niche Library — AI-generated is fine (same `openai_images_generate()` discipline as any other
+   niche-default image: explicit no-logo/no-brand-name/no-text in the prompt, inspect every result
+   before saving) or real stock, but it has to be that service's OWN photo, not left sharing the
+   niche-wide default. The niche-wide fallback still exists and still renders if a photo is genuinely
+   missing (never a broken page), but the Build Checklist now fails this niche until every service has
+   one — a niche isn't "done" with shared generic photos everywhere. Same requirement for the diagram:
+   if the service has at least one driver with a real chart, pick which one it deliberately shows from
+   the dropdown next to its driver list — check it against that service's actual story first (does the
+   chart genuinely explain this service's problem?) before accepting whatever the implicit first-
+   qualifying-driver order happened to produce. The chosen one still degrades gracefully to the
+   next-best qualifying driver if it has no real data for a given city — this requirement is about
+   deliberate review, not about removing that safety net.
 2. **Validate each service's keyword** — `pluscities_validate_service_keyword()`, one real API call
    per service against a real provider (Ahrefs/DataForSEO), writes `primary_keyword_data` with real
    volume/KD/CPC/score. This is what makes `services[]` real instead of guessed.

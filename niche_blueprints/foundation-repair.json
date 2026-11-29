@@ -39,7 +39,10 @@
             "main": true,
             "chosen_visual_drivers": [
                 "soil"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-repair_photo_1795979557_796d83.webp"
+            }
         },
         {
             "slug": "foundation-crack-repair",
@@ -72,7 +75,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "soil"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-crack-repair_photo_1795979558_aea52c.webp"
+            }
         },
         {
             "slug": "pier-and-beam-repair",
@@ -105,7 +111,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "house-age"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_pier-and-beam-repair_photo_1795979558_d4a9bf.webp"
+            }
         },
         {
             "slug": "foundation-leveling",
@@ -138,7 +147,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "soil"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-leveling_photo_1795979558_1b8b37.webp"
+            }
         },
         {
             "slug": "concrete-slab-leveling",
@@ -171,7 +183,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "house-age"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_concrete-slab-leveling_photo_1795979558_809053.webp"
+            }
         },
         {
             "slug": "crawl-space-repair",
@@ -204,7 +219,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "climate"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_crawl-space-repair_photo_1795979558_be3f85.webp"
+            }
         },
         {
             "slug": "french-drain-installation",
@@ -237,7 +255,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "climate"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_french-drain-installation_photo_1795979559_15090d.webp"
+            }
         },
         {
             "slug": "foundation-inspection",
@@ -270,7 +291,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "house-age"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-inspection_photo_1795979559_e9eb90.webp"
+            }
         },
         {
             "slug": "helical-pier-installation",
@@ -303,7 +327,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "soil"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_helical-pier-installation_photo_1795979559_e9f468.webp"
+            }
         },
         {
             "slug": "basement-waterproofing",
@@ -336,7 +363,10 @@
             "main": false,
             "chosen_visual_drivers": [
                 "climate"
-            ]
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_basement-waterproofing_photo_1795979559_b4d597.webp"
+            }
         }
     ],
     "approved_sources_extra": [],
@@ -448,7 +478,7 @@
         "flood_decades"
     ],
     "niche_id": "foundation-repair",
-    "updated_at": "2026-11-29T19:07:59+00:00",
+    "updated_at": "2026-11-29T19:12:40+00:00",
     "created_at": "2026-11-28T20:38:51+00:00",
     "wants_soil_snapshot": true
 }

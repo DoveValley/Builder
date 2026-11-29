@@ -2292,3 +2292,39 @@ to sync there.
 **Artifacts**: `includes/pluscities_niche_library.php`, `includes/pluscities_images.php`,
 `includes/pluscities_writer.php`, `includes/pluscities_lifecycle.php`, `admin/pluscities_niches.php`,
 `admin/pluscities_niches_save.php`, `admin/pluscities_sync.php`, `admin/pluscities_page_styling.php`.
+
+## UC51, 2026-11-29 — `foundation-repair` fully finished; photo + diagram review made hard requirements — ✅ PASS
+
+Closes the one item UC50 left open: all 10 services now have a real photo and a reviewed diagram
+choice, not just the 3 driver-equipped ones from UC48. 10 images generated via the existing
+`openai_images_generate_many()` module (same discipline as every other niche-default image in this
+engine — explicit no-logo/no-brand-name/no-text constraints, given this exact niche's own prior
+incident reproducing a real competitor's branding unprompted) — **all 10 individually inspected before
+use**, none showed any logo, brand name, text, or competitor livery. Each service's default chart
+(implicit first-qualifying-driver order) was checked against that service's real story before being
+accepted, then made explicit via `chosen_visual_drivers` on all 10 — distribution: 4 soil, 3 housing, 3
+climate, reasonably even. Attached via the real `save_uploaded_file()` path (same WebP conversion/
+resize every real upload goes through), confirmed resolving correctly and zero regression on the
+original 3 driver-equipped services.
+
+Separately: hero image alt text was checked and confirmed to **already** include both service and city,
+varying correctly per page (it reuses the same deterministic `"{Service} in {City}, {ST}"` heading
+string already forced since §3.7) — no code change needed, verified directly before concluding that.
+
+Then, on direct instruction, **per-service photos and diagram-choice review were promoted from a soft
+"never fails" tracker to a real hard requirement** in `pluscities_niche_build_checklist()` — reversed
+once `foundation-repair` proved every service can realistically finish both. Driver *adoption* itself
+stays optional (a niche with zero driver-equipped services still shows that item as `warn`), but once a
+service has a chart-capable driver, finishing it is no longer optional. Confirmed live:
+`foundation-repair` is now **9 of 9 checklist items pass**; `hvac` correctly shows a hard `fail` on
+per-service photos (applies regardless of driver adoption) alongside a `warn`, not a `fail`, on diagram
+review (not yet applicable since it hasn't adopted drivers).
+
+Docs sync: `docs/pluscities-niche-to-page-architecture.md` gained a second follow-up section;
+`docs/pluscities-building-a-niche-blueprint.md`'s step 1b rewritten from "optional polish" to "required."
+Flow Diagrams, Users, Family to Niche Blocks, Niche to Family, Family to Default Blocks, Product
+Roadmap: checked directly — no pipeline step, role, or family/pool data changed.
+
+**Artifacts**: `includes/pluscities_niche_library.php` (checklist strictness), real photo files + updated
+`niche_blueprints/foundation-repair.json` (all 10 services' `photo`/`chosen_visual_drivers`),
+`docs/pluscities-niche-to-page-architecture.md`, `docs/pluscities-building-a-niche-blueprint.md`.

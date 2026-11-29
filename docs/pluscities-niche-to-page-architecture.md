@@ -41,6 +41,31 @@ Closed, 2026-11-29:
   services have never had their keywords validated** — found by the checklist itself, not a design
   exercise.
 
+**Second follow-up, same day: `foundation-repair` fully finished, and the checklist's two softest items
+made real requirements.** All 10 services now have a real per-service photo (AI-generated via the
+existing `openai_images_generate_many()` module, same discipline as every other niche-default image in
+this engine — explicit no-logo/no-brand-name/no-text constraints in every prompt, each one visually
+inspected before saving, given this exact niche's own prior incident with an unqualified prompt
+reproducing a real competitor's branding) and a deliberately reviewed diagram choice — the resolved
+default for each was checked against that service's real story first (soil for ground-movement repairs,
+house-age for era-driven ones, climate for moisture/water-intrusion issues) before being accepted and
+made explicit, rather than left as "happens to default correctly." Distribution across all 10: 4 soil, 3
+housing, 3 climate charts — reasonably even, not skewed to one chart.
+
+**Per-service photos and diagram-choice review are now hard requirements (`fail`, not `warn`) in
+`pluscities_niche_build_checklist()`** — reversed from the original "soft tracker, never fails" design
+once `foundation-repair` proved every service can realistically have its own finished photo and
+reviewed chart. Driver *adoption* itself stays optional per niche (a niche with zero driver-equipped
+services still shows that item as a `warn`, not a `fail`) — but once a service has a chart-capable
+driver, finishing it is no longer optional. Confirmed: `foundation-repair` is 9 of 9 checklist items
+`pass`; `hvac` (no drivers adopted) correctly shows a hard `fail` on per-service photos (required
+regardless of driver adoption) alongside a softer `warn` on diagram review (not yet applicable there).
+
+**Confirmed already correct, no change needed**: hero image alt text already includes both the service
+and the city, and already varies per page — it's the same deterministic `"{Service} in {City}, {ST}"`
+string already forced onto the hero heading (§3.7), reused verbatim as the `alt` attribute. Verified
+directly against a real rendered block before concluding this needed no fix.
+
 **Two real implementation details that differ from the original plan below, found while building it:**
 - The always-on trim (§6) doesn't rank by the family's `happy_path_*` lists — those lists structurally
   exclude always-on blocks (they're subtracted from the pool before happy-path is computed), so there's

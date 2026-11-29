@@ -498,9 +498,13 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         $items[] = ['id' => 'images', 'label' => 'Image files exist', 'status' => 'pass', 'detail' => count($n['image_slots']) . ' slot(s), all present on disk.'];
     }
 
+    // Required, not a soft tracker (reversed 2026-11-29 after foundation-repair proved every
+    // service can realistically have its own real photo — see docs/pluscities-niche-to-page-
+    // architecture.md). A service still falls back to the niche-wide default at render time if
+    // its own photo is missing, so this is a completeness gate, not a rendering requirement.
     $withPhoto = array_filter($n['services'], fn($s) => !empty($s['photo']['default_image_path']) && file_exists(BASE_DIR . '/' . ltrim($s['photo']['default_image_path'], '/')));
-    $items[] = ['id' => 'service_photos', 'label' => 'Per-service photos', 'status' => (count($withPhoto) === count($n['services']) && $n['services']) ? 'pass' : 'warn',
-        'detail' => count($withPhoto) . ' of ' . count($n['services']) . ' services have their own photo (rest use the shared default).'];
+    $items[] = ['id' => 'service_photos', 'label' => 'Per-service photos', 'status' => ($n['services'] && count($withPhoto) === count($n['services'])) ? 'pass' : 'fail',
+        'detail' => count($withPhoto) . ' of ' . count($n['services']) . ' services have their own photo (required — the niche-wide default is a page-render fallback, not an acceptable finished state).'];
 
     if (empty($n['climate_chart_ids'])) {
         $items[] = ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => 'N/A — no climate charts configured for this niche.'];
@@ -536,7 +540,11 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => $driverServices ? 'pass' : 'warn',
             'detail' => $driverServices ? 'No service has a chart-capable driver yet.' : 'No services have drivers yet — recommended for every niche.'];
     } elseif ($needsReview) {
-        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'warn',
+        // Required once a service HAS a chart-capable driver (reversed 2026-11-29, same reasoning
+        // as per-service photos above) — adopting drivers at all stays optional per niche (the
+        // $driverServices ? 'pass' : 'warn' branch above), but once a service is driver-equipped,
+        // finishing it with a deliberate diagram choice is no longer optional.
+        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'fail',
             'detail' => count($needsReview) . ' of ' . count($chartCapableServices) . ' chart-capable services have no deliberately reviewed choice yet: ' . implode(', ', array_column($needsReview, 'slug')) . '.'];
     } else {
         $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'pass', 'detail' => 'All ' . count($chartCapableServices) . ' chart-capable services have a reviewed choice.'];

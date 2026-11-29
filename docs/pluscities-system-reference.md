@@ -799,6 +799,14 @@ data for a city); and `pluscities_niche_build_checklist()`, a live 9-item checkl
 Library for every real niche, which immediately surfaced a genuine, previously-unknown finding: **HVAC's
 services have never had their keywords validated**.
 
+**Third follow-up, same day**: `foundation-repair` fully finished — all 10 services now have a real,
+individually-inspected AI-generated photo and a deliberately reviewed diagram choice (not just the 3
+driver-equipped ones). Hero `alt` text checked and confirmed to already include service + city, varying
+per page (reuses the existing deterministic hero-heading string, §3.7) — no change needed. Per-service
+photos and diagram-choice review then promoted from a soft "never fails" tracker to a real hard
+requirement in the Build Checklist (driver *adoption* itself stays optional) — `foundation-repair` is now
+9 of 9 pass; `hvac` correctly shows a hard fail on missing photos regardless of its own driver adoption.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:
