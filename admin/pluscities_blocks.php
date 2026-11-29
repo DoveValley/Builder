@@ -44,6 +44,24 @@ if (!empty($_GET['msg'])) {
 $families = array_filter(array_map('pluscities_family_load', pluscities_family_list()));
 $catalog = platform_info_city_page_blocks_data();
 
+$familiesById = [];
+foreach ($families as $f) $familiesById[$f['family_id']] = $f;
+
+$allNiches = array_filter(array_map('pluscities_niche_load', pluscities_niche_list()));
+$nichesByFamily = [];
+foreach ($allNiches as $n) $nichesByFamily[$n['family_id']][] = $n;
+
+// Land on whichever family has foundation-repair (the one fully-built niche)
+// if present, otherwise just the first family that actually has niches.
+$defaultActiveFamily = null;
+foreach ($allNiches as $n) {
+    if ($n['niche_id'] === 'foundation-repair') { $defaultActiveFamily = $n['family_id']; break; }
+}
+if ($defaultActiveFamily === null) {
+    $famIdsWithNiches = array_keys($nichesByFamily);
+    $defaultActiveFamily = $famIdsWithNiches[0] ?? null;
+}
+
 // Split the catalog into the 3 sections this page treats differently —
 // Spine (informational only), the two pool sections (editable here), and a
 // hand-written Furniture list below (no catalog entry exists for furniture
@@ -79,6 +97,26 @@ table.pcb-table th{font-size:.74rem;text-transform:uppercase;letter-spacing:.03e
 table.pcb-table td.pcb-fam{text-align:center;}
 .pcb-what{color:#6b7280;font-size:.78rem;margin-top:2px;}
 .pcb-class{display:inline-block;font-size:.68rem;background:#f1f5f9;color:#52607a;border-radius:4px;padding:2px 6px;margin-top:4px;}
+table.pcb-table input[type=checkbox]{accent-color:#16a34a;}
+table.pcb-table input[type=checkbox]:disabled{cursor:not-allowed;}
+table.pcb-table input[type=checkbox]:disabled:not(:checked){opacity:.4;}
+table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
+#pcb-lock-bar{display:flex;align-items:center;gap:12px;}
+#pcb-lock-status{font-size:.84rem;color:var(--pc-muted,#52607a);}
+#pcb-lock-status.pcb-unlocked{color:#92400e;font-weight:600;}
+.pcb-badge{display:block;font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;
+    padding:1px 5px;border-radius:8px;margin-top:3px;}
+.pcb-badge-always{background:#fef3c7;color:#92400e;}
+.pcb-badge-default{background:#dbeafe;color:#1e40af;}
+.pcb-pill-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.pcb-pill{padding:7px 16px;border-radius:999px;border:1px solid var(--pc-line,#e2e8f2);background:#fff;
+    font-size:.82rem;font-weight:600;color:#374151;cursor:pointer;}
+.pcb-pill.active{background:#1a1a2e;border-color:#1a1a2e;color:#fff;}
+.pcb-niche-panel{display:none;}
+.pcb-niche-panel.active{display:block;}
+.pcb-scroll{overflow-x:auto;}
+.pcb-scroll table.pcb-table{min-width:max-content;}
+.pcb-scroll table.pcb-table td.pcb-fam,.pcb-scroll table.pcb-table th.pcb-fam{min-width:90px;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -103,16 +141,23 @@ table.pcb-table td.pcb-fam{text-align:center;}
     </table>
 </div>
 
-<form method="post" action="pluscities_blocks_save.php">
+<form method="post" action="pluscities_blocks_save.php" id="pcb-form">
 <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
 
+<div class="pc-card" id="pcb-lock-bar">
+    <span id="pcb-lock-status">🔒 Locked — checkboxes below are disabled so a stray click can't change a family's
+        pool by accident.</span>
+    <button type="button" id="pcb-unlock-btn" class="btn-sm-outline">Unlock to edit</button>
+</div>
+
 <div class="pc-card">
-    <h3 style="margin-top:0;">City pool</h3>
+    <h3 style="margin-top:0;">City pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">— primary (hub/city) pages</span></h3>
     <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
-        Check a family to make this block available to its pool (pickable, or always-on/happy-path if
-        set that way on the Niche Library's family form — this only controls whether it's available at
-        all). Unchecking removes it from the family's pool entirely, including always-on/happy-path
-        status if it had any.
+        Check a family to make this block available to its pool. <strong>Always</strong> and
+        <strong>Default</strong> badges below show blocks the Niche Library's family form has set to
+        always-render or happy-path-selected for that family — read-only here, edited on that form.
+        Unchecking a block here removes it from the family's pool entirely, including that always-on/
+        happy-path status if it had any.
     </p>
     <table class="pcb-table">
         <thead><tr>
@@ -124,10 +169,17 @@ table.pcb-table td.pcb-fam{text-align:center;}
             <tr>
                 <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                 <td class="pcb-what"><?= h($r['what']) ?></td>
-                <?php foreach ($families as $f): ?>
-                    <td class="pcb-fam">
-                        <input type="checkbox" name="city[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>"
-                            <?= in_array($r['slug'], $f['default_city_blocks'] ?? [], true) ? 'checked' : '' ?>>
+                <?php foreach ($families as $f):
+                    $pcbChecked = in_array($r['slug'], $f['default_city_blocks'] ?? [], true);
+                ?>
+                    <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
+                        <input type="checkbox" name="city[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>" disabled
+                            <?= $pcbChecked ? 'checked' : '' ?>>
+                        <?php if (in_array($r['slug'], $f['always_city_blocks'] ?? [], true)): ?>
+                            <span class="pcb-badge pcb-badge-always">Always</span>
+                        <?php elseif (in_array($r['slug'], $f['happy_path_city_blocks'] ?? [], true)): ?>
+                            <span class="pcb-badge pcb-badge-default">Default</span>
+                        <?php endif; ?>
                     </td>
                 <?php endforeach; ?>
             </tr>
@@ -137,7 +189,12 @@ table.pcb-table td.pcb-fam{text-align:center;}
 </div>
 
 <div class="pc-card">
-    <h3 style="margin-top:0;">Service pool</h3>
+    <h3 style="margin-top:0;">Service pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">— secondary (service) pages</span></h3>
+    <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
+        Same rules as the City pool above, scored against this family's <strong>service</strong>-page
+        always-on/happy-path lists instead (a block can be Always/Default on one page type and Optional
+        or Excluded on the other).
+    </p>
     <table class="pcb-table">
         <thead><tr>
             <th style="width:22%;">Block</th><th>What it is</th>
@@ -148,19 +205,243 @@ table.pcb-table td.pcb-fam{text-align:center;}
             <tr>
                 <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                 <td class="pcb-what"><?= h($r['what']) ?></td>
-                <?php foreach ($families as $f): ?>
-                    <td class="pcb-fam">
-                        <input type="checkbox" name="service[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>"
-                            <?= in_array($r['slug'], $f['default_service_blocks'] ?? [], true) ? 'checked' : '' ?>>
+                <?php foreach ($families as $f):
+                    $pcbChecked = in_array($r['slug'], $f['default_service_blocks'] ?? [], true);
+                ?>
+                    <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
+                        <input type="checkbox" name="service[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>" disabled
+                            <?= $pcbChecked ? 'checked' : '' ?>>
+                        <?php if (in_array($r['slug'], $f['always_service_blocks'] ?? [], true)): ?>
+                            <span class="pcb-badge pcb-badge-always">Always</span>
+                        <?php elseif (in_array($r['slug'], $f['happy_path_service_blocks'] ?? [], true)): ?>
+                            <span class="pcb-badge pcb-badge-default">Default</span>
+                        <?php endif; ?>
                     </td>
                 <?php endforeach; ?>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
-    <button type="submit" class="btn-open" style="margin-top:14px;">Save Block Library</button>
+    <button type="submit" class="btn-open" id="pcb-save-btn" style="margin-top:14px;" disabled>Save Block Library</button>
 </div>
 </form>
+<script>
+(function () {
+    var form = document.getElementById('pcb-form');
+    var unlockBtn = document.getElementById('pcb-unlock-btn');
+    var status = document.getElementById('pcb-lock-status');
+    var saveBtn = document.getElementById('pcb-save-btn');
+    var boxes = form.querySelectorAll('input[type=checkbox]');
+    var unlocked = false;
+
+    boxes.forEach(function (b) {
+        b.addEventListener('change', function () { b.closest('td').classList.toggle('pcb-checked', b.checked); });
+    });
+
+    function setLocked(locked) {
+        unlocked = !locked;
+        boxes.forEach(function (b) { b.disabled = locked; });
+        saveBtn.disabled = locked;
+        if (locked) {
+            status.textContent = '🔒 Locked — checkboxes below are disabled so a stray click can\'t change a family\'s pool by accident.';
+            status.classList.remove('pcb-unlocked');
+            unlockBtn.textContent = 'Unlock to edit';
+        } else {
+            status.textContent = '🔓 Unlocked — changes are live. Lock it back when you\'re done to avoid accidental edits.';
+            status.classList.add('pcb-unlocked');
+            unlockBtn.textContent = 'Lock';
+        }
+    }
+
+    unlockBtn.addEventListener('click', function () {
+        if (unlocked) {
+            setLocked(true);
+        } else {
+            setLocked(false);
+        }
+    });
+
+    saveBtn.addEventListener('click', function (e) {
+        if (!confirm('Save these block-library changes? This updates every family\'s pool at once.')) {
+            e.preventDefault();
+        }
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (unlocked) { e.preventDefault(); e.returnValue = ''; }
+    });
+})();
+</script>
+
+<div class="pc-card">
+    <h3 style="margin-top:0;">Niche Overrides</h3>
+    <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
+        Pick a family below to see the niches inside it, one column per niche. A niche can only
+        <strong>narrow</strong> its family's pool (uncheck to deny a block for this niche only) — it can
+        never add a block the family doesn't already carry, so anything outside the family's pool shows
+        disabled. <strong>Always</strong>-on blocks aren't shown as checkboxes here either — they render
+        on every page regardless of any niche's denylist, so there's nothing to toggle.
+    </p>
+
+    <div class="pcb-pill-bar">
+        <?php foreach ($families as $f): if (empty($nichesByFamily[$f['family_id']])) continue; ?>
+            <button type="button" class="pcb-pill<?= $f['family_id'] === $defaultActiveFamily ? ' active' : '' ?>"
+                data-family="<?= h($f['family_id']) ?>"><?= h(pcb_family_label($f)) ?></button>
+        <?php endforeach; ?>
+    </div>
+
+    <form method="post" action="pluscities_niche_blocks_save.php" id="pcb-niche-form">
+        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+
+        <div class="pc-card" id="pcb-niche-lock-bar" style="display:flex;align-items:center;gap:12px;">
+            <span id="pcb-niche-lock-status">🔒 Locked — checkboxes below are disabled so a stray click can't change a niche's overrides by accident.</span>
+            <button type="button" id="pcb-niche-unlock-btn" class="btn-sm-outline">Unlock to edit</button>
+        </div>
+
+        <?php foreach ($families as $f):
+            $famId = $f['family_id'];
+            if (empty($nichesByFamily[$famId])) continue;
+            $niches = $nichesByFamily[$famId];
+        ?>
+        <div class="pcb-niche-panel<?= $famId === $defaultActiveFamily ? ' active' : '' ?>" data-family="<?= h($famId) ?>">
+            <h4 style="margin:12px 0 6px;"><?= h(pcb_family_label($f)) ?> — City pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">(primary/hub pages)</span></h4>
+            <div class="pcb-scroll">
+                <table class="pcb-table">
+                    <thead><tr>
+                        <th style="width:22%;">Block</th><th>What it is</th>
+                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><?= h($n['label'] ?: $n['niche_id']) ?></th><?php endforeach; ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($cityPoolRows as $r):
+                        $isAlways = in_array($r['slug'], $f['always_city_blocks'] ?? [], true);
+                        $inPool   = in_array($r['slug'], $f['default_city_blocks'] ?? [], true);
+                        $isHappy  = in_array($r['slug'], $f['happy_path_city_blocks'] ?? [], true);
+                    ?>
+                        <tr>
+                            <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
+                            <td class="pcb-what"><?= h($r['what']) ?></td>
+                            <?php foreach ($niches as $n):
+                                $isOff = $inPool && in_array($r['slug'], $n['blocks_off'] ?? [], true);
+                                $pcbChecked = $isAlways || ($inPool && !$isOff);
+                            ?>
+                                <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
+                                <?php if ($isAlways): ?>
+                                    <input type="checkbox" checked disabled title="Always-on for this family — can't be denylisted per niche">
+                                    <span class="pcb-badge pcb-badge-always">Always</span>
+                                <?php elseif (!$inPool): ?>
+                                    <input type="checkbox" disabled title="Not in <?= h(pcb_family_label($f)) ?>'s pool">
+                                <?php else: ?>
+                                    <input type="checkbox" class="pcb-niche-cb" disabled
+                                        name="niche_city[<?= h($n['niche_id']) ?>][]" value="<?= h($r['slug']) ?>"
+                                        <?= $isOff ? '' : 'checked' ?>>
+                                    <?php if ($isHappy): ?><span class="pcb-badge pcb-badge-default">Default</span><?php endif; ?>
+                                <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <h4 style="margin:18px 0 6px;"><?= h(pcb_family_label($f)) ?> — Service pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">(secondary/service pages)</span></h4>
+            <div class="pcb-scroll">
+                <table class="pcb-table">
+                    <thead><tr>
+                        <th style="width:22%;">Block</th><th>What it is</th>
+                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><?= h($n['label'] ?: $n['niche_id']) ?></th><?php endforeach; ?>
+                    </tr></thead>
+                    <tbody>
+                    <?php foreach ($servicePoolRows as $r):
+                        $isAlways = in_array($r['slug'], $f['always_service_blocks'] ?? [], true);
+                        $inPool   = in_array($r['slug'], $f['default_service_blocks'] ?? [], true);
+                        $isHappy  = in_array($r['slug'], $f['happy_path_service_blocks'] ?? [], true);
+                    ?>
+                        <tr>
+                            <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
+                            <td class="pcb-what"><?= h($r['what']) ?></td>
+                            <?php foreach ($niches as $n):
+                                $isOff = $inPool && in_array($r['slug'], $n['service_blocks_off'] ?? [], true);
+                                $pcbChecked = $isAlways || ($inPool && !$isOff);
+                            ?>
+                                <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
+                                <?php if ($isAlways): ?>
+                                    <input type="checkbox" checked disabled title="Always-on for this family — can't be denylisted per niche">
+                                    <span class="pcb-badge pcb-badge-always">Always</span>
+                                <?php elseif (!$inPool): ?>
+                                    <input type="checkbox" disabled title="Not in <?= h(pcb_family_label($f)) ?>'s pool">
+                                <?php else: ?>
+                                    <input type="checkbox" class="pcb-niche-cb" disabled
+                                        name="niche_service[<?= h($n['niche_id']) ?>][]" value="<?= h($r['slug']) ?>"
+                                        <?= $isOff ? '' : 'checked' ?>>
+                                    <?php if ($isHappy): ?><span class="pcb-badge pcb-badge-default">Default</span><?php endif; ?>
+                                <?php endif; ?>
+                                </td>
+                            <?php endforeach; ?>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <?php endforeach; ?>
+
+        <button type="submit" class="btn-open" id="pcb-niche-save-btn" style="margin-top:14px;" disabled>Save Niche Overrides</button>
+    </form>
+</div>
+<script>
+(function () {
+    var pills = document.querySelectorAll('.pcb-pill');
+    var panels = document.querySelectorAll('.pcb-niche-panel');
+    pills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+            var fam = pill.getAttribute('data-family');
+            pills.forEach(function (p) { p.classList.toggle('active', p === pill); });
+            panels.forEach(function (p) { p.classList.toggle('active', p.getAttribute('data-family') === fam); });
+        });
+    });
+
+    var form = document.getElementById('pcb-niche-form');
+    var unlockBtn = document.getElementById('pcb-niche-unlock-btn');
+    var status = document.getElementById('pcb-niche-lock-status');
+    var saveBtn = document.getElementById('pcb-niche-save-btn');
+    var boxes = form.querySelectorAll('input.pcb-niche-cb');
+    var unlocked = false;
+
+    boxes.forEach(function (b) {
+        b.addEventListener('change', function () { b.closest('td').classList.toggle('pcb-checked', b.checked); });
+    });
+
+    function setLocked(locked) {
+        unlocked = !locked;
+        boxes.forEach(function (b) { b.disabled = locked; });
+        saveBtn.disabled = locked;
+        if (locked) {
+            status.textContent = '🔒 Locked — checkboxes below are disabled so a stray click can\'t change a niche\'s overrides by accident.';
+            status.classList.remove('pcb-unlocked');
+            unlockBtn.textContent = 'Unlock to edit';
+        } else {
+            status.textContent = '🔓 Unlocked — changes are live. Lock it back when you\'re done to avoid accidental edits.';
+            status.classList.add('pcb-unlocked');
+            unlockBtn.textContent = 'Lock';
+        }
+    }
+
+    unlockBtn.addEventListener('click', function () {
+        setLocked(unlocked);
+    });
+
+    saveBtn.addEventListener('click', function (e) {
+        if (!confirm('Save these niche overrides? This updates every niche\'s denylist at once.')) {
+            e.preventDefault();
+        }
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (unlocked) { e.preventDefault(); e.returnValue = ''; }
+    });
+})();
+</script>
 
 <div class="pc-card">
     <h3 style="margin-top:0;">Furniture — not editable here</h3>

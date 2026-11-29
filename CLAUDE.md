@@ -76,12 +76,13 @@ via FormData POST (`action=select&site_id=...`). Admin redirects to `sites.php` 
 All block types are registered in `allowed_block_types()` in `includes/blocks.php`. Each block is a
 PHP associative array stored in `site.json`, rendered by the `render_content_block()` switch.
 
-**Current block types (39):** `text`, `image_left`, `image_right`, `hero`, `hero_split`,
+**Current block types (42):** `text`, `image_left`, `image_right`, `hero`, `hero_split`,
 `feature_split`, `split_cta`, `tab_services`, `hero_grid`, `service_cards`, `wide_banner`,
 `image_features`, `faq_two_col`, `cta_banner`, `links_grid`, `cta_card`, `map_info`, `image_text`,
 `faq`, `feature_columns`, `custom_html`, `steps`, `stats`, `cards`, `gallery`, `cta_button`,
 `testimonials`, `team`, `video`, `buttons_grid`, `html_two_col`, `pricing_cards`, `logo_bar`,
-`trust_bar`, `stage_cards`, `email_banner`, `contact_form`, `related_links`, `comparison_table`
+`trust_bar`, `stage_cards`, `email_banner`, `contact_form`, `related_links`, `comparison_table`,
+`error_codes`, `ai_block`, `sticky_cta`
 
 **Adding a new block type requires changes across four files:**
 1. `includes/blocks.php` — add to `allowed_block_types()`, add a `case` in `render_content_block()`
