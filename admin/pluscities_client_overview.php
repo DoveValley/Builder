@@ -26,9 +26,16 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf = $_SESSION['csrf_token'];
 
-$clientId = $_GET['client_id'] ?? '';
-$clients  = pluscities_client_ids_for_current_actor();
-$client   = pluscities_actor_can_access_client($clientId) ? ($clients[$clientId] ?? null) : null;
+// Same "exactly one accessible client -> auto-select, otherwise a chooser"
+// fallback as admin/pluscities_photos.php, for a bare/bookmarked URL with no
+// (or a bad) ?client_id=.
+$allClients = pluscities_client_ids_for_current_actor();
+$clients = [];
+foreach ($allClients as $cid => $c) {
+    if (pluscities_actor_can_access_client($cid)) $clients[$cid] = $c;
+}
+$clientId = $_GET['client_id'] ?? (count($clients) === 1 ? array_key_first($clients) : '');
+$client   = ($clientId && isset($clients[$clientId])) ? $clients[$clientId] : null;
 
 $alert = null;
 if (!empty($_GET['msg'])) {
@@ -63,12 +70,25 @@ lpc_admin_open('pluscities_clients', 'Overview');
 .pc-site-badge-down{background:#fee2e2;color:#991b1b;}
 .pc-dialog{border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:20px 22px;max-width:420px;width:90%;box-shadow:0 10px 40px rgba(0,0,0,.15);}
 .pc-dialog::backdrop{background:rgba(15,23,42,.45);}
+.pc-client-pick{display:block;padding:10px 14px;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;margin-bottom:8px;text-decoration:none;color:var(--pc-ink,#1c2b45);font-weight:600;}
+.pc-client-pick:hover{border-color:var(--pc-navy-line,#2b4670);background:var(--pc-mist,#f4f7fb);}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
 
 <?php if (!$client): ?>
-    <div class="lpc-empty"><h2>Client not found</h2><p>No client with id <code><?= h($clientId) ?></code> (or you don't have access to it).</p></div>
+    <?php if (!$clients): ?>
+        <div class="lpc-empty"><h2>No clients yet</h2></div>
+    <?php elseif ($clientId !== ''): ?>
+        <div class="lpc-empty"><h2>Client not found</h2><p>No client with id <code><?= h($clientId) ?></code> (or you don't have access to it).</p></div>
+    <?php else: ?>
+        <div class="pc-card">
+            <h3 style="margin-top:0;">Choose a client</h3>
+            <?php foreach ($clients as $cid => $c): ?>
+                <a class="pc-client-pick" href="?client_id=<?= h($cid) ?>"><?= h($c['identity']['business_name'] ?? $cid) ?></a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 <?php else:
     pluscities_client_subtabs($clientId, 'overview');
     $businessName = $client['identity']['business_name'] ?? $clientId;

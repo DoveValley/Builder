@@ -71,6 +71,15 @@ $actor  = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name']
 $action = $_POST['action'] ?? '';
 
 if ($action === 'create') {
+    // Stashed so the wizard can repopulate Step 1/2's plain fields if any
+    // check below rejects the submission — cleared the moment the client
+    // record is actually written (the real point of no return), so a
+    // genuine failure never leaves retyping the whole form as the only
+    // option. City/service picks (step 3) aren't restored — restoring that
+    // JS-driven state would need much more than this simple field-level
+    // fallback, and these early checks are the realistic failure point.
+    $_SESSION['pc_wizard_draft'] = $_POST;
+
     $businessName = trim((string) ($_POST['business_name'] ?? ''));
     $domain       = trim((string) ($_POST['domain'] ?? ''));
     $agencyId     = trim((string) ($_POST['agency_id'] ?? ''));
@@ -145,7 +154,7 @@ if ($action === 'create') {
             'hubs'          => [['address' => $hubAddress, 'phone' => $hubPhone]],
         ],
         'licenses'          => $licenses,
-        'years_in_business' => (int) ($_POST['years_in_business'] ?? 0) ?: null,
+        'years_in_business' => trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'],
         'hours' => [
             'mon_fri' => trim((string) ($_POST['hours_mon_fri'] ?? '')),
             'sat'     => trim((string) ($_POST['hours_sat'] ?? '')),
@@ -196,6 +205,7 @@ if ($action === 'create') {
         ],
     ];
     pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
+    unset($_SESSION['pc_wizard_draft']);
 
     if (!is_dir(PLUSCITIES_CLIENTS_SECRETS_DIR)) mkdir(PLUSCITIES_CLIENTS_SECRETS_DIR, 0775, true);
     file_put_contents(PLUSCITIES_CLIENTS_SECRETS_DIR . $clientId . '.txt', bin2hex(random_bytes(20)));
@@ -237,9 +247,8 @@ if ($action === 'create') {
     // not trusted blindly — same discipline as the block picks below.
     $postedService = trim((string) ($_POST['service_key'] ?? ''));
     $nicheServiceSlugs = array_column($niche['services'] ?? [], 'slug');
-    $firstService = in_array($postedService, $nicheServiceSlugs, true)
-        ? $postedService
-        : ($niche['services'][0]['slug'] ?? null);
+    $serviceValid = in_array($postedService, $nicheServiceSlugs, true);
+    $firstService = $serviceValid ? $postedService : ($niche['services'][0]['slug'] ?? null);
     if ($firstService) {
         $picks = pluscities_validate_block_picks(
             $niche,
@@ -252,7 +261,15 @@ if ($action === 'create') {
         if (!$result['ok']) {
             header('Location: pluscities_clients.php?msg=warning:' . urlencode('Client created, but the first page failed: ' . $result['msg'])); exit;
         }
-        header('Location: pluscities_page.php?page_id=' . urlencode($result['page_id']) . '&msg=success:' . urlencode('Client "' . $businessName . '" created')); exit;
+        // The posted service was required client-side but never enforced
+        // here before — a missing/invalid value silently fell back to this
+        // niche's first service with no indication. Now it still falls back
+        // (never blocks client creation over this), but says so.
+        $createdMsg = 'Client "' . $businessName . '" created';
+        if (!$serviceValid) {
+            $createdMsg .= ' — no valid service was selected, so the first page was built on "' . $firstService . '" instead';
+        }
+        header('Location: pluscities_page.php?page_id=' . urlencode($result['page_id']) . '&msg=' . ($serviceValid ? 'success:' : 'warning:') . urlencode($createdMsg)); exit;
     }
 
     header('Location: pluscities_clients.php?msg=success:' . urlencode('Client "' . $businessName . '" created (no services on this niche yet — add a page manually)'));

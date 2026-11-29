@@ -26,7 +26,7 @@ $client['identity']['hubs'][0] = [
     'address' => trim((string) ($_POST['hub_address'] ?? '')),
     'phone'   => trim((string) ($_POST['hub_phone'] ?? '')),
 ];
-$client['years_in_business'] = (int) ($_POST['years_in_business'] ?? 0) ?: null;
+$client['years_in_business'] = trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'];
 $client['hours'] = [
     'mon_fri' => trim((string) ($_POST['hours_mon_fri'] ?? '')),
     'sat'     => trim((string) ($_POST['hours_sat'] ?? '')),
@@ -45,7 +45,12 @@ foreach (explode("\n", (string) ($_POST['licenses_lines'] ?? '')) as $line) {
 $client['licenses'] = $licenses;
 
 $client['banned_phrases'] = pluscities_split_csv_field((string) ($_POST['banned_phrases'] ?? ''));
-$client['price_ranges']   = pluscities_split_csv_field((string) ($_POST['price_ranges'] ?? ''));
+
+// One range per line, not comma-separated — a comma inside a range itself
+// ("AC Repair: $150-$400") used to collide with the comma delimiter and
+// silently mis-split. Matches the Licenses/Reviews fields' own "one per
+// line" convention below.
+$client['price_ranges'] = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['price_ranges_lines'] ?? ''))), fn($v) => $v !== ''));
 
 // Reviews by city: one "reviews_{city_id}" textarea per target city, each
 // line "text|author|rating". Only touches cities this client actually has a

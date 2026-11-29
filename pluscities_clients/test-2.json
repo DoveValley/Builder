@@ -3,10 +3,10 @@
     "agency_id": "coastal-marketing",
     "niche_id": "foundation-repair",
     "domain": "demo-foundationrepairco.q111.xyz",
-    "site_rev": 0,
+    "site_rev": 4,
     "plugin_rev": 0,
-    "plugin_version": "",
-    "last_seen_at": "",
+    "plugin_version": "0.3.1",
+    "last_seen_at": "2026-11-29T00:03:26+00:00",
     "class_prefix": "lpc-test2",
     "radius_minutes": 30,
     "identity": {
@@ -76,5 +76,7 @@
         "footer_text": "",
         "hub_city_format": "simple",
         "hub_city_format_custom": ""
-    }
+    },
+    "theme": "GeneratePress",
+    "seo_plugin": "none"
 }

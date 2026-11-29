@@ -224,10 +224,16 @@ function pluscities_check_banned_phrases(array $blocks, array $client, ?array $n
  *  client's own price_ranges — never a model-asserted number. */
 function pluscities_check_invented_prices(array $blocks, array $client): array
 {
+    // $allowed must be bare dollar tokens ("$150"), not the raw range string
+    // ("AC Repair: $150-$400") — the client enters a labeled range, but
+    // generated content states a single bare amount, so each range is
+    // re-parsed with the same token pattern checked against content below.
     $allowed = [];
     foreach ($client['price_ranges'] ?? [] as $range) {
-        if (is_array($range)) $allowed = array_merge($allowed, array_map('strval', $range));
-        else $allowed[] = (string) $range;
+        $rangeText = is_array($range) ? implode(' ', array_map('strval', $range)) : (string) $range;
+        if (preg_match_all('/\$[\d,]+(?:\.\d{2})?/', $rangeText, $rm)) {
+            $allowed = array_merge($allowed, $rm[0]);
+        }
     }
     foreach ($blocks as $b) {
         if ($b['classification'] === 'client-supplied') continue; // the client's own words, not a claim to check

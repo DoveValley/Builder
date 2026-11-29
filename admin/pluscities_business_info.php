@@ -23,9 +23,17 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf = $_SESSION['csrf_token'];
 
-$clientId = $_GET['client_id'] ?? '';
-$clients  = pluscities_client_ids_for_current_actor();
-$client   = pluscities_actor_can_access_client($clientId) ? ($clients[$clientId] ?? null) : null;
+// Same "exactly one accessible client -> auto-select, otherwise a chooser"
+// fallback as admin/pluscities_photos.php — added so a bare/bookmarked URL
+// with no (or a bad) ?client_id= behaves the same way across every
+// client-scoped screen instead of just saying "not found".
+$allClients = pluscities_client_ids_for_current_actor();
+$clients = [];
+foreach ($allClients as $cid => $c) {
+    if (pluscities_actor_can_access_client($cid)) $clients[$cid] = $c;
+}
+$clientId = $_GET['client_id'] ?? (count($clients) === 1 ? array_key_first($clients) : '');
+$client   = ($clientId && isset($clients[$clientId])) ? $clients[$clientId] : null;
 
 $alert = null;
 if (!empty($_GET['msg'])) {
@@ -57,12 +65,25 @@ lpc_admin_open('pluscities_clients', 'Business Info');
 .pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
 .pc-form-row input,.pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
 .pc-form-row textarea{min-height:60px;}
+.pc-client-pick{display:block;padding:10px 14px;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;margin-bottom:8px;text-decoration:none;color:var(--pc-ink,#1c2b45);font-weight:600;}
+.pc-client-pick:hover{border-color:var(--pc-navy-line,#2b4670);background:var(--pc-mist,#f4f7fb);}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
 
 <?php if (!$client): ?>
-    <div class="lpc-empty"><h2>Client not found</h2><p>No client with id <code><?= h($clientId) ?></code> (or you don't have access to it).</p></div>
+    <?php if (!$clients): ?>
+        <div class="lpc-empty"><h2>No clients yet</h2></div>
+    <?php elseif ($clientId !== ''): ?>
+        <div class="lpc-empty"><h2>Client not found</h2><p>No client with id <code><?= h($clientId) ?></code> (or you don't have access to it).</p></div>
+    <?php else: ?>
+        <div class="pc-card">
+            <h3 style="margin-top:0;">Choose a client</h3>
+            <?php foreach ($clients as $cid => $c): ?>
+                <a class="pc-client-pick" href="?client_id=<?= h($cid) ?>"><?= h($c['identity']['business_name'] ?? $cid) ?></a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 <?php else:
     pluscities_client_subtabs($clientId, 'business_info');
     $hub = $client['identity']['hubs'][0] ?? ['address' => '', 'phone' => ''];
@@ -118,8 +139,13 @@ lpc_admin_open('pluscities_clients', 'Business Info');
     <div class="pc-form-row">
         <div class="fg" style="flex-basis:100%;"><label>Banned Phrases (comma-separated — on top of whatever the niche's compliance preset already bans)</label>
             <input type="text" name="banned_phrases" value="<?= h(implode(', ', $client['banned_phrases'] ?? [])) ?>"></div>
-        <div class="fg" style="flex-basis:100%;"><label>Price Ranges (comma-separated, e.g. "AC Repair: $150-$400")</label>
-            <input type="text" name="price_ranges" value="<?= h(implode(', ', array_map(fn($r) => is_array($r) ? implode(' ', $r) : (string) $r, $client['price_ranges'] ?? []))) ?>"></div>
+        <div class="fg" style="flex-basis:100%;"><label>Price Ranges — one per line (e.g. "AC Repair: $150-$400")</label>
+            <textarea name="price_ranges_lines" placeholder="AC Repair: $150-$400"><?php
+                foreach (($client['price_ranges'] ?? []) as $r) {
+                    echo h(is_array($r) ? implode(' ', $r) : (string) $r) . "\n";
+                }
+            ?></textarea>
+        </div>
     </div>
 </div>
 

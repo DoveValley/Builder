@@ -36,6 +36,13 @@ if (!empty($_GET['msg'])) {
     }
 }
 
+// Repopulates Step 1/2's plain fields after a rejected submission (see
+// admin/pluscities_clients_save.php's 'create' action) — only on an actual
+// error, never on a normal page view, so a stale draft can't silently leak
+// into an unrelated later visit.
+$wizardDraft = ($alert && $alert['type'] === 'error') ? ($_SESSION['pc_wizard_draft'] ?? null) : null;
+$wd = fn($name) => h((string) ($wizardDraft[$name] ?? ''));
+
 // Filtered through pluscities_actor_can_access_client(), not just the
 // agency-level list, fixed 2026-11-24 — an Agency Editor with a real
 // assigned_client_ids list was seeing every client in the agency here, not
@@ -271,17 +278,17 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         <div class="pc-step-panel is-active" data-step-panel="1">
             <div class="pc-form-row">
                 <div class="pc-section-label" style="flex-basis:100%;">Identity</div>
-                <div class="fg"><label>Business name <span style="color:#dc2626;">*</span></label><input type="text" name="business_name" required></div>
-                <div class="fg"><label>Domain (their real site) <span style="color:#dc2626;">*</span></label><input type="text" name="domain" placeholder="example.com" required></div>
+                <div class="fg"><label>Business name <span style="color:#dc2626;">*</span></label><input type="text" name="business_name" value="<?= $wd('business_name') ?>" required></div>
+                <div class="fg"><label>Domain (their real site) <span style="color:#dc2626;">*</span></label><input type="text" name="domain" placeholder="example.com" value="<?= $wd('domain') ?>" required></div>
                 <div class="fg"><label>Agency <span style="color:#dc2626;">*</span></label>
                     <select name="agency_id" required>
-                        <?php foreach ($agencies as $aid): ?><option value="<?= h($aid) ?>" <?= $agencyIdFilter === $aid ? 'selected' : '' ?>><?= h($aid) ?></option><?php endforeach; ?>
+                        <?php foreach ($agencies as $aid): $aidSelected = $wizardDraft ? (($wizardDraft['agency_id'] ?? '') === $aid) : ($agencyIdFilter === $aid); ?><option value="<?= h($aid) ?>" <?= $aidSelected ? 'selected' : '' ?>><?= h($aid) ?></option><?php endforeach; ?>
                     </select>
                 </div>
                 <div class="fg"><label>Niche <span style="color:#dc2626;">*</span></label>
                     <select name="niche_id" required>
                         <option value="">— choose —</option>
-                        <?php foreach ($niches as $nid): ?><option value="<?= h($nid) ?>"><?= h($nid) ?></option><?php endforeach; ?>
+                        <?php foreach ($niches as $nid): ?><option value="<?= h($nid) ?>" <?= ($wizardDraft['niche_id'] ?? '') === $nid ? 'selected' : '' ?>><?= h($nid) ?></option><?php endforeach; ?>
                     </select>
                 </div>
             </div>
@@ -294,19 +301,19 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         <div class="pc-step-panel" data-step-panel="2">
             <div class="pc-form-row">
                 <div class="pc-section-label" style="flex-basis:100%;">Hub location</div>
-                <div class="fg"><label>Address <span style="color:#dc2626;">*</span></label><input type="text" name="hub_address" required placeholder="123 Main St, City, ST 00000"></div>
-                <div class="fg"><label>Phone <span style="color:#dc2626;">*</span></label><input type="text" name="hub_phone" required placeholder="(555) 555-0100"></div>
+                <div class="fg"><label>Address <span style="color:#dc2626;">*</span></label><input type="text" name="hub_address" required placeholder="123 Main St, City, ST 00000" value="<?= $wd('hub_address') ?>"></div>
+                <div class="fg"><label>Phone <span style="color:#dc2626;">*</span></label><input type="text" name="hub_phone" required placeholder="(555) 555-0100" value="<?= $wd('hub_phone') ?>"></div>
 
                 <div class="pc-section-label" style="flex-basis:100%;">Credentials &amp; history</div>
-                <div class="fg"><label>License number</label><input type="text" name="license_number"></div>
-                <div class="fg"><label>License state</label><input type="text" name="license_state" maxlength="2" placeholder="TX"></div>
-                <div class="fg"><label>License trade</label><input type="text" name="license_trade" placeholder="General Contractor"></div>
-                <div class="fg"><label>Years in business</label><input type="number" name="years_in_business" min="0"></div>
+                <div class="fg"><label>License number</label><input type="text" name="license_number" value="<?= $wd('license_number') ?>"></div>
+                <div class="fg"><label>License state</label><input type="text" name="license_state" maxlength="2" placeholder="TX" value="<?= $wd('license_state') ?>"></div>
+                <div class="fg"><label>License trade</label><input type="text" name="license_trade" placeholder="General Contractor" value="<?= $wd('license_trade') ?>"></div>
+                <div class="fg"><label>Years in business</label><input type="number" name="years_in_business" min="0" value="<?= $wd('years_in_business') ?>"></div>
 
                 <div class="pc-section-label" style="flex-basis:100%;">Hours</div>
-                <div class="fg"><label>Mon–Fri</label><input type="text" name="hours_mon_fri" placeholder="7:00-19:00"></div>
-                <div class="fg"><label>Sat</label><input type="text" name="hours_sat" placeholder="8:00-14:00"></div>
-                <div class="fg"><label>Sun</label><input type="text" name="hours_sun" placeholder="closed"></div>
+                <div class="fg"><label>Mon–Fri</label><input type="text" name="hours_mon_fri" placeholder="7:00-19:00" value="<?= $wd('hours_mon_fri') ?>"></div>
+                <div class="fg"><label>Sat</label><input type="text" name="hours_sat" placeholder="8:00-14:00" value="<?= $wd('hours_sat') ?>"></div>
+                <div class="fg"><label>Sun</label><input type="text" name="hours_sun" placeholder="closed" value="<?= $wd('hours_sun') ?>"></div>
             </div>
             <div class="pc-step-nav">
                 <button type="button" class="btn-sm-outline" data-step-back>&larr; Back</button>
