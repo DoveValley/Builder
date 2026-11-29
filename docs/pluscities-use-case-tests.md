@@ -2227,3 +2227,31 @@ new pool entry (`soils_geology`), noted but not a conceptual change to those tab
 `admin/pluscities_page_styling.php`, `admin/platform_info.php`, `niche_families/home-trades.json`,
 `niche_blueprints/foundation-repair.json` (3 services given real `drivers[]`/`main`),
 `docs/pluscities-niche-to-page-architecture.md`, `docs/pluscities-building-a-niche-blueprint.md`.
+
+## UC49, 2026-11-29 — Niche Information screen gap found and closed, same day as UC48 — ✅ PASS
+
+Asked directly, right after UC48 shipped, whether the existing admin screens (Niche Library, Niche
+Information, Block Library) still worked together — a real check, not assumed. **Niche Library**: yes,
+unaffected as an authoring surface — it's exactly where UC48's new `drivers[]`/`angle`/`main`/
+`dual_visual` fields were added. **Block Library**: yes, confirmed by reading its render loop directly —
+since it's purely catalog/family-data-driven (`in_array($slug, $family['default_city_blocks'])`), it
+already showed the new `soils_geology` block correctly checked for `home-trades` with zero code changes
+needed. **Niche Information**: a real gap — this read-only "what does this niche amount to" summary
+still only showed the pre-UC48 family-level Always/Default/Optional block composition, with no mention
+of which services now override it with a real driver list.
+
+Closed by adding a new card, shown only when at least one service has `drivers[]`: per driver-equipped
+service, its `main`/`dual_visual` flags and a table of each driver (priority order, resolved block type,
+resolved visual, authored angle); legacy services (no drivers) are named separately as "still on the old
+free-pick/happy-path composition." Verified the underlying data directly against the real
+`foundation-repair` niche before writing any HTML — all 3 driver-equipped services' 9 real driver
+entries resolved to the expected block/visual/angle values.
+
+Docs sync for UC48+UC49 together, Claude tab: §2.3j gained a follow-up paragraph; §5.2 gained a new row
+for `pluscities_niche_info.php` (never in that table before, a separate pre-existing gap closed as a
+side effect of touching this file). Flow Diagrams, Users, Family-to-Niche-Blocks, Niche-to-Family,
+Family-to-Default-Blocks, Product Roadmap: checked directly, genuinely unaffected — this is a read-only
+display addition on one already-existing screen, no pipeline step, role, pool/family data, or roadmap
+item changed.
+
+**Artifacts**: `admin/pluscities_niche_info.php`.

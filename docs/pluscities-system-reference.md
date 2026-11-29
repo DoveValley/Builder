@@ -782,6 +782,13 @@ correct exit code), real regression checks (legacy/non-adopting niches byte-iden
 artifacts created during verification were cleaned up afterward. New Platform Information tab, **Niche
 to Page Architecture**, renders the full design doc.
 
+**Follow-up, same day**: the existing **Niche Information** screen (`pluscities_niche_info.php`, §5.2)
+was found to have no visibility into any of the above — still showing only the old family-level
+Always/Default/Optional composition with no mention of which services now override it with a real
+`drivers[]` list. Closed by adding a per-service driver/angle/main/dual_visual section, verified against
+the real `foundation-repair` data before writing any HTML (3 driver-equipped services, 7 legacy, all 9
+real driver entries' block/visual mappings confirmed correct).
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:
@@ -1506,6 +1513,7 @@ clients. One hop only, no stacking.
 | `pluscities_sync.php` | **Public API endpoint** for the WP plugin | No session/role gate at all — Bearer API-key auth, by design, outside the actor-role system entirely |
 | `pluscities_team.php` / `_save.php` | Manage Agency Editor accounts + `editor_can_publish` toggle | **`agency_admin`-only** — excludes super_admin too, not just lower roles |
 | `pluscities_niches.php` / `_save.php` | Niche Library — families, niches, compliance presets | **`super_admin`-only** |
+| `pluscities_niche_info.php` | Niche Information (added 2026-11-26, not previously in this table) — read-only "what does this niche actually amount to" summary per real niche: services + keyword data, resolved block composition, niche_table, trust bar, safety toolkit, compliance preset. **Updated 2026-11-29** (§2.3j): new section shows, per driver-equipped service, its main/dual_visual flags and each driver's priority order/resolved block/visual/angle — closing a real gap found right after the driver-authoritative work shipped, where this screen still only showed the old family-level composition with no visibility into which services now override it | **`super_admin`-only** |
 | `pluscities_blocks.php` / `_save.php` | Block Library (added 2026-11-28) — block-first view/edit of the same family pool arrays Niche Library edits family-first | **`super_admin`-only** |
 
 ### 5.3 Nav structure — `admin/lpc_admin_layout.php`'s `lpc_admin_nav_items()`

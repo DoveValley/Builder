@@ -254,3 +254,7 @@ front.
   authoring steps: optional regions, an angle sentence per service+driver pair where it matters, and a
   check that the niche's default block picks actually fit the recipe's block-count target.
 - **Use Cases / Flow Diagrams** — sync a new entry once any of this ships, standing practice.
+- **`admin/pluscities_niche_info.php` (Niche Information admin tab)** — shipped 2026-11-29, same day as
+  the rest of this: shows each driver-equipped service's `main`/`dual_visual` flags and driver
+  priority/block/visual/angle table, so this screen's "what does this niche amount to" summary doesn't
+  silently go stale the moment a service adopts drivers.
