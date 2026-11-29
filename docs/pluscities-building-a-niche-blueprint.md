@@ -98,13 +98,9 @@ framing hint — required when 2+ services share a driver), a `dual_visual` flag
 flagged `main`. A niche with no drivers authored on any service behaves exactly as before this shipped —
 nothing here is required to keep building niches the old way.
 
-**Update, same day**: two more optional per-service additions, plus a real checklist. Each service can
-now have its own photo (drag-and-drop in the Niche Library — falls back to the niche-wide default if
-left unset) and, if it has a chart-capable driver, a deliberately reviewed diagram choice (a dropdown,
-defaults to implicit driver-order if left as "Default"). **The Niche Library now shows a live Build
-Checklist for whichever niche you're editing — check it, for every niche, not just one with drivers.**
-It's the same completeness standard this whole section describes, made visible instead of something to
-remember by hand.
+**Update, same day**: two more optional per-service additions (folded into the sequence below as step
+1b), plus a real Build Checklist (step 7) — the exact 6 items in "How it's actually built" below, now
+auto-checked live in the Niche Library instead of prose to remember by hand.
 
 ## How it's actually built (the real sequence, same for every niche)
 
@@ -121,6 +117,13 @@ remember by hand.
    Worked example, 3 of `foundation-repair`'s real services: `docs/pluscities-niche-to-page-
    architecture.md`'s walkthrough section. Skipping this step entirely is completely fine — the niche
    just keeps today's manual/happy-path block picking, same as every niche before this shipped.
+1b. **(New, optional) Give a service its own photo and/or a deliberately reviewed diagram choice.**
+   Drag a photo onto that service's box in the Niche Library (falls back to the niche-wide default
+   photo if left unset — never required). If the service has at least one driver with a real chart,
+   pick which one it deliberately shows from the dropdown next to its driver list (defaults to the
+   implicit first-qualifying-driver order if left as "Default" — also never required, and the chosen
+   one still degrades gracefully to the next-best qualifying driver if it has no real data for a given
+   city). Both are purely additive polish on top of step 1a — skip either or both with zero consequence.
 2. **Validate each service's keyword** — `pluscities_validate_service_keyword()`, one real API call
    per service against a real provider (Ahrefs/DataForSEO), writes `primary_keyword_data` with real
    volume/KD/CPC/score. This is what makes `services[]` real instead of guessed.
@@ -167,6 +170,17 @@ remember by hand.
    flagged above for Lawyer (climate chart, safety toolkit, niche_table) actually surface, the same
    way `medical-wellness`'s `housing_stock`/`climate_data` mismatches were found by direct review, not
    by inspecting the schema alone.
+7. **(New) Check the live Build Checklist**, right there in the Niche Library edit screen for this
+   niche (`pluscities_niche_build_checklist()`, `includes/pluscities_niche_library.php`) — this is
+   literally steps 1-6 above, auto-checked instead of remembered by hand, specifically because steps 3
+   and 4 have each already failed silently once in production (a missing hero image file, a missing
+   climate-chart niche mapping, both found only by a human looking at a live page afterward). Applies
+   the same way to **every** real niche, not just one that's adopted step 1a/1b — a niche with no
+   drivers authored shows that item as a genuine, visible warning ("recommended for every niche"), not
+   a silent pass. Running this checklist against the 3 real niches that have services at all
+   (`foundation-repair`, `hvac`, `dental-practice`) immediately surfaced a real, previously-unknown gap
+   this way: `hvac`'s services had never actually had their keywords validated (step 2 above) — a
+   finding the checklist caught, not something anyone had noticed by reading the schema.
 
 ## How it fits into the client and the page
 
