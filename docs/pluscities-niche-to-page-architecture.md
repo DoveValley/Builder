@@ -1,0 +1,256 @@
+# PlusCities — Niche-to-Page Architecture
+
+**Status: built and shipped, 2026-11-29, for `foundation-repair` only.** Every other real niche (`hvac`,
+`water-damage-restoration`, `dental-practice`, `med-spa`, `lawyer`, `insurance-agency`) is completely
+untouched — none of this engages until a niche's services get a real `drivers[]` list authored through
+the Niche Library. Read `docs/pluscities-system-reference.md` first for the full as-built baseline this
+extends. Read `docs/pluscities-building-a-niche-blueprint.md` for the niche-authoring process this adds
+new steps to. See memory `project_pluscities_architecture_completion_scope` for the decision trail.
+
+**Two real implementation details that differ from the original plan below, found while building it:**
+- The always-on trim (§6) doesn't rank by the family's `happy_path_*` lists — those lists structurally
+  exclude always-on blocks (they're subtracted from the pool before happy-path is computed), so there's
+  no ranking signal there for always-on entries. It uses the family's own `always_city_blocks`/
+  `always_service_blocks` list order instead (filter for real data first, then take the first 1) — same
+  "list order = priority" convention driver lists already use.
+- Pool-membership validation in `pluscities_create_page()` only runs for a `legacy` service now — a
+  drivers-equipped service's picks come from the resolver itself (correct by construction) and may
+  legitimately include a block that's always-on for the family (e.g. `house-age` → `housing_stock`,
+  which is always-on for home-trades, not in the pickable pool) — validating those against the pickable
+  pool would wrongly reject them.
+
+## The one idea everything below implements
+
+A niche blueprint already lists drivers per service (`slab-repair: drivers: [house-age, utilities,
+soil]`). Today that list only decides which text blocks get picked. **Everything in this doc makes that
+one list the single source of truth the rest of the page-build reads from** — not five separate
+mechanisms that happen to look related. From one per-service driver list should flow:
+
+1. Which local-fact text blocks appear
+2. Which single chart/visual appears (not a fixed per-niche flag)
+3. How that block is framed for *this* service specifically (the "angle")
+4. Which services/FAQs apply at all, once a city's region is factored in
+5. How big the resulting page is (the recipe sizes against "how many drivers does this page have")
+
+Nothing here is a new parallel system. It's finishing the one that half-exists today (furniture pieces
+like Area Map/Climate Chart/Soil Snapshot are driver-shaped ideas, just wired as one-off niche flags
+instead of entries in a real driver list — see `docs/pluscities-system-reference.md` §2.3a).
+
+---
+
+## 1. The driver library (new, shared config, not per-niche)
+
+One list, defined once, referenced by any niche — same spirit as the existing family→niche pool
+inheritance, one level more granular.
+
+```json
+{
+  "soil":          {"block": "soils_geology",   "source": {"type": "dataset", "provider": "soil_sda"},
+                     "visual": "soil_snapshot"},
+  "climate":       {"block": "climate_data",     "source": {"type": "dataset", "provider": "noaa_climate"},
+                     "visual": "climate_chart"},
+  "house-age":     {"block": "housing_stock",    "source": {"type": "dataset", "provider": "census_acs"},
+                     "visual": "housing_chart"},
+  "permits":       {"block": "permits",          "source": {"type": "research", "topic": "permits"},
+                     "visual": null},
+  "hoa":           {"block": "hoa_rules",        "source": {"type": "research", "topic": "hoa"},
+                     "visual": null},
+  "seasons":       {"block": "seasonal_guide",   "source": {"type": "research", "topic": "seasons"},
+                     "visual": null},
+  "hazards":       {"block": "hazards",          "source": {"type": "research", "topic": "hazards"},
+                     "visual": null},
+  "neighborhoods": {"block": "neighborhoods",    "source": {"type": "research", "topic": "neighborhoods"},
+                     "visual": null}
+}
+```
+
+A new driver = one entry here + (if it needs new data) a provider or research topic — never a
+niche-only driver, same rule the concept docs already named. `visual: null` means that driver has no
+furniture counterpart — it only ever produces text.
+
+**This replaces:** the one-off `wants_soil_snapshot` boolean, the separate `climate_chart_ids[]` +
+`PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` table, and the implicit "housing_stock block present → Housing
+Snapshot furniture renders" coupling. All three become "this driver's `visual` key is non-null and this
+service's driver list includes it" — one rule instead of three.
+
+## 2. Per-service driver entries, upgraded shape
+
+Today a niche card's service lists plain driver keys. Upgrade each entry to optionally carry an angle —
+plain string still valid (no angle = generic framing, same as today):
+
+```json
+"services": {
+  "slab-repair": {
+    "name": "Slab Foundation Repair",
+    "drivers": [
+      {"key": "house-age", "angle": "post-tension slab era and pipe age"},
+      {"key": "utilities"},
+      {"key": "soil", "angle": "shrink-swell risk specific to slab foundations"}
+    ]
+  },
+  "pier-and-beam": {
+    "name": "Pier and Beam Repair",
+    "drivers": [
+      {"key": "house-age", "angle": "raised-floor homes built before 1980"},
+      {"key": "neighborhoods"},
+      {"key": "seasons"}
+    ]
+  }
+}
+```
+
+The `angle` string feeds directly into the writer prompt for that block, on that service's pages only —
+one short clause appended to the existing instruction (`pluscities_write_editable_block()`'s prompt
+already takes `$heading_hint`; angle is a second, optional hint of the same kind). No angle authored =
+no change from today's generic prompt.
+
+**Angle is required, not optional, whenever a driver is shared by 2+ services in one niche.** That's the
+one case where skipping it actually causes two pages to read the same — a driver used by only one
+service in the niche can leave `angle` off with no consequence. Niche-save validation
+(`pluscities_niche_save()`) should check this directly: for any driver key that appears in more than one
+service's list, every one of those services needs its own `angle` string, or the save is refused with a
+named error (same spirit as the existing "every service needs ≥3 drivers" loader check — a missing
+angle on a shared driver is the same class of authoring mistake, just content-shaped instead of
+structure-shaped).
+
+**Honest limit, worth restating:** the angle changes *framing*, not *facts*. The underlying fact cards
+and datasets stay exactly as shared/cached as they are today (city-level, research-once-reuse-
+everywhere) — this doesn't invent service-specific data, it chooses which real fact to lead with and how
+to talk about it.
+
+## 3. Visual selection follows the driver list
+
+At page-build time: look at the page's service's driver list, **in order**, find the first driver whose
+library entry has a non-null `visual`, render only that one. If none of the page's drivers have a
+visual, fall back to hero photo + area map only (2 visuals, not 3) — area map is not itself a driver,
+it's unconditional furniture, unchanged from today.
+
+Example: `slab-repair`'s drivers are `[house-age, utilities, soil]` → `house-age` has `visual:
+housing_chart` → that's the one chart shown. `pier-and-beam`'s drivers are `[house-age, neighborhoods,
+seasons]` → same first driver, same chart — *unless* a niche orders a service's driver list to put a
+different driver first specifically to get a different chart. That ordering becomes a real, deliberate
+per-service authoring choice, not an accident.
+
+**Exception: a service can be flagged for 2 charts, not 1, when it genuinely has two strong, distinct
+driver stories.** Default stays 1 (3 total visuals). A per-service `"dual_visual": true` flag (on the
+service entry, not the driver) raises the cap to 2 charts for that service only — the first *and*
+second drivers (in list order) that each have a non-null `visual` both render, total visuals 4. This
+isn't a platform-wide rule; it's a deliberate per-service call a niche author makes because the content
+genuinely supports it (foundation repair's main service — soil *and* climate are both real, different
+stories — is the worked example; most services on most niches won't need this).
+
+## 4. Regions
+
+Add to the niche blueprint, optional, inert if absent:
+
+```json
+"regions": {
+  "midwest-northeast": {
+    "states": ["IL","OH","MI","IN","WI","MN","IA","MO","PA","NY","NJ","MA","CT","NH","VT","ME","RI"],
+    "services": { "...": "replaces the base services list entirely, same shape as above" },
+    "faq_topics": ["..."]
+  }
+}
+```
+
+Resolver change: `pluscities_niche_resolved()` looks up the target city's state, finds a matching
+region, and if found, substitutes that region's `services`/`faq_topics` over the base lists — everything
+else (block pools, compliance preset, etc.) still inherits normally. No region defined, or city's state
+not listed in any region → base lists apply, unchanged from today. This is the real mechanism for
+"uniqueness by part of the US" — the schema shape already exists in `FOUNDATION_REPAIR_BLUEPRINT.md`'s
+worked example; this is just wiring the resolver to read it.
+
+## 5. Per-page block-order seed
+
+A deterministic shuffle of the page's non-spine block order, seeded on `page_id` (same crc32-per-key
+trick already proven live on Safety Toolkit's per-domain pick). Spine order never changes (hero,
+overview first; faq, service_area last, as today). Pure render-time ordering — doesn't change which
+blocks exist, just the sequence they're laid out in, so two pages with an identical block list still
+don't read as identically structured.
+
+## 6. The page recipe
+
+| | Main service page | Secondary service page |
+|---|---|---|
+| Total content blocks (spine + always + picks) | 10-12 | 8-10 |
+| Total visuals (hero photo + area map + 1 driver-selected chart, or 2 if `dual_visual`) | 3 (4 if `dual_visual`) | 3 |
+| Target body words | ~1,000-1,300 | ~700-950 |
+| Word-count floor | validator fails if well under the low end (e.g. under ~70% of it) — regenerate rather than publish thin |
+| Minimum real local drivers | **≥ 3 drivers with real data, or the page isn't built at all** |
+
+**Visual cap mechanics:** hero photo (if the client supplied one for this city, else none — no stock
+fallback, unchanged from today) + area map (unconditional, unchanged) + 1 chart from §3 (2 if that
+service is flagged `dual_visual`). The generic city photo (today's "City Info" furniture image) is
+dropped — it carries no proof-of-service or ranking value, only page weight.
+
+**Minimum local drivers (new gate, added back after a second pass on this plan):** a page needs at
+least 3 of its service's listed drivers to actually have real data for that city (dataset present, or
+an active, non-expired fact card) — same logic furniture pieces already use to decide whether to render
+("degrades to `''` gracefully when its data isn't ready"), now applied as a real go/no-go at plan time,
+not just a silent per-piece degrade. Below 3, the page is not created — shown in the New Client wizard's
+page plan as skipped, with the reason (e.g. "Allen — Drainage: only 2 local drivers have real data"),
+same presentation the original concept doc proposed. This is the actual backstop against a page with no
+real local substance ever going live, which nothing today prevents.
+
+**Always-on list rebalance (the real content decision this recipe forces):** today's always-on lists
+(3 city + 2 service for home-trades, for example) are sized for a ~15-block page and alone almost fill
+the entire 8-10 secondary-page budget before any niche-specific pick happens. Main pages keep the full
+always-on list (comprehensiveness is the point of the main page). **Secondary pages get a trimmed
+always-on list: the single highest-ranked driver block + single highest-ranked service-basics block
+from that family's existing happy-path ranking (`docs/pluscities-family-default-blocks.md` already
+ranks these — this reuses that ranking, not a new judgment call), not the full always-on set.** Default
+applies to every family; revisit per-family only if a real secondary page built against it looks wrong,
+the same way every other family default here has been tuned from real pages rather than guessed up
+front.
+
+---
+
+## Build order
+
+0. **Fix the field-whitelist fragility before adding more fields to it** (this plan adds at least 2 new
+   blueprint fields — `regions`, the upgraded driver objects — onto a mechanism that has already
+   silently dropped 2 different fields in this exact codebase: `wants_soil_snapshot` and
+   `climate_chart_ids`, both caught only because someone happened to notice a feature not working).
+   `pluscities_niche_resolved()` currently returns a hand-picked list of fields copied one-by-one from
+   the raw blueprint — replace this with the raw blueprint object spread into the result first, then the
+   computed/resolved fields (pools, always-lists, happy-path, region substitution) layered on top. Any
+   field present in the JSON now survives resolution automatically; nothing new can silently vanish
+   because nobody remembered to add a line for it. Do this first, since every step below adds a field
+   that would otherwise be at risk of hitting the exact same bug a third time.
+1. Driver library (§1) + upgraded per-service driver entries (§2) — the data-shape foundation
+   everything else reads from.
+2. Angle threading into the writer prompt (§2's second half), plus the save-time validation requiring
+   it on shared drivers.
+3. Visual selection by driver list (§3), including the `dual_visual` exception — replaces the three
+   one-off furniture-gating mechanisms named in §1.
+4. Regions in the resolver (§4).
+5. Per-page ordering seed (§5).
+6. Recipe enforcement — block-count target, word floor, the minimum-3-drivers gate, visual cap,
+   always-on rebalance (§6). Comes last because the gate and the always-on trim need the driver
+   abstraction (steps 1-3) to already exist before "does this page have 3 real drivers" is even a
+   question the system can ask.
+
+## Explicitly out of scope (carried forward, not forgotten)
+
+- **Cross-client uniqueness check** — declined; territory (one client per niche per city) is the
+  control, by Scott's choice.
+- **A real territory lock** — declined for now; relying on manual provisioning discipline until
+  self-serve agency signup exists (see `project_pluscities_architecture_completion_scope` for why this
+  needs revisiting if that ever changes).
+- **The niche-wide reference table's (`niche_table`) duplicate content** — real, flagged, deliberately
+  left alone.
+- **Track 2** (self-serve billing, the `agency_overview.php` client-count bug, WP Builder demo-chrome
+  repoint, end-client self-service login) — not part of this round.
+
+## What this changes in the existing admin/docs surface
+
+- **`docs/pluscities-family-niche-blocks.md` / Niche to Family / Family to Niche Blocks (admin tab)** —
+  pool entries need a way to say which ones are drivers (have a real source behind them) vs. plain
+  know-how, so recipe sizing and visual selection can tell them apart.
+- **`docs/pluscities-family-default-blocks.md` / Family to Default Blocks (admin tab)** — the single
+  "happy path" list becomes two: a main-service happy path and a leaner secondary-service happy path
+  (§6's always-on rebalance).
+- **`docs/pluscities-building-a-niche-blueprint.md` / Building a Niche Blueprint (admin tab)** — new
+  authoring steps: optional regions, an angle sentence per service+driver pair where it matters, and a
+  check that the niche's default block picks actually fit the recipe's block-count target.
+- **Use Cases / Flow Diagrams** — sync a new entry once any of this ships, standing practice.

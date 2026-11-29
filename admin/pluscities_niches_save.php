@@ -124,6 +124,35 @@ if ($action === 'save_niche') {
         ];
     }
 
+    // Service drivers: "service_slug|driver_key|angle" per line, grouped by
+    // service, preserving line order within each group (order is semantically
+    // significant — it's also the visual-selection priority, see Step 5/
+    // pluscities_resolve_page_drivers()). Dual-visual and main-service flags
+    // are separate fields, not folded into this textarea's own syntax.
+    $driversBySlug = [];
+    foreach (explode("\n", (string) ($_POST['service_drivers_lines'] ?? '')) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $parts = array_pad(array_map('trim', explode('|', $line, 3)), 3, '');
+        [$svcSlug, $driverKey, $angle] = $parts;
+        if ($svcSlug === '' || $driverKey === '') continue;
+        $driversBySlug[$svcSlug][] = ['key' => $driverKey, 'angle' => $angle];
+    }
+    $dualVisualSlugs = pluscities_split_csv_field((string) ($_POST['dual_visual_services'] ?? ''));
+    $mainServiceSlug = trim((string) ($_POST['main_service_slug'] ?? ''));
+    foreach ($services as &$svc) {
+        $svc['drivers']     = $driversBySlug[$svc['slug']] ?? [];
+        $svc['dual_visual'] = in_array($svc['slug'], $dualVisualSlugs, true);
+        $svc['main']        = $svc['slug'] === $mainServiceSlug;
+    }
+    unset($svc);
+
+    $driverValidation = pluscities_niche_validate_drivers($services);
+    if ($driverValidation['errors']) {
+        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:' . urlencode(implode('; ', $driverValidation['errors'])));
+        exit;
+    }
+
     // Custom research fields: "key|ask" per line.
     $customResearchFields = [];
     foreach (explode("\n", (string) ($_POST['custom_research_fields_lines'] ?? '')) as $line) {
@@ -188,6 +217,9 @@ if ($action === 'save_niche') {
         'safety_toolkit_items'       => $existing['safety_toolkit_items'] ?? [],
         'climate_chart_ids'          => $existing['climate_chart_ids'] ?? [],
     ]);
+    if ($driverValidation['warnings']) {
+        header('Location: pluscities_niches.php?msg=warning:' . urlencode('Niche saved. ' . implode(' ', $driverValidation['warnings'])) . '&edit_niche=' . urlencode($nicheId)); exit;
+    }
     header('Location: pluscities_niches.php?msg=success:Niche+saved&edit_niche=' . urlencode($nicheId)); exit;
 }
 

@@ -156,6 +156,16 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
     d) FURNITURE triggered (city-level, not  a blocks-table row):
          pluscities_ensure_city_map() · pluscities_ensure_city_info() ·
          pluscities_ensure_climate_chart() · pluscities_ensure_housing_chart()
+
+  UPDATE 2026-11-29 (docs/pluscities-system-reference.md §2.3j, foundation-repair only): for a service
+  with a real drivers[] list, step (c) above is NOT a free agency pick — pluscities_resolve_page_
+  drivers() (same file) walks the service's driver list, checks each against real per-city data via
+  the new driver library (includes/pluscities_driver_library.php), and OVERRIDES the city-block picks
+  with only the qualifying ones. Fewer than 3 qualifying → pluscities_create_page() refuses outright,
+  no row written. Step (b)'s always-on merge also now degrades (skips a block with no real data for
+  this city) and, for a non-main service, trims to just the single highest-priority surviving entry
+  from each list. A service with an EMPTY drivers[] (every niche except foundation-repair, and 7 of
+  its own 10 services) is untouched — this whole paragraph is a no-op for it.
                               │
                               ▼
 STEP 7 — CONTENT GENERATION, per block
@@ -166,13 +176,25 @@ STEP 7 — CONTENT GENERATION, per block
   → EXCEPTION (added 2026-11-27): hero's heading is AI-written then immediately overwritten
     deterministically — "{primary_keyword} in {city_label}", the one field on the page that's
     NOT left to the model's phrasing, so every page's H1 agrees with its own URL's keyword
+  → UPDATE 2026-11-29: a block's own fact-card topic lookup now resolves through the driver library
+    when one exists (fixes a real pre-existing bug — hoa_rules/seasonal_guide were querying the
+    wrong topic name) — applies to ANY niche using those 2 block types, not just foundation-repair.
+    Also new: $context['angle'], a per-service framing hint threaded into the writer prompt for a
+    drivers-equipped service only (§2.3j)
                               │
                               ▼
 STEP 8 — RENDER (production)
   admin/pluscities_sync.php
   → blocks rendered in stored position order, PLUS furniture spliced in at fixed points:
-    service_area → City Info + Area Map + Soil Snapshot (niche-gated, wants_soil_snapshot) ·
-    housing_stock → Housing Chart · climate_data → Climate Chart(s)
+    service_area → City Info + Area Map · housing_stock → Housing Chart · climate_data → Climate
+    Chart(s) · (soil snapshot's anchor depends on driver adoption, see update below)
+  → UPDATE 2026-11-29 (foundation-repair only): Housing Chart, Climate Chart, and Soil Snapshot now
+    all funnel through ONE function, pluscities_render_page_visuals() (includes/pluscities_driver_
+    library.php), called identically here and from admin/pluscities_page_styling.php's preview — for
+    a legacy service this is a byte-identical fallback to the 3-independent-triggers behavior above;
+    for a drivers-equipped service, only the resolved driver list's chosen visual(s) render (at most
+    1, or 2 if dual_visual), and the soil visual's anchor moves from service_area to the new
+    soils_geology block type
                               │
                               ▼
 STEP 9 — LIVE PAGE

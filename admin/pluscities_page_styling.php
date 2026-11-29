@@ -98,7 +98,7 @@ function pluscities_page_styling_sample_block_row(string $slug, string $label, a
  * after hero, CTA band right before FAQ) so a real page previewed here reads
  * identically to its live rendering.
  */
-function pluscities_page_styling_build_sections(array $blockRows, array $client, ?array $niche, array $slugLabels, ?string $cityId = null): array {
+function pluscities_page_styling_build_sections(array $blockRows, array $client, ?array $niche, array $slugLabels, ?string $cityId = null, ?string $serviceKey = null): array {
     $sections = [];
     $i = 0;
     foreach ($blockRows as $row) {
@@ -124,21 +124,20 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
             if ($areaMapHtml !== '') {
                 $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Area Map', 'html' => $areaMapHtml];
             }
-            $soilSnapshotHtml = pluscities_render_soil_snapshot($cityId, $client['niche_id'] ?? '', $client, $selectedPage['service_key'] ?? '');
-            if ($soilSnapshotHtml !== '') {
-                $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Soil & Foundation Snapshot', 'html' => $soilSnapshotHtml];
-            }
         }
-        if ($row['block_type'] === 'housing_stock' && $cityId) {
-            $chartHtml = pluscities_render_housing_chart($cityId, $client['domain'] ?? '');
-            if ($chartHtml !== '') {
-                $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Housing Chart', 'html' => $chartHtml];
-            }
-        }
-        if ($row['block_type'] === 'climate_data' && $cityId) {
-            $climateHtml = pluscities_render_climate_chart($cityId, $client['niche_id'] ?? '', $client['domain'] ?? '');
-            if ($climateHtml !== '') {
-                $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Climate Chart', 'html' => $climateHtml];
+        // Housing chart, climate chart, and (for a legacy/non-adopting
+        // niche) the soil snapshot all funnel through ONE function —
+        // pluscities_render_page_visuals() (includes/pluscities_driver_
+        // library.php), the SAME one admin/pluscities_sync.php's real
+        // production renderer calls, so this preview can never drift from
+        // what actually ships. Requires a real $cityId AND $serviceKey
+        // (this screen's own demo-page mode, with neither, never showed
+        // any of these anyway).
+        if ($cityId && $serviceKey) {
+            $visualHtml = pluscities_render_page_visuals($row['block_type'], $client['niche_id'] ?? '', $serviceKey, $cityId, $client);
+            if ($visualHtml !== '') {
+                $visualLabels = ['housing_stock' => 'Housing Chart', 'climate_data' => 'Climate Chart', 'soils_geology' => 'Soil & Foundation Snapshot', 'service_area' => 'Soil & Foundation Snapshot'];
+                $sections[] = ['id' => 'blk-' . $i++, 'label' => $visualLabels[$row['block_type']] ?? 'Visual', 'html' => $visualHtml];
             }
         }
     }
@@ -212,7 +211,7 @@ lpc_admin_open('pluscities_clients', 'Page Styling');
         $heading = $realPages ? 'Demo page — every block type in the catalog' : 'Demo page — this client has no real pages built yet';
     }
 
-    $sections = pluscities_page_styling_build_sections($blockRows, $client, $niche, $slugLabels, $selectedPage['city_id'] ?? null);
+    $sections = pluscities_page_styling_build_sections($blockRows, $client, $niche, $slugLabels, $selectedPage['city_id'] ?? null, $selectedPage['service_key'] ?? null);
     $previewCss = pluscities_page_style_css($client);
 
     // A horizontal chip strip, not a second vertical rail — a vertical list

@@ -91,11 +91,28 @@ from home-trades' structure during the 2026-11-26 consolidation) actually fits a
 | `radius_minutes_override` | Override the family's default service radius | |
 | `blog_topics[]` / `match_keywords[]` | Auto-blog topic pool; LPC-only industry auto-match | |
 
+**Update, 2026-11-29**: the driver-authoritative model shipped (`docs/pluscities-niche-to-page-
+architecture.md`) — for `foundation-repair` only so far, opt-in per niche. Each service can now carry a
+real `drivers[]` list (3+ local-fact driver keys, in priority order, each with an optional `angle`
+framing hint — required when 2+ services share a driver), a `dual_visual` flag, and exactly one service
+flagged `main`. A niche with no drivers authored on any service behaves exactly as before this shipped —
+nothing here is required to keep building niches the old way.
+
 ## How it's actually built (the real sequence, same for every niche)
 
 1. **Author the blueprint** through the Niche Blueprints admin form — `niche_id`, `family_id`,
    `schema_subtype`, and every field above. Saved via `pluscities_niche_save()` (atomic write,
    deep-merged against defaults — never hand-edit the JSON directly).
+1a. **(New, opt-in) Assign drivers + angles per service, and mark the main service.** For each service,
+   list 3+ driver keys (`soil`, `climate`, `house-age`, `permits`, `hoa`, `seasons`, `hazards`,
+   `neighborhoods`, `utilities`) in the order you want them prioritized — the first one with a real chart
+   wins the page's one visual (reorder to pick a different chart; no code change). Add a one-sentence
+   `angle` wherever a driver is shared by 2+ services (required by save-time validation — the one case
+   where skipping it would make two services read identically). Pick exactly one service as `main` — it
+   gets the larger page-recipe target (more blocks, more words) than every other ("secondary") service.
+   Worked example, 3 of `foundation-repair`'s real services: `docs/pluscities-niche-to-page-
+   architecture.md`'s walkthrough section. Skipping this step entirely is completely fine — the niche
+   just keeps today's manual/happy-path block picking, same as every niche before this shipped.
 2. **Validate each service's keyword** — `pluscities_validate_service_keyword()`, one real API call
    per service against a real provider (Ahrefs/DataForSEO), writes `primary_keyword_data` with real
    volume/KD/CPC/score. This is what makes `services[]` real instead of guessed.

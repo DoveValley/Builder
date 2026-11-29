@@ -135,9 +135,18 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         </p>
         <?php endif; ?>
 
-        <div class="pc-section-label" style="flex-basis:100%;">City topics — choose up to <?= (int) min(6, count($cityPool)) ?> of <?= count($cityPool) ?></div>
-        <div style="flex-basis:100%;">
-            <?= pluscities_render_pool_picker($cityPool, $happyPathCityBlocks, $pcCatalog, 'pc-city-cb', 'city_block_picks') ?>
+        <!-- Driver-authoritative services (docs/pluscities-niche-to-page-architecture.md)
+             replace this picker with a read-only qualify/skip summary via JS below —
+             both stay in the DOM; only one is ever visible at a time. -->
+        <div id="pc-driver-summary" style="flex-basis:100%;display:none;">
+            <div class="pc-section-label">Local data drivers for this service</div>
+            <div id="pc-driver-summary-body" style="font-size:.86rem;"></div>
+        </div>
+        <div id="pc-city-pool-picker" style="flex-basis:100%;">
+            <div class="pc-section-label">City topics — choose up to <?= (int) min(6, count($cityPool)) ?> of <?= count($cityPool) ?></div>
+            <div style="flex-basis:100%;">
+                <?= pluscities_render_pool_picker($cityPool, $happyPathCityBlocks, $pcCatalog, 'pc-city-cb', 'city_block_picks') ?>
+            </div>
         </div>
 
         <div class="pc-section-label" style="flex-basis:100%;">Service topics — choose up to <?= (int) min(4, count($servicePool)) ?> of <?= count($servicePool) ?></div>
@@ -223,6 +232,45 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     document.addEventListener('click', function(e) {
         if (e.target !== searchInput) resultsEl.classList.remove('is-open');
     });
+
+    // Driver-authoritative preview (docs/pluscities-niche-to-page-
+    // architecture.md) — once both a real city and a service are picked,
+    // ask the SAME function pluscities_create_page() itself will consult
+    // whether this service's local-fact drivers actually qualify for this
+    // city. A LEGACY service (no drivers[] authored for it) shows the
+    // normal checkbox picker, unchanged — this only ever replaces it for a
+    // service that's opted into the driver model.
+    var summaryBox   = document.getElementById('pc-driver-summary');
+    var summaryBody  = document.getElementById('pc-driver-summary-body');
+    var pickerBox    = document.getElementById('pc-city-pool-picker');
+    var serviceSelectEl = document.querySelector('select[name="service_key"]');
+    var clientId = <?= json_encode($clientId) ?>;
+
+    function refreshDriverSummary() {
+        var svc = serviceSelectEl.value;
+        if (!cityIdField.value || !svc) { summaryBox.style.display = 'none'; pickerBox.style.display = ''; return; }
+        fetch('pluscities_resolve_drivers_ajax.php?client_id=' + encodeURIComponent(clientId)
+            + '&service_key=' + encodeURIComponent(svc) + '&city_id=' + encodeURIComponent(cityIdField.value))
+            .then(function(r) { return r.json(); })
+            .then(function(plan) {
+                if (!plan || plan.legacy) { summaryBox.style.display = 'none'; pickerBox.style.display = ''; return; }
+                pickerBox.style.display = 'none';
+                summaryBox.style.display = '';
+                var html = '';
+                (plan.qualifying_drivers || []).forEach(function(k) {
+                    html += '<div style="color:#1a7f37;">✓ ' + k + ' — real data found</div>';
+                });
+                Object.keys(plan.skipped_drivers || {}).forEach(function(k) {
+                    html += '<div style="color:#b42318;">✗ ' + k + ' — ' + plan.skipped_drivers[k] + '</div>';
+                });
+                html += '<p style="margin:8px 0 0;font-weight:600;color:' + (plan.ok ? '#1a7f37' : '#b42318') + ';">'
+                    + (plan.ok ? 'This page can be built.' : 'This page cannot be built yet: ' + plan.msg) + '</p>';
+                summaryBody.innerHTML = html;
+            }).catch(function() {});
+    }
+    serviceSelectEl.addEventListener('change', refreshDriverSummary);
+    var originalCityClickRefresh = refreshDriverSummary;
+    resultsEl.addEventListener('click', function() { setTimeout(originalCityClickRefresh, 0); });
 
     // Confirm before creating — a brief summary so a wrong pick is caught
     // before the page exists, not after. The page itself still lands as a

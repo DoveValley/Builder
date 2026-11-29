@@ -20,7 +20,23 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:51+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [
+                {
+                    "key": "soil",
+                    "angle": "general shrink-swell clay movement as the root cause of most calls"
+                },
+                {
+                    "key": "house-age",
+                    "angle": "overall home-age mix across the market, the general baseline angle"
+                },
+                {
+                    "key": "climate",
+                    "angle": "rainfall swing and drought-cycle timing driving the shrink-swell cycle"
+                }
+            ],
+            "dual_visual": false,
+            "main": true
         },
         {
             "slug": "foundation-crack-repair",
@@ -34,7 +50,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:52+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "pier-and-beam-repair",
@@ -48,7 +67,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:53+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "foundation-leveling",
@@ -62,7 +84,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:54+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "concrete-slab-leveling",
@@ -76,7 +101,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:55+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "crawl-space-repair",
@@ -90,7 +118,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:55+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "french-drain-installation",
@@ -104,7 +135,23 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:56+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [
+                {
+                    "key": "climate",
+                    "angle": "heavy-rain-day frequency and flood-decade data driving where water pools"
+                },
+                {
+                    "key": "permits",
+                    "angle": "local stormwater/grading-permit rules for altering drainage"
+                },
+                {
+                    "key": "hazards",
+                    "angle": "flood-plain/drainage-hazard designation relevant to legal discharge"
+                }
+            ],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "foundation-inspection",
@@ -118,7 +165,23 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:57+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [
+                {
+                    "key": "house-age",
+                    "angle": "home age and pier/code era relative to today's inspection standards"
+                },
+                {
+                    "key": "hazards",
+                    "angle": "known expansive-soil hazard designations on record for this city"
+                },
+                {
+                    "key": "neighborhoods",
+                    "angle": "which subdivisions were built in the earlier slab-on-grade era"
+                }
+            ],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "helical-pier-installation",
@@ -132,7 +195,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:58+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         },
         {
             "slug": "basement-waterproofing",
@@ -146,7 +212,10 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-11-28T20:38:58+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [],
+            "dual_visual": false,
+            "main": false
         }
     ],
     "approved_sources_extra": [],
@@ -258,7 +327,7 @@
         "flood_decades"
     ],
     "niche_id": "foundation-repair",
-    "updated_at": "2026-11-28T22:00:02+00:00",
+    "updated_at": "2026-11-29T17:33:15+00:00",
     "created_at": "2026-11-28T20:38:51+00:00",
     "wants_soil_snapshot": true
 }

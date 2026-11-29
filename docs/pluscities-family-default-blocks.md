@@ -118,6 +118,7 @@ apply to this kind of business.
 |---|---|---|---|---|
 | `climate_data` | ALWAYS | ALWAYS | ALWAYS | — |
 | `housing_stock` | ALWAYS | ALWAYS | ALWAYS | pool (demoted — see Medical-wellness section) |
+| `soils_geology` | pool (new, 2026-11-29 — see below) | — | — | — |
 | `neighborhoods` | ALWAYS | ALWAYS | ALWAYS | ALWAYS |
 | `reviews_from_city` | PICK | PICK | PICK | PICK |
 | `seasonal_guide` | PICK | PICK | PICK | — |
@@ -153,11 +154,20 @@ guard, not an oversight.
 That doc defines what each family's pool *is*. This doc defines what a page should actually *ship
 with by default* — a real gap found while reviewing home-trades: the pickable pool's "choose up to
 N" cap had never been revisited after 3 city blocks and 2 service blocks were promoted to always-on
-(2026-11-25/26 work). For home-trades specifically, the remaining pickable city pool is exactly 6
-items and the cap is also 6 — meaning there's no actual choice happening; every page already
+(2026-11-25/26 work). For home-trades specifically, the remaining pickable city pool was exactly 6
+items and the cap also 6 — meaning there's no actual choice happening; every page already
 includes all 6 remaining pool blocks whether an agency picks anything or not. Lowering the cap alone
 doesn't fix this, because most agencies never touch the picker — they accept whatever's pre-checked.
 **The default selection, not the cap, is what determines real-world page composition.**
+
+**Update, 2026-11-29**: a new block, `soils_geology`, was added to home-trades' pickable city pool
+(`docs/pluscities-niche-to-page-architecture.md`, built for `foundation-repair`'s new driver-
+authoritative services) — home-trades' pickable city pool is now 7 of 10, not 6 of 9, so the "no real
+choice happening" finding above is slightly less absolute than when it was written, though still
+mostly true. `soils_geology` was not added to home-trades' `happy_path_city_blocks`, so it sits in the
+plain "Optional" bucket today, same as `permits`/`hoa_rules`/`utilities` above — it only actually
+appears on a page automatically for a service whose own `drivers[]` list pulls it in (currently just
+`foundation-repair`'s 3 driver-equipped services), not via this family-wide happy-path mechanism.
 
 **Design principle — a ranked preference list, not a fixed set.** A happy path that's one static
 trio used verbatim on every page would just recreate the same problem one level down (3 pool blocks

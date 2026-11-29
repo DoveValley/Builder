@@ -37,6 +37,7 @@ $TABS = [
     'niche_to_family'      => 'Niche to Family',
     'family_default_blocks' => 'Family to Default Blocks',
     'building_niche_blueprint' => 'Building a Niche Blueprint',
+    'niche_to_page_architecture' => 'Niche to Page Architecture',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -47,7 +48,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -2107,6 +2108,32 @@ function platform_info_content_flow_data(): array {
                     padding:24px 28px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
                     font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
                     max-height:none;color:#1C2B45;"><?= h($bnbText) ?></div>
+    <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($tab === 'niche_to_page_architecture'):
+    $ntpaPath = __DIR__ . '/../docs/pluscities-niche-to-page-architecture.md';
+    $ntpaText = is_file($ntpaPath) ? file_get_contents($ntpaPath) : null;
+    ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Niche to Page Architecture</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        The driver-authoritative model (a service's local-fact drivers decide which city blocks appear,
+        which single chart shows, and how big the page is) plus the full page recipe — block/word/visual
+        targets, main-vs-secondary sizing. Built and shipped for <code>foundation-repair</code> only;
+        every other niche is untouched until it's deliberately converted, one at a time.
+    </p>
+    <?php if ($ntpaText === null): ?>
+        <div class="lpc-empty"><h2>File not found</h2>
+            <p>Expected it at <code>docs/pluscities-niche-to-page-architecture.md</code>.</p></div>
+    <?php else: ?>
+        <p style="font-size:.88rem;line-height:1.7;">
+            Source file: <code>docs/pluscities-niche-to-page-architecture.md</code>, last updated
+            <?= h(date('Y-m-d H:i', filemtime($ntpaPath))) ?>.
+        </p>
+        <div style="background:#fff;border:1px solid var(--pc-line, #e2e8f2);border-radius:14px;
+                    padding:24px 28px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+                    font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
+                    max-height:none;color:#1C2B45;"><?= h($ntpaText) ?></div>
     <?php endif; ?>
 <?php endif; ?>
 

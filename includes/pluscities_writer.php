@@ -101,7 +101,9 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
 
     $prompt = "Write one short section (heading + 1-2 short paragraphs) for a local-service landing page. "
         . "Section topic: $heading_hint. City: {$context['city_label']}. Service: {$context['service_label']}. "
-        . "Business performing the work: {$context['business_name']}.\n\n"
+        . "Business performing the work: {$context['business_name']}."
+        . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
+        . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
         . "1) Externally-sourced facts — EVERY specific claim (a number, a rule, a name, a date, a "
         . "requirement) you state from these must be immediately followed by its [[fact_id]] tag, copied "
@@ -174,7 +176,9 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
     $bannedList = $client_facts['_banned_phrases'] ?? [];
 
     $prompt = "$items_instruction "
-        . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}.\n\n"
+        . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
+        . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
+        . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
         . "1) Externally-sourced facts — EVERY specific claim (a number, a rule, a name, a date, a "
         . "requirement) you state from these must be immediately followed by its [[fact_id]] tag, copied "
@@ -558,6 +562,30 @@ function pluscities_render_hub_blocks(array $client, ?array $niche): string
  */
 function pluscities_write_automatic_block(string $block_type, array $dataset, array $context): array
 {
+    // Same shape for every automatic/dataset-templated block: one general,
+    // non-specific AI-written intro sentence + the real values verbatim —
+    // the model never touches the actual numbers. Only the intro's SUBJECT
+    // (and, for soils_geology, the risk-tier copy it borrows from the
+    // existing furniture card so the two don't read inconsistently) differs
+    // per block type.
+    if ($block_type === 'soils_geology') {
+        $prompt = "Write ONE short, general sentence (no specific numbers, no specific claims) introducing "
+            . "a local soil and ground-geology data section for {$context['city_label']}, for a "
+            . $context['service_label'] . " business's landing page. Reply as plain text, one sentence "
+            . "only, no JSON, no quotes.";
+        $res = anthropic_message($prompt, ['max_tokens' => 80]);
+        $intro = ($res['ok'] ?? false) ? trim((string) $res['text']) : '';
+        $values = $dataset['values'] ?? [];
+        $riskCopy = isset($values['risk']) ? pluscities_soil_snapshot_copy((string) $values['risk']) : null;
+
+        return ['ok' => true, 'msg' => '', 'content' => [
+            'intro' => $intro,
+            'dataset_values' => $values,
+            'risk_label' => $riskCopy['label'] ?? null,
+            'risk_text'  => $riskCopy['text'] ?? null,
+        ], 'fact_ids' => []];
+    }
+
     $prompt = "Write ONE short, general sentence (no specific numbers, no specific claims) introducing a "
         . "local housing-stock data section for {$context['city_label']}, for a " . $context['service_label']
         . " business's landing page. Reply as plain text, one sentence only, no JSON, no quotes.";
@@ -877,6 +905,24 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
             $html .= '<li>' . htmlspecialchars($label) . ': ' . htmlspecialchars($display) . '</li>';
         }
         return $html . '</ul><p class="lpc-source">Source: US Census ACS 5-Year Estimates</p></div></section>';
+    }
+
+    if ($block_row['block_type'] === 'soils_geology') {
+        // Same risk-tier copy as the Soil & Foundation Snapshot furniture
+        // card (pluscities_soil_snapshot_copy()) — written once at generate
+        // time, stored on the block, never recomputed here, so the two
+        // never drift even if the copy mapping changes later.
+        $values = $content['dataset_values'] ?? [];
+        $html = '<section class="lpc-soils-geology' . $altClass . '"><div class="lpc-band-inner"><h3>Local Soil &amp; Geology</h3>';
+        if (!empty($content['intro'])) $html .= '<p>' . htmlspecialchars($content['intro']) . '</p>';
+        if (!empty($content['risk_label'])) {
+            $html .= '<p><strong>Shrink-swell risk: ' . htmlspecialchars((string) $content['risk_label']) . '.</strong> '
+                . htmlspecialchars((string) ($content['risk_text'] ?? '')) . '</p>';
+        }
+        $html .= '<ul>';
+        if (!empty($values['soil_name'])) $html .= '<li>Dominant soil: ' . htmlspecialchars((string) $values['soil_name']) . '</li>';
+        if (isset($values['clay_pct'])) $html .= '<li>Clay content: ' . htmlspecialchars((string) $values['clay_pct']) . '%</li>';
+        return $html . '</ul><p class="lpc-source">Source: USDA NRCS Soil Survey (Soil Data Access)</p></div></section>';
     }
 
     if ($block_row['block_type'] === 'faq') {

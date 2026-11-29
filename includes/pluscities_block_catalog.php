@@ -95,7 +95,7 @@ function platform_info_city_page_blocks_data(): array {
             ],
         ],
         [
-            'title' => 'City pool — pick 5 of 9, or 6 of 9',
+            'title' => 'City pool — pick 5 of 10, or 6 of 10',
             'rows' => [
                 ['block' => 'Climate data', 'slug' => 'climate_data', 'class' => 'editable',
                  'what' => "The city's climate/weather patterns relevant to the service (e.g. humidity driving mold, freeze-thaw driving plumbing issues).",
@@ -105,6 +105,10 @@ function platform_info_city_page_blocks_data(): array {
                  'what' => "Real stats about the city's homes — age, size, value — relevant to the service.",
                  'how' => 'Pulled directly from Census ACS data via the shared dataset fetcher; carries a "Source: US Census ACS 5-Year Estimates" line. Only its intro, not the data, is ever rewritten.',
                  'note' => ''],
+                ['block' => 'Soils & geology', 'slug' => 'soils_geology', 'class' => 'automatic',
+                 'what' => "Real USDA soil/shrink-swell data for the city — the same real numbers the Soil & Foundation Snapshot furniture card shows, now as an actual page section, not just a sidebar card.",
+                 'how' => 'Pulled directly from USDA Soil Data Access via the shared dataset fetcher (soil_sda provider); carries the same risk-tier copy as the furniture card (pluscities_soil_snapshot_copy()) so the two never read inconsistently. Only its intro, not the data, is ever rewritten.',
+                 'note' => 'Added for the driver-authoritative foundation-repair work — see the "Niche to Page Architecture" tab.'],
                 ['block' => 'Neighborhoods guide', 'slug' => 'neighborhoods', 'class' => 'editable',
                  'what' => "A rundown of the city's notable neighborhoods/areas relevant to the service.",
                  'how' => 'AI-written from a researched "neighborhoods" fact card, refreshed every 24 months.',

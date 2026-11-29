@@ -2160,3 +2160,70 @@ untouched; the climate-chart fix is generation plumbing, not a block definition)
 
 **Artifacts**: audit only, no code changed this entry; see UC45/UC46 for the code artifacts, this
 commit for docs.
+
+## UC48, 2026-11-29 — driver-authoritative blocks + page recipe, `foundation-repair` only — ✅ PASS
+
+A real architecture change, not a bugfix pass: a service's local-fact drivers (`drivers[]`, authored per
+service in the Niche Library) now decide which city-pool blocks a page gets, which single furniture
+chart shows, and whether the page can be built at all (≥3 real-data drivers, or it's skipped with a
+plain-English reason) — replacing free-pick/happy-path city-block selection for any service that opts
+in. Full design: `docs/pluscities-niche-to-page-architecture.md`. Scope: `foundation-repair` only,
+3 of its 10 services given real drivers (`foundation-repair` as `main`, `foundation-inspection`,
+`french-drain-installation`) as the proving walkthrough — every other real niche, and `foundation-
+repair`'s other 7 services, are completely untouched (opt-in per service, not per niche).
+
+Verified live end to end, not just unit-tested, at every step:
+- `pluscities_niche_resolved()`'s hand-picked return replaced with a spread-then-override — resolved all
+  7 real niches before/after, byte-identical for every existing key.
+- New `soils_geology` block (real USDA-sourced text, same pattern as `housing_stock`) — generated and
+  rendered real content for a real cached city (Highland Village/Flower Mound, TX).
+- New shared driver library (`includes/pluscities_driver_library.php`) — confirmed real/no-data answers
+  against real cached datasets and a never-researched city.
+- Niche Library gained `drivers[]`/`angle`/`dual_visual`/`main` authoring fields + save-time validation
+  (hard-blocks a shared driver missing an angle, or zero/multiple main services; warns, doesn't block, on
+  <3 drivers) — caught a real mistake in the walkthrough's own first draft (a driver genuinely shared by
+  two services, originally authored with no angle on one side) before it ever reached code.
+- `pluscities_resolve_page_drivers()` (the one shared resolver every caller uses) — matched hand-computed
+  expectations for all 3 services × 3 real DFW cities, including 2 real "only 1 of 3 — missing research"
+  skips (genuine current research-coverage gaps, not synthetic).
+- `pluscities_create_page()` wired to the resolver — real end-to-end success (new page, correct blocks,
+  real generated content, clean validator pass except an expected out-of-radius fail from deliberately
+  testing outside the client's confirmed cities) and real end-to-end refusal (zero DB rows written) on
+  a real client (`test3`). Caught and fixed a real bug in the same pass: pool-membership validation was
+  wrongly rejecting a driver-resolved pick that's always-on for the family (not in the pickable pool by
+  design) — fixed by only validating pool membership for a `legacy` (non-adopting) service.
+- Angle threading confirmed with a visible before/after content diff (a climate block's wording
+  concretely shifted to the authored angle); the pre-existing `hoa_rules` topic-lookup bug (queried the
+  wrong research topic) fixed and confirmed live on a real production client (`elite-air-hvac`) — found
+  and correctly grounded a real existing `hoa`-topic fact card.
+- Bulk CLI pre-check confirmed live: one real run produced `ok`/`skipped`/`ok` across 3 real combos with
+  the correct exit code (skips don't count as failures).
+- Visual-rendering de-duplication (`pluscities_render_page_visuals()`, called identically by the real
+  production renderer and the admin preview) confirmed byte-identical for a legacy service and correctly
+  single-visual for a drivers-equipped one.
+- New word-count floor validator check confirmed both outcomes live (a real thin page failed with the
+  correct message; a legacy page always passes).
+- All test pages/client-record edits created during verification were cleaned up afterward — no test
+  artifacts left on `test3` or any other real client.
+
+Docs sync: new tab, **Niche to Page Architecture**, added to Platform Information (full architecture doc
+rendered inline, same pattern as Building a Niche Blueprint's own tab). `docs/pluscities-building-a-
+niche-blueprint.md` gained a new optional authoring step (1a) and a 2026-11-29 update paragraph.
+`docs/pluscities-niche-to-page-architecture.md` itself updated from "planning spec" to "built and
+shipped," with 2 real implementation corrections found during the build (the always-on trim ranks by
+family list order, not happy-path order, which structurally excludes always-on blocks; pool-membership
+validation is skipped for a driver-resolved service's picks, which may legitimately include an always-on
+block type). Flow Diagrams and Users: checked — genuinely unaffected, no role/gate/permission changed.
+Family-to-Niche-Blocks/Niche-to-Family/Family-to-Default-Blocks: checked — the underlying pool/always-on/
+happy-path data these describe is read, not restructured; `niche_families/home-trades.json` gained one
+new pool entry (`soils_geology`), noted but not a conceptual change to those tabs.
+
+**Artifacts**: `includes/pluscities_niche_library.php`, `includes/pluscities_lifecycle.php`,
+`includes/pluscities_writer.php`, `includes/pluscities_block_catalog.php`,
+`includes/pluscities_driver_library.php` (new), `includes/pluscities_validator.php`,
+`includes/pluscities_bulk_pages_cli.php`, `admin/pluscities_niches.php`,
+`admin/pluscities_niches_save.php`, `admin/pluscities_page_add.php`,
+`admin/pluscities_resolve_drivers_ajax.php` (new), `admin/pluscities_sync.php`,
+`admin/pluscities_page_styling.php`, `admin/platform_info.php`, `niche_families/home-trades.json`,
+`niche_blueprints/foundation-repair.json` (3 services given real `drivers[]`/`main`),
+`docs/pluscities-niche-to-page-architecture.md`, `docs/pluscities-building-a-niche-blueprint.md`.

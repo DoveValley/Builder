@@ -279,6 +279,44 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             ?></textarea>
         </div>
 
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Main Service</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            Exactly one service is the niche's flagship — it gets the larger page-recipe target
+            (more blocks, more words) than every other ("secondary") service.
+        </p>
+        <div class="fg" style="flex-basis:100%;">
+            <select name="main_service_slug">
+                <option value="">— none yet —</option>
+                <?php foreach (($editingNiche['services'] ?? []) as $svc): ?>
+                    <option value="<?= h($svc['slug']) ?>" <?= !empty($svc['main']) ? 'selected' : '' ?>><?= h($svc['label'] ?? $svc['slug']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Service Drivers</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            For each service, list 3+ local-fact drivers that actually explain that service's problem —
+            in order (first qualifying driver with a chart wins the page's one visual; see the "Niche to
+            Page Architecture" tab). One per line: <code>service_slug|driver_key|angle</code> — angle is
+            optional, but required whenever two services share the same driver key (so the two don't read
+            identically). Driver keys: soil, climate, house-age, permits, hoa, seasons, hazards,
+            neighborhoods, utilities.
+        </p>
+        <div class="fg" style="flex-basis:100%;">
+            <textarea name="service_drivers_lines" style="min-height:100px;" placeholder="foundation-repair|soil|general shrink-swell clay movement as the root cause of most calls"><?php
+                foreach (($editingNiche['services'] ?? []) as $svc) {
+                    foreach (($svc['drivers'] ?? []) as $d) {
+                        echo h(($svc['slug'] ?? '') . '|' . ($d['key'] ?? '') . '|' . ($d['angle'] ?? '')) . "\n";
+                    }
+                }
+            ?></textarea>
+        </div>
+        <div class="fg" style="flex-basis:100%;"><label>Dual-Visual Services (comma-separated service slugs — allow 2 charts instead of 1 for these, only where the content genuinely supports it)</label>
+            <input type="text" name="dual_visual_services" value="<?= h(implode(', ', array_values(array_map(
+                fn($svc) => $svc['slug'],
+                array_filter($editingNiche['services'] ?? [], fn($svc) => !empty($svc['dual_visual']))
+            )))) ?>"></div>
+
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"
                 value="<?= h(implode(', ', $editingNiche['trust_bar_items'] ?? [])) ?>"></div>

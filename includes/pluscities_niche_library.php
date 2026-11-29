@@ -338,6 +338,65 @@ function pluscities_niche_load(string $niche_id): ?array
     return pluscities_deep_merge_defaults($data, pluscities_niche_defaults());
 }
 
+/**
+ * Save-time validation for the driver-authoritative model (docs/pluscities-
+ * niche-to-page-architecture.md). Pure function — no I/O, just inspects the
+ * $services array as it's about to be saved.
+ *
+ * Errors block the save outright (shown as msg=error:, nothing written).
+ * Warnings are shown (msg=warning:) but don't block — niches are authored
+ * incrementally across multiple saves, so a temporarily-thin driver list is
+ * a normal mid-edit state, not a mistake to lock someone out over.
+ *
+ * @return array{errors: string[], warnings: string[]}
+ */
+function pluscities_niche_validate_drivers(array $services): array
+{
+    $errors = [];
+    $warnings = [];
+
+    // Which services share each driver key, and which of those have an
+    // angle — a driver key used by only one service in the niche needs no
+    // angle at all (there's nothing for it to disambiguate against).
+    $servicesByDriverKey = [];
+    foreach ($services as $svc) {
+        foreach (($svc['drivers'] ?? []) as $d) {
+            $key = $d['key'] ?? '';
+            if ($key === '') continue;
+            $servicesByDriverKey[$key][] = ['slug' => $svc['slug'] ?? '', 'angle' => trim((string) ($d['angle'] ?? ''))];
+        }
+    }
+    foreach ($servicesByDriverKey as $driverKey => $uses) {
+        if (count($uses) < 2) continue;
+        foreach ($uses as $u) {
+            if ($u['angle'] === '') {
+                $slugs = implode(', ', array_column($uses, 'slug'));
+                $errors[] = "Driver \"$driverKey\" is shared by services ($slugs) but \"{$u['slug']}\" has no angle — add one so these pages don't read identically.";
+            }
+        }
+    }
+
+    $mainCount = 0;
+    foreach ($services as $svc) {
+        if (!empty($svc['main'])) $mainCount++;
+    }
+    if ($services) {
+        if ($mainCount === 0) $errors[] = 'No service is marked as the Main Service — pick exactly one.';
+        if ($mainCount > 1) $errors[] = 'More than one service is marked as the Main Service — pick exactly one.';
+    }
+
+    foreach ($services as $svc) {
+        $count = count($svc['drivers'] ?? []);
+        if ($count > 0 && $count < 3) {
+            $warnings[] = "\"{$svc['slug']}\" has only $count driver(s) listed — 3+ is recommended before this service is ready to build real pages.";
+        }
+    }
+
+    // Dedupe (a shared-driver error can otherwise repeat once per offending
+    // service, which reads as noisier than it needs to).
+    return ['errors' => array_values(array_unique($errors)), 'warnings' => array_values(array_unique($warnings))];
+}
+
 function pluscities_niche_save(string $niche_id, array $data): bool
 {
     $file = pluscities_niche_file($niche_id);
@@ -444,16 +503,21 @@ function pluscities_niche_resolved(string $niche_id): ?array
     $happyPathCityBlocks = array_values(array_intersect($family['happy_path_city_blocks'] ?? [], $cityBlocks));
     $happyPathServiceBlocks = array_values(array_intersect($family['happy_path_service_blocks'] ?? [], $serviceBlocks));
 
-    return [
-        'niche_id'       => $niche['niche_id'],
+    // Spread the raw (already defaults-merged) blueprint through first, THEN
+    // layer the derived/computed fields on top with the exact same keys this
+    // function has always returned. This is a deliberate fix, not a
+    // refactor-for-its-own-sake: the old version copied fields one by one,
+    // by name, and has already silently dropped two different blueprint
+    // fields in production (wants_soil_snapshot, then climate_chart_ids'
+    // second hardcoded table) because nobody remembered to add a line here —
+    // both went unnoticed until someone checked a live page. A new field
+    // added to pluscities_niche_defaults() now survives automatically; raw
+    // pre-resolution fields (blocks_off, radius_minutes_override, etc.) ride
+    // along unused alongside their resolved versions below — confirmed
+    // harmless, no secrets live in the blueprint shape.
+    return array_merge($niche, [
         'family_id'      => $family['family_id'],
-        'label'          => $niche['label'],
-        'schema_subtype' => $niche['schema_subtype'],
         'schema_type_family' => $family['schema_type_family'],
-        'service_noun'      => $niche['service_noun'],
-        'local_angle'       => $niche['local_angle'],
-        'seasonal_calendar' => $niche['seasonal_calendar'],
-        'services'          => $niche['services'],
         'city_blocks'       => $cityBlocks,
         'always_city_blocks' => $alwaysCityBlocks,
         'service_blocks'       => $serviceBlocks,
@@ -464,20 +528,11 @@ function pluscities_niche_resolved(string $niche_id): ?array
             $family['approved_sources'], $niche['approved_sources_extra']
         ))),
         'research_topics'   => $niche['research_topics'] ?: $family['research_topics'],
-        'custom_research_fields' => $niche['custom_research_fields'],
-        'niche_table'       => $niche['niche_table'],
         'radius_minutes'    => $niche['radius_minutes_override'] ?? $family['default_radius_minutes'],
         'compliance_preset' => pluscities_preset_load(
             $niche['compliance_preset_override'] ?: $family['compliance_preset']
         ),
-        'trust_bar_items'   => $niche['trust_bar_items'],
-        'blog_topics'       => $niche['blog_topics'],
-        'match_keywords'    => $niche['match_keywords'],
-        'image_slots'       => $niche['image_slots'],
-        'safety_toolkit_items' => $niche['safety_toolkit_items'],
-        'climate_chart_ids' => $niche['climate_chart_ids'],
-        'wants_soil_snapshot' => $niche['wants_soil_snapshot'],
-    ];
+    ]);
 }
 
 /**

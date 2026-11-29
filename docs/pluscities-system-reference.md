@@ -3,15 +3,19 @@
 ## 0. How to use this doc
 
 This is **as-built ground truth**, verified directly against the real code, the real SQLite DB, and real
-client JSON files — last fully re-verified 2026-11-26, after a page-visual/block-architecture pass that
+client JSON files — last fully re-verified 2026-11-29, after a driver-authoritative page-building pass
+(§2.3j) that made a service's own local-fact drivers the real, authoritative source of which city blocks
+it gets, which single furniture chart shows, and whether a page can be built at all (`foundation-repair`
+only — every other niche untouched), on top of a 2026-11-26 page-visual/block-architecture pass that
 reshaped the block model into 4 real categories (spine/always-blocks/pool/furniture) and shipped 5 new
 generated-image/chart furniture pieces (see §2.3a), on top of a 2026-11-24 production-readiness push that
 shipped a real approval workflow, real client cancellation, the admin panel's own domain, and more (see
 §3.1, §3.2, §3.6, §4) — not the original design intent. For *why* something was designed a
 certain way, or what's planned for later phases, read `docs/PLUSCITIES_FEATURE_SPEC.md` (750 lines, the
-original Phase 1-4 roadmap). Trust **this** doc for *what's actually there today*; trust the spec for
-*intent and roadmap*. In at least two places (noted in §4) the shipped code deliberately diverges from
-the spec — that's not drift to "fix," it's a real decision made during the build.
+original Phase 1-4 roadmap) or `docs/pluscities-niche-to-page-architecture.md` (the driver-authoritative
+design, §2.3j's full spec). Trust **this** doc for *what's actually there today*; trust those for *intent
+and roadmap*. In at least two places (noted in §4) the shipped code deliberately diverges from the spec
+— that's not drift to "fix," it's a real decision made during the build.
 
 Two other docs exist that describe a **different, older system** sharing this repo: `docs/lpc-vs-site-
 factory-boundary.md` and `docs/landing-page-clients-onboarding.md`. Both are about **LPC** ("Landing Page
@@ -710,6 +714,74 @@ the niche_id, and a missing entry fails silently) — 4 findings:
    anywhere — it belongs to the old retired Site Factory/LPC system, not PlusCities. Noted here only so
    nobody re-discovers it and re-investigates a dead end.
 
+### 2.3j Driver-authoritative blocks + page recipe, `foundation-repair` only, 2026-11-29
+
+A real architecture change, not a bugfix: `services[]` entries can now carry a real `drivers[]` list
+(`[{key, angle}]`, order significant), a `dual_visual` bool, and a `main` bool (exactly one per niche,
+enforced at save time). For any service with a non-empty `drivers[]`, this REPLACES free-pick/happy-path
+city-block selection — the resolver (`pluscities_resolve_page_drivers()`,
+`includes/pluscities_lifecycle.php`) walks the list in order, checks each driver against a new shared
+driver library (`includes/pluscities_driver_library.php`: driver key → block type → real data source →
+optional furniture visual), includes only the block types with real data for that city, and requires
+≥3 qualifying before the page is created at all — below that, `pluscities_create_page()` refuses outright
+(no row written), surfaced in the bulk CLI as a real `'skipped'` status (distinct from `'failed'`, not
+counted against the run's exit code) and in the Add Page screen as a live read-only qualify/skip summary
+(`admin/pluscities_resolve_drivers_ajax.php`, new). A service with an EMPTY `drivers[]` — every real
+niche except `foundation-repair`, and 7 of `foundation-repair`'s own 10 services — gets
+`legacy=true` from the resolver and is completely unaffected; this is opt-in per SERVICE, not per niche.
+Full design: `docs/pluscities-niche-to-page-architecture.md`.
+
+**What else is new, all gated behind the same `legacy` check:**
+- A new real block type, `soils_geology` (dataset-backed `'automatic'` classification, same pattern as
+  `housing_stock`, added to `home-trades`' pool — see §2.3a's table, now 10 city types not 9).
+- Which single furniture chart renders now follows the resolved driver list (first qualifying driver
+  with a non-null `visual`, or first two if `dual_visual`) instead of each chart type gating
+  independently — a page could previously show the housing chart AND climate chart AND soil snapshot
+  simultaneously; a drivers-equipped page now shows at most 1 (or 2). One new shared function,
+  `pluscities_render_page_visuals()`, called identically by `admin/pluscities_sync.php` (production) and
+  `admin/pluscities_page_styling.php` (admin preview) — previously each hardcoded its own 3 independent
+  conditions. For `legacy` services this falls back to the exact old independent-gating behavior,
+  confirmed byte-identical by direct diff.
+- Always-on blocks (`always_city_blocks`/`always_service_blocks`) now degrade gracefully for a
+  drivers-equipped page — a block with no real data for that city is skipped for that one page, same
+  best-effort spirit every furniture piece already uses — and a SECONDARY (non-`main`) service's
+  always-on lists are further trimmed to just the single highest-priority surviving entry from each
+  (family-authored list order, filtered for real data first), freeing real budget for the service's own
+  picks. `main` services keep the full always-on list, data-filtered only.
+- A block-count cap (page recipe: main ≤12, secondary ≤10 total blocks, 4 spine always fixed) trims the
+  service-pool side only, via `pluscities_cap_service_block_picks()`, ranked by the family's existing
+  `happy_path_service_blocks` order.
+- A new validator check, `word_count` (§3.3), fails a drivers-equipped page below ~70% of its target
+  (main ~1,000, secondary ~700 words) — `legacy` pages always pass, untouched.
+- The per-service `angle` (a one-sentence framing hint, required whenever 2+ services in one niche
+  share a driver) threads into the writer prompt via `$context['angle']` — confirmed live with a visible
+  before/after content shift on a real regenerated block.
+- **Bundled fix, same pass**: `pluscities_regenerate_block()`'s fact-topic lookup for `hoa_rules`/
+  `seasonal_guide` (previously the block's own type name, wrong for both — see §4's "known specific
+  bugs") now resolves the real topic (`hoa`/`seasons`) via the driver library's reverse index, generalized
+  rather than the old block-specific override map. Confirmed live on a real production client
+  (`elite-air-hvac`): a real, previously-unreachable `hoa`-topic fact card is now found and cited
+  correctly. This fix is NOT gated on `legacy` — it's a correctness fix that applies to any niche using
+  these 2 block types, not new driver-equipped behavior.
+- **Also fixed in the same pass, found live**: `pluscities_niche_resolved()`'s hand-picked return array
+  (the exact mechanism §2.3i §1 above flagged as a standing risk) was replaced with a spread-then-
+  override — the raw blueprint now passes through automatically, computed fields layered on top with
+  identical keys. Confirmed byte-identical for all 7 real niches' previously-exposed keys. This closes
+  the standing risk §2.3i documented, not just for this feature's own new fields.
+- **One real bug found and fixed during live verification**: pool-membership validation in
+  `pluscities_create_page()` was rejecting a driver-resolved pick that's always-on for the family (e.g.
+  `house-age` → `housing_stock`, always-on for `home-trades`, therefore NOT in the pickable pool by
+  design) — fixed by only running that validation for a `legacy` service; a drivers-equipped service's
+  picks come from the resolver itself and are correct by construction.
+
+**Scope, explicit**: `foundation-repair` only, 3 of its 10 services given real drivers as the proving
+walkthrough (`foundation-repair` as `main`, `foundation-inspection`, `french-drain-installation`).
+Verified live end to end on real clients (`test3`, `elite-air-hvac`) — real success (new page, correct
+blocks, real generated content), real refusal (zero DB rows), real bulk run (`ok`/`skipped`/`ok` with
+correct exit code), real regression checks (legacy/non-adopting niches byte-identical). All test
+artifacts created during verification were cleaned up afterward. New Platform Information tab, **Niche
+to Page Architecture**, renders the full design doc.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:
@@ -869,12 +941,14 @@ staleness, **not fixed in this pass** (out of scope for what was asked; noted in
 Entry point `pluscities_run_validator($page_id)` runs all built checks every time, writes the combined
 result to `pages.validation_json` keyed against the page's *current* `draft_hash`.
 
-**13 built checks:** unsupported_claim, uniqueness (shingle-Jaccard vs. this client's other pages for the
+**14 built checks:** unsupported_claim, uniqueness (shingle-Jaccard vs. this client's other pages for the
 same service, ≥50% overlap fails), service_radius, wrong_city, client_facts, banned_phrases (niche preset
 = never overridable, client's own list = overridable — the flag is per-result, not per-check-name),
 invented_prices, invented_reviews, quotes, stale_facts, cannibalization, faq, items (corrected
 2026-11-26 — this doc had said 12 and missed `items`, found while verifying all 4 pages from the first
-real bulk-created batch pass validation cleanly, see §3.2a).
+real bulk-created batch pass validation cleanly, see §3.2a), and **`word_count`** (added 2026-11-29,
+§2.3j — the page-recipe word-count floor; only engages for a drivers-equipped service, always passes a
+`legacy` one).
 
 **`invented_prices` had a real false-fail bug, fixed 2026-11-29**: it compared a bare dollar token
 extracted from generated content (e.g. `$150`) against the client's whole typed Price Ranges string
@@ -1292,7 +1366,9 @@ Honest numbers, not aspirational ones:
 - **Real clients: 3** (`elite-air-hvac`, `lonestar-restoration`, `meade-restoration`), plus 3 demo-only
   clients built 2026-11-24 for sales demos (see §2.2) — never counted as additional proof-at-scale, kept
   deliberately separate.
-- **Validator: 12 of 14 spec'd checks built**; block-mix and Sources checks deferred by design, not debt.
+- **Validator: 14 checks built** (13 from the original spec, plus a new `word_count` check added
+  2026-11-29 for the page-recipe work, §2.3j/§3.3); block-mix and Sources checks (from the original
+  spec) remain deferred by design, not debt.
 - **Approval gates: real and working as of 2026-11-24**, replacing the old schema-reserved-but-dead
   `pending_platform_review`/`pending_agency_review` concept (that one really did exist in the old LPC
   system, `includes/landing_page_clients_approvals.php`, deleted 2026-11-23 Stage 3, never ported — but the
@@ -1305,11 +1381,19 @@ Honest numbers, not aspirational ones:
   grounded in a fact card — the NOAA data drives a separate rendered Climate Chart furniture piece
   alongside it, not the block's own text. FEMA is still unbuilt.
 - **Real block-selection algorithm** (spec's ≥50% city-block word ratio, ≤50% service-block overlap
-  across a client's cities, varied ordering): not built — `pluscities_create_page()` takes an agency's
-  raw picks as-is.
-- **Known specific bugs, not yet fixed:**
-  - `hoa_rules`/`seasonal_guide` block types are meant to draw on `hoa`/`seasons` fact-card topics, but the
-    generic lookup uses the block's own type name as the topic key — so they draw on the wrong topic.
+  across a client's cities, varied ordering): still not built for a **`legacy`** service —
+  `pluscities_create_page()` takes an agency's raw picks as-is, same as always. **A real, different
+  selection algorithm now exists for a drivers-equipped service** (§2.3j, `foundation-repair` only):
+  city-block picks come from the resolved driver list, gated on real per-city data, with a ≥3-driver
+  minimum and a block-count cap — not the original spec's word-ratio/overlap approach, a different
+  mechanism answering the same underlying problem.
+- **Known specific bugs:**
+  - ~~`hoa_rules`/`seasonal_guide` block types are meant to draw on `hoa`/`seasons` fact-card topics, but
+    the generic lookup uses the block's own type name as the topic key — so they draw on the wrong
+    topic~~ — **fixed 2026-11-29** (§2.3j), as a bundled side-effect of the driver library needing the
+    correct topic names to work at all. Confirmed live on a real production client (`elite-air-hvac`): a
+    real `hoa`-topic fact card is now found and cited that previously would have been missed. Not gated
+    on driver adoption — applies to any niche using these 2 block types.
   - `reviews_from_city` is spec'd to default-lock (protecting a real client review from accidental AI
     overwrite); shipped code does not lock it by default.
   - `fact_cards.status` values `stale`/`rejected` are schema- and spec-documented, but the only function
@@ -1412,7 +1496,8 @@ clients. One hop only, no stacking.
 | `client_portal.php` / `client_portal_page.php` | End Client's own screens — page list (all statuses) + single-page read-only content view with a conditional Approve button | `end_client` only (reached via impersonation, not direct login — §5.4) |
 | `pluscities_page.php` / `_save.php` | Single-page block editor — Edit/Lock/Regenerate/Swap/Validate/Override/Approve/Publish/Rollback/Lock All/Unlock All (added 2026-11-24, loops the existing per-block lock), plus a "Compare to current" link per revision opening `pluscities_page_diff.php` | + `pluscities_actor_can_access_client()` on the page's client |
 | `pluscities_page_diff.php` | Read-only revision compare view, added 2026-11-24 — shows unchanged/changed/added/removed per block between an old revision's snapshot and the page's current content | + `pluscities_actor_can_access_client()` on the page's client; not in the nav, reached only from `pluscities_page.php` |
-| `pluscities_page_add.php` / `_save.php` | Add a city/service page to an existing client. **Hardened 2026-11-29** (§3.9): the free-text City ID field is now a validated type-ahead search against the real `cities` table (reusing the wizard's own `search_cities` lookup), with a create-page confirm summary and a server-side `infra_city_get()` re-check before the page is created | + access check |
+| `pluscities_page_add.php` / `_save.php` | Add a city/service page to an existing client. **Hardened 2026-11-29** (§3.9): the free-text City ID field is now a validated type-ahead search against the real `cities` table (reusing the wizard's own `search_cities` lookup), with a create-page confirm summary and a server-side `infra_city_get()` re-check before the page is created. **Also 2026-11-29** (§2.3j): once both a real city and a service are picked, a drivers-equipped service (`foundation-repair` only today) replaces the city-block checkbox picker with a live read-only qualify/skip summary, sourced from the new `pluscities_resolve_drivers_ajax.php` endpoint below — a `legacy` service's screen is unchanged | + access check |
+| `pluscities_resolve_drivers_ajax.php` | New 2026-11-29 (§2.3j) — thin, read-only GET wrapper around `pluscities_resolve_page_drivers()`, for the Add Page screen's live summary above. Mutates nothing, no CSRF needed | + access check (`pluscities_actor_can_access_client()`) |
 | `pluscities_bulk_progress.php` / `_status.php` | Polling progress screen for a "Multiple pages" wizard job (§3.2a) — state, X of Y done, per-combo results | + access check (`pluscities_actor_can_access_client()`) |
 | `pluscities_pages.php` / `_save.php` | Table of all pages — stage-dot matrix, bulk **validate** (added 2026-11-29)/approve/publish/unpublish (unpublish added 2026-11-24)/regenerate, plus City/Service filter dropdowns (added 2026-11-24, server-side via GET params). Bulk Approve had a real gate-bypass bug until 2026-11-24 — it never passed the actor's role into `pluscities_approve_page()`, so it silently skipped the `agency_editor` approval gate (§3.2) that the single-page Approve button already enforced; now passes `lpc_current_actor_role()` the same way. **Fixed 2026-11-29**: every bulk action's redirect previously dropped the client/city/service filter you were viewing, bouncing you to the unfiltered every-client list — found from a direct report ("I work on some pages, press enter, and it takes me to all the pages"); the bulk form now carries the same 3 hidden fields the filter form already did, and the save handler rebuilds the redirect from exactly what was submitted. Approve/Publish also warn (client-side, before submitting) if a selected row is already showing a failing-validation dot | **Fixed 2026-11-24** — now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5) |
 | `pluscities_photos.php` / `_save.php` | Logo + brand color + per-slot photo upload | **Fixed 2026-11-24** — list view now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5); save handler already checked per-client access |
@@ -1637,14 +1722,14 @@ land on a PlusCities-native screen — a real, already-present inconsistency wor
     the start — the existing count is a separate, pre-existing bug, **not fixed in this pass** (out of
     scope for what was asked). Likely shows 0 (or a stale number) for any agency whose clients were all
     created after Stage 3's retirement (2026-11-23), i.e. every real agency today.
-13. **`pluscities_niche_resolved()`'s own hand-maintained field whitelist is a standing process risk,
-    not a current bug.** Found 2026-11-29 while auditing the `foundation-repair` climate-chart gap
-    (§2.3i) for other instances of the same failure shape. The function explicitly lists every
-    blueprint field it passes through to callers — anything added to a blueprint's JSON but not also
-    added to this function's return array silently vanishes for EVERY niche, not just the one being
-    authored. This already happened once, with `wants_soil_snapshot` (§2.3g). Currently in sync for all
-    4 real niches with live clients — nothing broken today — but there is no guard that would catch the
-    next missed field automatically; it only surfaces when someone notices a feature not working.
+13. ~~`pluscities_niche_resolved()`'s own hand-maintained field whitelist is a standing process risk~~ —
+    **CLOSED 2026-11-29 (§2.3j).** Found 2026-11-29 while auditing the `foundation-repair` climate-chart
+    gap (§2.3i) for other instances of the same failure shape; already bit once before, with
+    `wants_soil_snapshot` (§2.3g). Fixed at the root rather than patched around again: the function now
+    spreads the raw (already defaults-merged) blueprint through first, then layers the computed fields
+    on top with identical keys — a new blueprint field can no longer silently vanish because someone
+    forgot to add a line here. Confirmed byte-identical for every previously-exposed key across all 7
+    real niches before/after the change.
 14. **PlusCities' own marketing site has no `foundation-repair` example, and its "dental" entry's slug
     has drifted from the real product niche_id.** `includes/wp_builder_profiles/pluscities.php` (the
     "Industries" page builder for PlusCities' own site) was never updated when `foundation-repair` was

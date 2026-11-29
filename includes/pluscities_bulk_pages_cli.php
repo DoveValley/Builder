@@ -69,8 +69,9 @@ $writeStatus = function (string $state, array $results) use ($statusFile, $runId
         'total'       => $total,
         'done'        => $done,
         'ok'          => $ok,
-        'failed'      => $done - $ok,
-        'results'     => $results,   // [{city_id, service_key, status: ok|failed, msg, page_id}]
+        'failed'      => count(array_filter($results, fn($r) => $r['status'] === 'failed')),
+        'skipped'     => count(array_filter($results, fn($r) => $r['status'] === 'skipped')),
+        'results'     => $results,   // [{city_id, service_key, status: ok|failed|skipped, msg, page_id}]
     ];
     $tmp = $statusFile . '.tmp.' . getmypid();
     if (file_put_contents($tmp, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false) {
@@ -103,6 +104,23 @@ $servicePicks = $niche['happy_path_service_blocks'] ?? [];
 $results = [];
 foreach ($cities as $cityId) {
     foreach ($services as $serviceKey) {
+        // Driver-authoritative pre-check (docs/pluscities-niche-to-page-
+        // architecture.md) — a combo below the 3-real-driver minimum is a
+        // deliberate, expected SKIP, not a failure: never calls
+        // pluscities_create_page() at all (no wasted AI-writer burn on a
+        // guaranteed refusal), and doesn't count against the run's
+        // success/failure status. A legacy service (no drivers[] authored)
+        // is unaffected — pluscities_resolve_page_drivers() returns
+        // legacy=true and this check is skipped entirely, same as today.
+        $driverPlan = pluscities_resolve_page_drivers($niche['niche_id'] ?? '', $serviceKey, $cityId);
+        if (!$driverPlan['legacy'] && !$driverPlan['ok']) {
+            $results[] = [
+                'city_id' => $cityId, 'service_key' => $serviceKey,
+                'status' => 'skipped', 'msg' => $driverPlan['msg'], 'page_id' => null,
+            ];
+            $writeStatus('running', $results);
+            continue;
+        }
         $r = pluscities_create_page($clientId, $cityId, $serviceKey, $cityPicks, $servicePicks, $actor);
         $results[] = [
             'city_id'     => $cityId,

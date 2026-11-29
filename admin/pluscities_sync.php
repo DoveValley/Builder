@@ -176,28 +176,15 @@ if ($action === 'page') {
         if ($b['block_type'] === 'service_area') {
             $html .= pluscities_render_city_info($page['city_id']);
             $html .= pluscities_render_area_map($page['city_id'], $client['domain'] ?? '');
-            // Soil & Foundation Snapshot sits right after the Area Map —
-            // city+niche-level furniture (includes/pluscities_soil_snapshot.
-            // php), cache read only; same graceful no-op as the others for a
-            // niche with wants_soil_snapshot off or a city with nothing
-            // generated yet.
-            $html .= pluscities_render_soil_snapshot($page['city_id'], $client['niche_id'] ?? '', $client, $page['service_key']);
         }
-        // Housing Snapshot chart sits right after the housing_stock block it
-        // visualizes — city-level furniture (includes/pluscities_data_chart.
-        // php), cache read only; same graceful no-op as Area Map for a city
-        // whose chart hasn't been generated yet.
-        if ($b['block_type'] === 'housing_stock') {
-            $html .= pluscities_render_housing_chart($page['city_id'], $client['domain'] ?? '');
-        }
-        // Climate chart sits right after the climate_data block it
-        // visualizes — city+niche-level furniture (includes/pluscities_
-        // climate_chart.php), cache read only; same graceful no-op for a
-        // niche with no climate_chart_id configured or a city with no NOAA
-        // data generated yet.
-        if ($b['block_type'] === 'climate_data') {
-            $html .= pluscities_render_climate_chart($page['city_id'], $client['niche_id'] ?? '', $client['domain'] ?? '');
-        }
+        // Housing chart, climate chart, and (for a legacy/non-adopting
+        // niche) the soil snapshot all funnel through ONE function now —
+        // pluscities_render_page_visuals() (includes/pluscities_driver_
+        // library.php) — so this real production renderer and the admin
+        // preview (admin/pluscities_page_styling.php) can never drift into
+        // answering "which visual shows here" differently. See that
+        // function's own doc comment for the legacy-vs-driver-equipped split.
+        $html .= pluscities_render_page_visuals($b['block_type'], $client['niche_id'] ?? '', $page['service_key'], $page['city_id'], $client);
     }
     // Safety Toolkit sits after everything else, right before the page ends —
     // same position as the fleet's own reference sites (Bailey/Wren/Gann).

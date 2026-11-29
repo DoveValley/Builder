@@ -126,10 +126,20 @@ earlier).
 
 | Family | Always city | Pickable city pool | Always service | Pickable service pool | Compliance preset |
 |---|---|---|---|---|---|
-| **home-trades** | housing_stock, neighborhoods, climate_data | permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us, repair_vs_replace, maintenance, before_the_tech_arrives | contractor |
+| **home-trades** | housing_stock, neighborhoods, climate_data | soils_geology, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us, repair_vs_replace, maintenance, before_the_tech_arrives | contractor |
 | **legal** | housing_stock, neighborhoods, climate_data | permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | contractor |
 | **professional-services** | neighborhoods | climate_data, housing_stock, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | contractor |
 | **medical-wellness** | neighborhoods | housing_stock, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us, repair_vs_replace, maintenance | medical |
+
+**Update, 2026-11-29**: `soils_geology` (a new real block type — USDA-sourced soil/shrink-swell text,
+`docs/pluscities-niche-to-page-architecture.md`) was added to `home-trades`' pickable city pool,
+specifically to support `foundation-repair`'s new driver-authoritative service drivers. It's a
+family-level addition, not niche-specific, so it's technically also manually pickable for `hvac`/
+`water-damage-restoration` pages — same class of "inherited pool item with no proven fit yet" already
+flagged elsewhere in this doc for other blocks, not acted on since nothing has actually picked it for a
+non-foundation-repair niche. Home-trades' city catalog is now 10 types total (was 9), pickable pool 7
+(was 6) — see `docs/pluscities-family-default-blocks.md`'s own "exactly 6, pick-cap of 6, no real choice"
+finding, which this changes slightly (6 of 7 now, not 6 of 6).
 
 Read directly out of `niche_families/*.json` — not copied from a spec. Two real things worth
 noting in this data, not smoothed over:

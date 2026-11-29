@@ -343,18 +343,123 @@ function pluscities_slug_is_unique(string $client_id, string $slug, string $excl
 }
 
 /**
+ * The driver-authoritative resolver (docs/pluscities-niche-to-page-
+ * architecture.md). For a service with a real drivers[] list, this is the
+ * SINGLE source of truth for: which city-pool blocks a page gets, which
+ * furniture visual (if any) it shows, and whether the page can be built at
+ * all — pluscities_create_page() (the hard gate), the bulk CLI's per-combo
+ * pre-check, and the Add Page preview panel all call this SAME function, so
+ * none of them can ever drift into answering the question differently.
+ *
+ * Pure/read-only — no DB writes, safe to call speculatively.
+ *
+ * @return array{ok:bool, legacy:bool, is_main:bool, city_block_picks:string[],
+ *   visual_plan:string[], qualifying_drivers:string[],
+ *   skipped_drivers:array<string,string>, msg:string}
+ */
+function pluscities_resolve_page_drivers(string $niche_id, string $service_key, string $city_id): array
+{
+    $empty = ['ok' => true, 'legacy' => true, 'is_main' => false, 'city_block_picks' => [],
+        'visual_plan' => [], 'qualifying_drivers' => [], 'skipped_drivers' => [], 'msg' => ''];
+
+    $niche = pluscities_niche_resolved($niche_id);
+    if ($niche === null) return $empty;
+    $svc = null;
+    foreach ($niche['services'] ?? [] as $s) {
+        if (($s['slug'] ?? '') === $service_key) { $svc = $s; break; }
+    }
+    if ($svc === null || empty($svc['drivers'])) {
+        $empty['is_main'] = !empty($svc['main'] ?? false);
+        return $empty;
+    }
+
+    $isMain = !empty($svc['main']);
+    $dualVisual = !empty($svc['dual_visual']);
+    $library = pluscities_driver_library();
+
+    $qualifying = [];       // ordered list of driver keys with real data
+    $skipped = [];          // driver_key => human reason
+    $cityBlockPicks = [];   // ordered, deduped block types
+
+    foreach ($svc['drivers'] as $d) {
+        $key = $d['key'] ?? '';
+        $row = $library[$key] ?? null;
+        if ($row === null) {
+            $skipped[$key] = "\"$key\" isn't a real driver key.";
+            continue;
+        }
+        if (pluscities_driver_has_real_data($key, $city_id, $niche_id)) {
+            $qualifying[] = $key;
+            if (!in_array($row['block'], $cityBlockPicks, true)) $cityBlockPicks[] = $row['block'];
+        } else {
+            $skipped[$key] = $row['source']['type'] === 'dataset'
+                ? "No \"$key\" data available yet for this city."
+                : "No research on file yet for this city's \"$key\" topic.";
+        }
+    }
+
+    $visualCap = $dualVisual ? 2 : 1;
+    $visualPlan = [];
+    foreach ($qualifying as $key) {
+        $visual = $library[$key]['visual'] ?? null;
+        if ($visual === null) continue;
+        $visualPlan[] = $visual;
+        if (count($visualPlan) >= $visualCap) break;
+    }
+
+    $ok = count($qualifying) >= 3;
+    $msg = '';
+    if (!$ok) {
+        $cityLabel = pluscities_city_label($city_id);
+        $msg = 'Only ' . count($qualifying) . ' of ' . count($svc['drivers']) . ' required local-data '
+            . 'drivers have real data for ' . $cityLabel . ($qualifying ? ': ' . implode(', ', $qualifying) : '')
+            . '. Missing: ' . implode(', ', array_keys($skipped)) . '.';
+    }
+
+    return [
+        'ok' => $ok, 'legacy' => false, 'is_main' => $isMain,
+        'city_block_picks' => $cityBlockPicks, 'visual_plan' => $visualPlan,
+        'qualifying_drivers' => $qualifying, 'skipped_drivers' => $skipped, 'msg' => $msg,
+    ];
+}
+
+/**
+ * Block-count cap (page recipe, docs/pluscities-niche-to-page-architecture.md
+ * §6) — keeps $picks in $happyPathOrder's recommended order, truncated to
+ * $cap. A pick not present in $happyPathOrder keeps its original relative
+ * order, appended after every ranked pick (PHP_INT_MAX sort key). Honestly a
+ * ceiling, not an exact-range enforcer — the lower bound is protected by the
+ * word-count floor check instead of a block-count minimum, since forcing
+ * extra blocks just to hit a count would reintroduce padding.
+ */
+function pluscities_cap_service_block_picks(array $picks, array $happyPathOrder, int $cap): array
+{
+    if ($cap < 0) $cap = 0;
+    if (count($picks) <= $cap) return $picks;
+    usort($picks, function ($a, $b) use ($happyPathOrder) {
+        $ai = array_search($a, $happyPathOrder, true);
+        $bi = array_search($b, $happyPathOrder, true);
+        $ai = $ai === false ? PHP_INT_MAX : $ai;
+        $bi = $bi === false ? PHP_INT_MAX : $bi;
+        return $ai <=> $bi;
+    });
+    return array_slice($picks, 0, $cap);
+}
+
+/**
  * Creates a new page with its full real block set — the 4 spine blocks
  * (always present) plus the caller's chosen city/service blocks — and
  * generates real content for every one via the same pluscities_regenerate_block()
  * every edit already uses, so there's no second, parallel content-generation
  * path to keep in sync.
  *
- * $city_block_picks/$service_block_picks are explicit choices, not
- * auto-selected: the real selection rules (spec Section 5 — city blocks
- * ≥50% of body words, ≤50% service-block overlap across a client's cities,
- * varied order) aren't built yet (same gap pluscities_swap_block()'s own
- * comment already flags), so this takes a caller's picks rather than
- * pretending to apply rules that don't exist yet.
+ * $city_block_picks/$service_block_picks are explicit choices for a LEGACY
+ * service (no drivers[] authored) — the real selection rules (spec Section
+ * 5 — city blocks ≥50% of body words, ≤50% service-block overlap across a
+ * client's cities, varied order) still aren't built for that path. For a
+ * service WITH a drivers[] list, $city_block_picks is overridden entirely by
+ * pluscities_resolve_page_drivers() below — the driver list is authoritative,
+ * not a caller suggestion.
  *
  * @return array{ok:bool,msg:string,page_id:?string}
  */
@@ -366,9 +471,38 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     $niche = pluscities_niche_resolved($client['niche_id'] ?? '');
     if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'page_id' => null];
 
-    foreach ($city_block_picks as $bt) {
-        if (!in_array($bt, $niche['city_blocks'] ?? [], true)) {
-            return ['ok' => false, 'msg' => "\"$bt\" is not in this niche's city block pool.", 'page_id' => null];
+    // Driver-authoritative resolution (docs/pluscities-niche-to-page-
+    // architecture.md) — for a service with a real drivers[] list, this is
+    // the hard gate AND the authority on which city blocks the page gets.
+    // A LEGACY service (no drivers[] authored) gets $driverPlan['legacy'] =
+    // true and changes nothing below; every niche/service that hasn't
+    // opted in behaves byte-identically to before this function existed.
+    $driverPlan = pluscities_resolve_page_drivers($client['niche_id'] ?? '', $service_key, $city_id);
+    if (!$driverPlan['legacy'] && !$driverPlan['ok']) {
+        return ['ok' => false, 'msg' => $driverPlan['msg'], 'page_id' => null];
+    }
+    if (!$driverPlan['legacy']) {
+        // The caller's $city_block_picks argument is overridden, not merged —
+        // the driver list is authoritative, per the product decision this
+        // whole mechanism implements.
+        $city_block_picks = $driverPlan['city_block_picks'];
+    }
+
+    // Pool-membership validation protects against untrusted CALLER input —
+    // it doesn't apply to a driver-authoritative service's city picks, which
+    // came from pluscities_resolve_page_drivers() itself, not the caller.
+    // Those block types are correct by construction (mapped straight from
+    // the driver library) and may legitimately include a block that's
+    // always-on for this family (and therefore NOT in the pickable pool
+    // pluscities_niche_resolved() computes — always-on blocks are
+    // deliberately subtracted from it) — e.g. foundation-repair's 'soil'
+    // driver maps to 'soils_geology', but 'house-age' maps to
+    // 'housing_stock', which is always-on for home-trades, not pickable.
+    if ($driverPlan['legacy']) {
+        foreach ($city_block_picks as $bt) {
+            if (!in_array($bt, $niche['city_blocks'] ?? [], true)) {
+                return ['ok' => false, 'msg' => "\"$bt\" is not in this niche's city block pool.", 'page_id' => null];
+            }
         }
     }
     foreach ($service_block_picks as $bt) {
@@ -384,8 +518,42 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     // insertion path, so each type's existing special-casing below
     // (housing_stock's 'automatic' classification, reviews_from_city's
     // client-supplied content) still applies for free.
-    $city_block_picks = array_values(array_unique(array_merge($city_block_picks, $niche['always_city_blocks'] ?? [])));
-    $service_block_picks = array_values(array_unique(array_merge($service_block_picks, $niche['always_service_blocks'] ?? [])));
+    $alwaysCityBlocks = $niche['always_city_blocks'] ?? [];
+    $alwaysServiceBlocks = $niche['always_service_blocks'] ?? [];
+    if (!$driverPlan['legacy']) {
+        // Graceful degrade (same best-effort spirit every furniture piece
+        // already uses) — an always-on block with no real data for THIS
+        // city is skipped for THIS page, never blocks creation. Secondary
+        // (non-main) services additionally trim to just the single
+        // surviving highest-priority entry from each list (in the family's
+        // own authored order — the same "list order = priority" convention
+        // driver lists use), freeing real budget for the service's own
+        // picks instead of a smaller copy of the main page's forced content.
+        $nicheIdForData = $client['niche_id'] ?? '';
+        $alwaysCityBlocks = array_values(array_filter($alwaysCityBlocks,
+            fn($bt) => pluscities_block_has_real_data($bt, $city_id, $nicheIdForData)));
+        $alwaysServiceBlocks = array_values(array_filter($alwaysServiceBlocks,
+            fn($bt) => pluscities_block_has_real_data($bt, $city_id, $nicheIdForData)));
+        if (!$driverPlan['is_main']) {
+            $alwaysCityBlocks = array_slice($alwaysCityBlocks, 0, 1);
+            $alwaysServiceBlocks = array_slice($alwaysServiceBlocks, 0, 1);
+        }
+    }
+    $city_block_picks = array_values(array_unique(array_merge($city_block_picks, $alwaysCityBlocks)));
+    $service_block_picks = array_values(array_unique(array_merge($service_block_picks, $alwaysServiceBlocks)));
+
+    if (!$driverPlan['legacy']) {
+        // Block-count cap (page recipe) — only the service-pool side needs
+        // capping; city-pool blocks already came straight from the driver
+        // plan + the (already-trimmed) always-on list, never an unbounded
+        // caller pick. 4 spine blocks are fixed, always present.
+        $fixedCount = 4 + count($city_block_picks);
+        $targetMax = $driverPlan['is_main'] ? 12 : 10;
+        $serviceBudget = max(0, $targetMax - $fixedCount);
+        $service_block_picks = pluscities_cap_service_block_picks(
+            $service_block_picks, $niche['happy_path_service_blocks'] ?? [], $serviceBudget
+        );
+    }
 
     $pageId = 'pg_' . str_replace('-', '', $client_id) . '_' . $city_id . '_' . $service_key;
     $slug   = pluscities_resolve_slug($client, $niche, $city_id, $service_key);
@@ -423,7 +591,7 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
             $ins->execute([$pageId, $bt, $position++, 'city', 'client-supplied', json_encode($content), '[]', '[]', 0, 'client']);
             continue;
         }
-        $classification = $bt === 'housing_stock' ? 'automatic' : 'editable';
+        $classification = in_array($bt, ['housing_stock', 'soils_geology'], true) ? 'automatic' : 'editable';
         $ins->execute([$pageId, $bt, $position++, 'city', $classification, '{}', '[]', '[]', 0, 'generated']);
         $blockIds[] = (int) $db->lastInsertId();
     }
@@ -454,6 +622,25 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
             // same dataset, no new fetch. City-level furniture like Area
             // Map: best-effort, never blocks page creation.
             pluscities_ensure_housing_chart($city_id);
+        }
+    }
+
+    // soils_geology — same prefetch pattern as housing_stock above, but its
+    // own dataset (soil_sda). Deliberately NOT gated on the niche's
+    // wants_soil_snapshot flag — that flag only controls the separate Soil &
+    // Foundation Snapshot FURNITURE card; this is a real, independently
+    // picked city-pool BLOCK, available to any niche whose driver list (or
+    // manual pick) includes it, regardless of the furniture setting.
+    if (in_array('soils_geology', $city_block_picks, true)) {
+        require_once __DIR__ . '/../admin/infra/lib/soil_data.php';
+        require_once __DIR__ . '/../admin/infra/lib/cities.php';
+        if (pluscities_dataset_get($city_id, 'soil_sda')) {
+            $st = $db->prepare('SELECT id FROM blocks WHERE page_id = ? AND block_type = "soils_geology"');
+            $st->execute([$pageId]);
+            if ($sgId = $st->fetchColumn()) {
+                $db->prepare('UPDATE blocks SET dataset_refs = ? WHERE id = ?')
+                   ->execute([json_encode([['city_id' => $city_id, 'provider' => 'soil_sda']]), $sgId]);
+            }
         }
     }
 
@@ -702,13 +889,22 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     // wording the niche's display label happens to use.
     $serviceLabel = $block['service_key'];
     $primaryKeyword = $block['service_key'];
+    $serviceDrivers = [];
     foreach ($niche['services'] ?? [] as $svc) {
         if (($svc['slug'] ?? '') === $block['service_key']) {
             $serviceLabel = $svc['label'];
             $primaryKeyword = trim((string) ($svc['primary_keyword'] ?? '')) ?: $svc['slug'];
+            $serviceDrivers = $svc['drivers'] ?? [];
             break;
         }
     }
+    // Which driver (if any) this specific block type was produced by, per
+    // this SERVICE's own driver list — used below both for the angle hint
+    // and the research-topic lookup fix (docs/pluscities-niche-to-page-
+    // architecture.md). A block type with no driver-library mapping (every
+    // block on a non-adopting/legacy niche, or hero/overview/spine blocks)
+    // simply gets null here, changing nothing from before this feature.
+    $driverKeyForBlock = pluscities_driver_block_type_index()[$block['block_type']] ?? null;
     // Real "Frisco, TX" label, not the internal city_id slug — every AI
     // writer prompt below says "City: {$context['city_label']}" and a model
     // fed "bedford-tx" verbatim sometimes echoed it back uncorrected (e.g.
@@ -716,6 +912,19 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     // it itself. Same function pluscities_sync.php/pluscities_schema.php
     // already use for the real visible city name.
     $context = ['city_label' => pluscities_city_label($block['city_id']), 'service_label' => $serviceLabel, 'business_name' => $client['identity']['business_name'] ?? ''];
+    // Per-service "angle" — the one-sentence framing hint authored for
+    // whichever driver produces this exact block, on THIS service specifically
+    // (not just whichever driver happens to use this block type elsewhere in
+    // the niche). Absent for any block with no matching driver/angle — the
+    // writer prompt treats a missing angle as "no change from today."
+    if ($driverKeyForBlock !== null) {
+        foreach ($serviceDrivers as $d) {
+            if (($d['key'] ?? '') === $driverKeyForBlock && trim((string) ($d['angle'] ?? '')) !== '') {
+                $context['angle'] = trim((string) $d['angle']);
+                break;
+            }
+        }
+    }
     $clientFacts = pluscities_client_facts_for_writer($client);
 
     // Service area + links is pure structural data — no writer call, nothing
@@ -767,15 +976,20 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
             . 'season name (e.g. "Spring") and the body is a 1-2 sentence description of that season\'s '
             . 'specific risk/need and how this business addresses it.',
     ];
-    // Fact-topic lookups are the block's own type name by convention — except
-    // seasonal_guide, a pre-existing documented mismatch (includes/pluscities_
-    // block_catalog.php's own doc comment): the topic PLUSCITIES_TOPIC_EXPIRY_
-    // MONTHS actually defines is "seasons", not "seasonal_guide". Fixed here
-    // rather than left to silently never find a fact card this block's
-    // research was always meant to attach to.
-    $factTopicOverrides = ['seasonal_guide' => 'seasons'];
+    // Fact-topic lookups are the block's own type name by convention —
+    // except where the driver library (includes/pluscities_driver_library.php)
+    // names a different REAL research topic for this block type (e.g.
+    // seasonal_guide's real topic is "seasons", hoa_rules' is "hoa") — a
+    // real, previously-silent bug: the block's own name was used as the
+    // topic key regardless, so these two block types never found the fact
+    // cards their own research was meant to attach to. Fixed once, here,
+    // generalized from the driver library rather than a hand-maintained
+    // override map (the exact anti-pattern already fixed once in
+    // pluscities_niche_resolved() — no reason to reintroduce it here).
+    $driverRow = $driverKeyForBlock !== null ? (pluscities_driver_library()[$driverKeyForBlock] ?? null) : null;
+    $factTopic = ($driverRow !== null && $driverRow['source']['type'] === 'research')
+        ? $driverRow['source']['topic'] : $block['block_type'];
     if (isset($itemsInstructions[$block['block_type']])) {
-        $factTopic = $factTopicOverrides[$block['block_type']] ?? $block['block_type'];
         $facts  = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
@@ -789,9 +1003,11 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     if ($block['classification'] === 'editable') {
         // hero/overview make no externally-sourced claims (client facts
         // only); permits-style city blocks are grounded in the matching
-        // fact-card topic. Topic name == block_type for those, by convention.
+        // fact-card topic — $factTopic above already resolves the real
+        // topic name via the driver library where one differs from the
+        // block's own type name (e.g. hoa_rules -> "hoa").
         $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
-            ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $block['block_type']);
+            ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         $result = pluscities_write_editable_block($block['block_type'], $block['block_type'], $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the
