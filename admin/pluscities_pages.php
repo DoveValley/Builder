@@ -209,6 +209,9 @@ if ($downloadAgencyId): ?>
 
 <form method="post" action="pluscities_pages_save.php" id="pc-pages-form">
 <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+<input type="hidden" name="client_id" value="<?= h($clientIdFilter) ?>">
+<input type="hidden" name="city" value="<?= h($filterCity) ?>">
+<input type="hidden" name="service" value="<?= h($filterService) ?>">
 <div class="pc-bulk-bar">
     <button type="submit" name="action" value="approve" class="btn-sm-outline">Approve selected</button>
     <button type="submit" name="action" value="publish" class="btn-open">Publish selected</button>

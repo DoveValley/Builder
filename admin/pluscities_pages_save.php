@@ -14,9 +14,25 @@ if (!lpc_actor_is_authenticated() || lpc_current_actor_role() === 'end_client') 
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: pluscities_pages.php'); exit; }
 
+// Carries the list's own client_id/city/service scope back through every
+// redirect below — previously every bulk action (even just a single-client
+// "Approve selected") bounced you to the unfiltered, every-client pages
+// list, since the bulk form posted none of this and the redirect never
+// included it. Built from whatever was actually on the hidden fields the
+// form just submitted, not re-derived, so it reflects exactly what the
+// user was looking at when they clicked the button.
+$backParams = array_filter([
+    'client_id' => trim((string) ($_POST['client_id'] ?? '')),
+    'city'      => trim((string) ($_POST['city'] ?? '')),
+    'service'   => trim((string) ($_POST['service'] ?? '')),
+]);
+$redirectTo = function (string $msg) use ($backParams): string {
+    return 'pluscities_pages.php?' . http_build_query($backParams + ['msg' => $msg]);
+};
+
 $token = $_POST['csrf_token'] ?? '';
 if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
-    header('Location: pluscities_pages.php?msg=error:Invalid+request+token'); exit;
+    header('Location: ' . $redirectTo('error:Invalid request token')); exit;
 }
 
 $pageIds = $_POST['page_ids'] ?? [];
@@ -24,7 +40,7 @@ $action  = $_POST['action'] ?? '';
 $actor   = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
 
 if (!$pageIds) {
-    header('Location: pluscities_pages.php?msg=error:No+pages+selected'); exit;
+    header('Location: ' . $redirectTo('error:No pages selected')); exit;
 }
 
 $db = pluscities_db();
@@ -68,4 +84,4 @@ foreach ($pageIds as $pageId) {
 
 $msg = $okCount . ' page(s) updated.';
 if ($failMsgs) $msg .= ' Issues: ' . implode('; ', array_slice($failMsgs, 0, 3));
-header('Location: pluscities_pages.php?msg=' . ($failMsgs ? 'warning' : 'success') . ':' . urlencode($msg));
+header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg));
