@@ -24,6 +24,9 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
   type-to-confirm **delete** action for niches/presets (added 2026-11-26).
 - Manage the **Block Library** (added 2026-11-28) — view and edit which families a pool block belongs
   to, block-first instead of family-first (same underlying data Niche Library edits).
+- View the **Research Catalog** (added 2026-11-29) — the global search recipe per research-type driver
+  topic (read-only; edited by hand-editing the JSON file directly, not a form — see docs/pluscities-
+  niche-to-page-architecture.md) and a manual "Run research now" trigger for a specific city/topic.
 - **Suspend a client's whole site** (the platform's kill switch — unpublishes every live page
   immediately, no grace period, no agency override).
 - Permanently **delete a client** (Danger Zone, type-to-confirm, soft-delete to a recoverable
@@ -56,8 +59,8 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 - Toggle their agency's own **approval gate** (whether an Agency Editor can approve a page at all, or
   only an Agency Admin can).
 - Sees their **own agency's branding** (name/logo) in the shared sidebar, not "PlusCities."
-- **Blocked** from every platform-only screen (Agencies, Niche Library, Block Library, Settings,
-  WP Builder, Site Factory) and from permanently deleting a client (that's Platform Admin only).
+- **Blocked** from every platform-only screen (Agencies, Niche Library, Block Library, Research Catalog,
+  Settings, WP Builder, Site Factory) and from permanently deleting a client (that's Platform Admin only).
 
 ### Agency Editor (`agency_editor`)
 
@@ -120,18 +123,19 @@ real self-service login for either of them — remains unbuilt.
 │  Default role whenever no session role is set — every login.php login. │
 │  Sees every agency, every client, every page. Only role that can        │
 │  impersonate. Only role with Niche Library + Block Library +            │
-│  client-delete + site-suspend + Agencies/Settings/Build Tools.          │
+│  Research Catalog + client-delete + site-suspend +                      │
+│  Agencies/Settings/Build Tools.                                         │
 └──────────────┬───────────────────────────────────────┬──────────────────┘
                │ "Log in as" → becomes that agency's     │ manages directly
                │ own Agency Admin, one hop, no stacking   ▼
                ▼                                  ┌─────────────────────────┐
 ┌───────────────────────────────┐                 │ Platform-only screens:   │
 │  AGENCY ADMIN                   │                │ Agencies · Niche Library │
-│  agency_login.php, own agency_id│                │ · Block Library ·        │
-│                                  │                │ Settings · WP Builder ·  │
-│  Manages: clients, pages,       │                │ Site Factory             │
-│  Business Info, SEO fields,     │                └─────────────────────────┘
-│  branding, cancel/approval-gate │
+│  agency_login.php, own agency_id│                │ · Block Library ·       │
+│                                  │                │ Research Catalog ·      │
+│  Manages: clients, pages,       │                │ Settings · WP Builder · │
+│  Business Info, SEO fields,     │                │ Site Factory            │
+│  branding, cancel/approval-gate │                └─────────────────────────┘
 └──────────────┬───────────────────┘
                │ adds/assigns via Team roster
                ▼

@@ -106,6 +106,15 @@ choice, step 1b's two items became real requirements, not optional polish — th
 niche that's missing either, the same way it already failed one missing a hero image file or a climate-
 chart mapping.
 
+**Update, 2026-11-29 (later still)**: a 10th checklist item, "Research automation wired," doesn't map to
+one of this doc's own numbered authoring steps the way the other 9 do — it isn't something a niche author
+sets at all. It checks whether the *global, shared* search-recipe catalog
+(`pluscities_research_catalog()`, see `docs/pluscities-niche-to-page-architecture.md`'s research-
+automation addendum) has an entry for every research-type driver (`permits`/`hoa`/`seasons`/`hazards`/
+`neighborhoods`/`utilities`) this specific niche's services actually use via step 1a. A niche author
+can't fix a missing entry themselves — it's shared platform config, not this niche's own data — so it's
+a `warn` naming the exact gap, never a `fail`, unlike the other required items above.
+
 ## How it's actually built (the real sequence, same for every niche)
 
 1. **Author the blueprint** through the Niche Blueprints admin form — `niche_id`, `family_id`,

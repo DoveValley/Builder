@@ -2328,3 +2328,56 @@ Roadmap: checked directly — no pipeline step, role, or family/pool data change
 **Artifacts**: `includes/pluscities_niche_library.php` (checklist strictness), real photo files + updated
 `niche_blueprints/foundation-repair.json` (all 10 services' `photo`/`chosen_visual_drivers`),
 `docs/pluscities-niche-to-page-architecture.md`, `docs/pluscities-building-a-niche-blueprint.md`.
+
+## UC52, 2026-11-29 — automatic research-backed fact discovery: `pluscities_research_run()` goes from zero callers to a real auto-trigger — ✅ PASS
+
+Sparked by a real bulk build (all 10 `foundation-repair` services, Southlake, TX) skipping 7 of 10 pages
+for missing research topics — the actual root cause traced back further than "Southlake specifically":
+`pluscities_research_run()` (fetch a real URL, extract one cited claim) was fully built but had **zero
+callers anywhere in the codebase**. Planned and approved before building (per direct instruction: discuss
+both PlusCities' own research model and Site Factory's two different research mechanisms first, decide
+together, then plan, then build).
+
+Shipped: a global, panel-visible search-recipe catalog per research topic
+(`pluscities_research_catalog()`); a new SERP-backed source finder
+(`infra_serp_find_sources()`/`infra_serp_resolve_redirect()`, `admin/infra/lib/serp.php`); the auto-
+research orchestrator `pluscities_fact_card_ensure()`; wired into the one function
+(`pluscities_driver_has_real_data()`) both the bulk wizard and single Add Page flow already share, so
+both benefit with zero changes to either call site. A new `fact_cards.status = 'pending'` is used
+immediately (the page still builds) and surfaced as a **visible, never-blocking** validator line on the
+same page-approval screen that already gates publish — approving a page confirms its own pending facts
+in the same action, no new review screen (explicit instruction: "visible but not blocking... we have an
+approval process for pages... let's go with this").
+
+**3 real bugs found via live testing against real DataForSEO/Southlake data, not assumed working**:
+(1) Google wraps every organic SERP result in an opaque click-tracking redirect as of ~2026-11-17 —
+needed 2 real HTTP redirect hops to resolve, not just reading `url`/`breadcrumb`. (2) The original
+".gov-preferred" domain scoring was itself wrong — Southlake's real site is `cityofsouthlake.com`, a
+`.com` — fixed to score a city-name-matching domain above raw TLD. (3) Without a quality floor, the "best
+available" candidate was sometimes a different city's real `.gov` site or a non-government blog/real-
+estate listing — fixed by dropping zero-signal candidates outright (graceful skip, same as before this
+existed) rather than using them as a fallback, plus an explicit city-mismatch instruction added to the
+citation prompt. Verified end-to-end: `permits`/`hazards`/`neighborhoods` topics for Southlake, TX went
+from a guaranteed skip to real, correctly-cited pending fact cards; `utilities` correctly stayed a
+graceful skip on a run where no candidate actually supported a clear claim — confirming the system is
+conservative rather than guessing. All test fact_cards/blocks cleaned up after.
+
+Docs sync: `docs/pluscities-niche-to-page-architecture.md` gained a "Research-automation addendum"
+section; `docs/pluscities-building-a-niche-blueprint.md` documents the new 10th checklist item;
+`docs/pluscities-users.md` lists the new Research Catalog screen (Platform Admin only, same tier as
+Niche/Block Library) in its capability lists and hierarchy diagram; the Roadmap tab's existing "Known
+gaps" row (`approved_sources` never checked against a research source_url) updated to reflect that a real
+source-checking mechanism now exists, just not yet wired to that specific allowlist — a real gap, not
+closed by this work. Flow Diagrams, Family to Niche Blocks, Niche to Family, Family to Default Blocks:
+checked directly — no block/pool/family data or pipeline diagram shape changed by this work.
+
+**Artifacts**: `includes/pluscities_research.php` (catalog, `fact_card_get_any`, `fact_card_ensure`,
+`research_run`'s new `$status` param), `includes/pluscities_driver_library.php` (auto-research wiring),
+`includes/pluscities_validator.php` (`pending_facts` check, `stale_facts` fix), `includes/pluscities_
+lifecycle.php` (`approve_page` confirms pending facts), `includes/pluscities_niche_library.php`
+(checklist item), `admin/infra/lib/serp.php` (`find_sources`/`resolve_redirect`), `admin/infra/lib/
+pluscities_db.php` (schema comment), `admin/pluscities_research_catalog.php` + `_save.php` (new admin
+screen), `admin/lpc_admin_layout.php` (nav entry), `config.php` (new `PLUSCITIES_RESEARCH_CATALOG_FILE`
+constant), `includes/functions.php` (new requires). Note: `pluscities_research_catalog.json` itself
+doesn't exist on disk yet — the defaults built into `pluscities_research_catalog()` are what's live today;
+the file is only created if someone hand-edits a topic's recipe later.

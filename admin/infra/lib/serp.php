@@ -146,6 +146,127 @@ function infra_serp_fetch(array $c, string $keyword): array
 }
 
 /**
+ * Candidate real-world sources for a query — unlike infra_serp_fetch() above
+ * (which collapses a SERP into a difficulty summary), this returns the
+ * organic results themselves, ranked to prefer official-looking domains
+ * first. Built for pluscities_fact_card_ensure() (includes/pluscities_
+ * research.php): "search for an official source on this topic for this
+ * city, then fetch and cite the best one."
+ *
+ * Directory domains (infra_serp_is_directory() — Yelp, HomeAdvisor, etc.,
+ * which also catches the google.com Maps/Business-Profile card quirk
+ * documented on infra_serp_directories() above) are dropped outright: never
+ * a legitimate "official source" for a government-fact citation.
+ *
+ * `url` in the returned rows is still Google's opaque click-tracking wrapper
+ * (confirmed live 2026-11-29: every organic `url` is now `https://google.com/
+ * goto?url=<opaque-token>`, not a real page — breadcrumb is a truncated
+ * display string, not a usable path either). Resolving it to the real,
+ * fetchable destination is a separate, lazy step — see
+ * infra_serp_resolve_redirect() below — deliberately NOT done here, since
+ * most returned candidates are never used and resolution costs 2 real HTTP
+ * round trips each.
+ *
+ * $cityNameHint (e.g. "Southlake") is used only for ranking, not the search
+ * itself — confirmed live 2026-11-29 that a city's own official site is
+ * often NOT on a .gov TLD at all (Southlake's real site is cityofsouthlake.
+ * com), so scoring by TLD alone regularly outranks the city's own real page
+ * with an unrelated, generic .gov result. A domain containing the city's own
+ * name is a stronger, more direct signal than TLD and is scored above it.
+ *
+ * @return array<int, array{url:string, domain:string, title:string, rank:int}>
+ */
+function infra_serp_find_sources(array $c, string $query, string $cityNameHint = '', int $limit = 5): array
+{
+    $loc  = (int) ($c['location'] ?? 2840) ?: 2840;
+    $lang = trim((string) ($c['language'] ?? 'en')) ?: 'en';
+
+    $r = infra_kw_dfs_post($c, 'serp/google/organic/live/advanced', [
+        'keyword'       => $query,
+        'location_code' => $loc,
+        'language_code' => $lang,
+        'device'        => 'desktop',
+        'depth'         => 10,
+    ]);
+    if (!$r['ok']) return [];
+
+    $items = (array) ($r['result'][0]['items'] ?? []);
+    $candidates = [];
+    foreach ($items as $it) {
+        if (($it['type'] ?? '') !== 'organic') continue;
+        $domain = infra_serp_organic_domain($it);
+        if (infra_serp_is_directory($domain)) continue;
+        // breadcrumb's leading domain is the real target domain even when
+        // `domain` itself is still the google.com wrapper — same resolution
+        // infra_serp_organic_domain() already does, repeated here because
+        // that function returns `domain` (singular use), not the breadcrumb
+        // match itself.
+        $breadcrumbDomain = '';
+        if (preg_match('~^https?://([^/\s\x{203A}]+)~u', (string) ($it['breadcrumb'] ?? ''), $m)) {
+            $breadcrumbDomain = $m[1];
+        }
+        $candidates[] = [
+            'url'    => (string) ($it['url'] ?? ''),
+            'domain' => $breadcrumbDomain !== '' ? $breadcrumbDomain : $domain,
+            'title'  => (string) ($it['title'] ?? ''),
+            'rank'   => (int) ($it['rank_absolute'] ?? 0),
+        ];
+    }
+
+    // Score 0 (no city-name match, not .gov/.us, no city/county/municipal
+    // wording) is dropped outright, not just deprioritized — confirmed live
+    // 2026-11-29 that without this, a generic real-estate blog or property-
+    // listing site (never government, never verifiably about the right
+    // city) regularly won simply for being the least-bad option left after
+    // directories were excluded. Better to return zero candidates (the
+    // caller then gracefully skips, same as today) than hand back a source
+    // with no real signal it's official or even about the right place.
+    $candidates = array_values(array_filter($candidates, fn($c) => infra_serp_official_domain_score($c['domain'], $cityNameHint) > 0));
+    usort($candidates, fn($a, $b) => infra_serp_official_domain_score($b['domain'], $cityNameHint) <=> infra_serp_official_domain_score($a['domain'], $cityNameHint));
+    return array_slice($candidates, 0, $limit);
+}
+
+/**
+ * Higher = more likely an official, CORRECT-CITY source. City-name match
+ * beats TLD — see infra_serp_find_sources()'s doc comment for why a bare
+ * .gov/.us preference alone isn't trustworthy on its own.
+ */
+function infra_serp_official_domain_score(string $domain, string $cityNameHint = ''): int
+{
+    $d = strtolower($domain);
+    $cityToken = strtolower(str_replace(' ', '', $cityNameHint));
+    if ($cityToken !== '' && str_contains(str_replace('-', '', str_replace('.', '', $d)), $cityToken)) return 4;
+    if (str_ends_with($d, '.gov')) return 3;
+    if (str_ends_with($d, '.us')) return 2;
+    if (preg_match('/city|county|township|municipal/', $d)) return 1;
+    return 0;
+}
+
+/**
+ * Follows Google's click-tracking wrapper (see infra_serp_find_sources()
+ * above) through to the real destination. Confirmed live: 2 hops in
+ * practice (bare domain -> www -> real page), both plain 301/302s with no
+ * cookie/session requirement — same one-hop techique pluscities_research_
+ * run() already uses for real city/county redirects, just as a short loop
+ * instead of a single `if` since Google's wrapper itself adds a hop on top
+ * of whatever the destination site's own redirect chain needs.
+ */
+function infra_serp_resolve_redirect(string $url, int $maxHops = 4): ?string
+{
+    $current = $url;
+    $uaHeader = ['User-Agent: Mozilla/5.0 (compatible; PlusCitiesResearchBot/1.0)'];
+    for ($i = 0; $i < $maxHops; $i++) {
+        $r = infra_http('GET', $current, ['timeout' => 15, 'capture_headers' => true, 'headers' => $uaHeader]);
+        if (in_array($r['code'], [301, 302, 303, 307, 308], true) && !empty($r['headers']['location'])) {
+            $current = $r['headers']['location'];
+            continue;
+        }
+        return $r['code'] === 200 ? $current : null;
+    }
+    return null; // exhausted hops without landing on a real page
+}
+
+/**
  * How open the first page is, 1-10, from what the SERP looks like.
  *
  * Deliberately separate from the keyword score. That one answers "is this worth

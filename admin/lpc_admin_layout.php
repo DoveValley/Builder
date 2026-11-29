@@ -226,6 +226,13 @@ function lpc_admin_nav_items(): array {
         // meant typing slugs into a free-text field with no visible catalog.
         $items[] = ['key' => 'pluscities_blocks', 'href' => 'pluscities_blocks.php', 'label' => 'Block Library',
             'icon' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'];
+        // Read-only view of the 6 research-driver search recipes + a manual
+        // "Run research now" trigger (2026-11-29, closing the real gap found
+        // when a bulk build silently skipped 7 of 10 pages for a new city —
+        // see docs/pluscities-niche-to-page-architecture.md's research-
+        // automation addendum).
+        $items[] = ['key' => 'pluscities_research_catalog', 'href' => 'pluscities_research_catalog.php', 'label' => 'Research Catalog',
+            'icon' => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'];
         // "Demo Sites" (lpc_demo_sites.php) removed 2026-11-23 (LPC Stage 3,
         // final step) — it only ever rehearsed the old LPC delivery
         // mechanism. The demo-sites box, its WordPress installs, and the SSH

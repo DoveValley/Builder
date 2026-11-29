@@ -1153,6 +1153,25 @@ function pluscities_approve_page(string $page_id, string $actor, string $actor_r
     $nextStage = !empty($client['requires_client_approval']) ? 'pending_client_review' : 'approved';
     $db->prepare('UPDATE pages SET status = CASE WHEN status = "draft" THEN "approved" ELSE status END, approval_stage = ? WHERE page_id = ?')
        ->execute([$nextStage, $page_id]);
+
+    // Approving a page is also confirming whatever auto-researched facts it
+    // depends on (pluscities_check_pending_facts() surfaced them above, as
+    // part of the validation this approval just passed) — one review, one
+    // click. A city+topic card is shared across every page that uses it, so
+    // this also confirms it for any other service's page in the same city.
+    $blockStmt = $db->prepare('SELECT fact_ids FROM blocks WHERE page_id = ?');
+    $blockStmt->execute([$page_id]);
+    $factIds = [];
+    foreach ($blockStmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
+        $factIds = array_merge($factIds, json_decode($b['fact_ids'] ?? '[]', true) ?: []);
+    }
+    $factIds = array_values(array_unique($factIds));
+    if ($factIds) {
+        $placeholders = implode(',', array_fill(0, count($factIds), '?'));
+        $db->prepare("UPDATE fact_cards SET status = 'active' WHERE id IN ($placeholders) AND status = 'pending'")
+           ->execute($factIds);
+    }
+
     pluscities_log_event($actor, 'approve_page', 'page:' . $page_id, $nextStage === 'pending_client_review' ? 'sent to client for review' : '');
     return ['ok' => true, 'msg' => '', 'stage' => $nextStage];
 }

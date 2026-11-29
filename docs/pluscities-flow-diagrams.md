@@ -166,6 +166,15 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
   this city) and, for a non-main service, trims to just the single highest-priority surviving entry
   from each list. A service with an EMPTY drivers[] (every niche except foundation-repair, and 7 of
   its own 10 services) is untouched — this whole paragraph is a no-op for it.
+
+  UPDATE 2026-11-29 (docs/pluscities-niche-to-page-architecture.md's research-automation addendum):
+  "checks each against real per-city data" no longer just reads — for a research-type driver
+  (permits/hoa/seasons/hazards/neighborhoods/utilities) with nothing on file yet for this city,
+  pluscities_driver_has_real_data() now tries to auto-research it live (SERP search → fetch → cite,
+  pluscities_fact_card_ensure()) before giving up. A found fact is used immediately (status=pending,
+  not yet human-confirmed) so the page still builds; a failed search/fetch/citation attempt still
+  falls through to the original "missing" outcome above, unchanged. Real network calls now happen
+  inside what used to be a pure DB read — first-time-per-city cost, not per-page.
                               │
                               ▼
 STEP 7 — CONTENT GENERATION, per block

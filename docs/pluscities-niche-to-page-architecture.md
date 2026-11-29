@@ -317,3 +317,58 @@ front.
   the rest of this: shows each driver-equipped service's `main`/`dual_visual` flags and driver
   priority/block/visual/angle table, so this screen's "what does this niche amount to" summary doesn't
   silently go stale the moment a service adopts drivers.
+
+---
+
+## Research-automation addendum (2026-11-29)
+
+A real bulk build (all 10 `foundation-repair` services for Southlake, TX) surfaced a more severe gap
+than this doc's original §1 assumed: `pluscities_research_run()` (the fetch-a-real-URL, extract-one-
+cited-claim function) was fully built but had **zero callers anywhere in the codebase**. Nothing had ever
+actually found a source URL for it. Every research-type driver (`permits`, `hoa`, `seasons`, `hazards`,
+`neighborhoods`, `utilities`) silently skipped for any city that hadn't had a fact card hand-written for
+it — 7 of 10 Southlake pages failed the `≥3 qualifying drivers` gate for exactly this reason.
+
+**What shipped**: `pluscities_driver_has_real_data()` (`includes/pluscities_driver_library.php`) — the
+one function both the bulk wizard and the single Add Page flow already resolve through — now tries to
+auto-research a missing research-type driver live, instead of just reporting it missing:
+
+1. A global, panel-visible search recipe per topic (`pluscities_research_catalog()`,
+   `includes/pluscities_research.php` — JSON-backed with real defaults, same shape as
+   `pluscities_platform_settings()`; viewable, not editable, at `admin/pluscities_research_catalog.php`
+   — editing is a direct JSON-file edit, by Scott's own call: rarely-touched, syntax-heavy platform
+   config, closer to code than a business setting).
+2. `infra_serp_find_sources()` + `infra_serp_resolve_redirect()` (`admin/infra/lib/serp.php`) — a new
+   SERP-search-backed candidate-source finder, reusing the same DataForSEO client `infra_serp_fetch()`
+   already uses. Confirmed live that Google wraps every organic result in an opaque click-tracking
+   redirect (not a usable URL at all) — resolving it to the real, fetchable page takes 2 real HTTP
+   redirect hops. Candidates are scored city-name-match-first, then `.gov`/`.us`/city-or-county-sounding
+   domain — **not** a `.gov`-only filter (confirmed live that a real city's own official site is often a
+   plain `.com`, e.g. Southlake's is `cityofsouthlake.com`) — and anything scoring 0 (no real signal it's
+   official or even about the right city) is dropped outright rather than used as a last resort.
+3. `pluscities_fact_card_ensure()` (`includes/pluscities_research.php`) — the orchestrator: checks for an
+   existing card first (never re-researches), then tries up to 5 ranked candidates, resolving and
+   fetch-and-citing each until one actually supports a clear claim. The citation prompt itself is given
+   the real city/state by name and told explicitly to refuse a claim about the wrong place — found live
+   that without this, a real, well-written page about a *different* same-state city could otherwise pass.
+4. A new `fact_cards.status = 'pending'` (vs. `'active'`) — auto-researched but not yet human-confirmed.
+   Used immediately so the page still builds (gating on review would recreate the exact "pages silently
+   skipped" problem this exists to fix), surfaced as a **visible, never-blocking** validator line
+   (`pluscities_check_pending_facts()`, always `result: 'pass'`) on the *same* page-approval screen that
+   already gates publish — no new review screen. Approving a page flips its own pending facts to
+   `active` in the same action (`pluscities_approve_page()`), which also confirms them for any other
+   service's page sharing that city+topic.
+5. A new Niche Build Checklist item, "Research automation wired" — warns (never fails) if a niche
+   depends on a research topic whose catalog entry isn't filled in; a niche author can't fix shared
+   catalog data themselves, so this is an honest flag, not a blocker.
+
+**Explicitly not done, a real open gap** (see the "Known gaps" roadmap row on the Roadmap tab): the
+niche/family's own `approved_sources`/`approved_sources_extra` allowlist is still never consulted by this
+new mechanism — the domain-heuristic scoring above is a separate, parallel trust signal, not a consumer
+of that existing config. Wiring the two together (letting a niche narrow or extend what the auto-
+research trigger will accept) is future work, not assumed solved by this addendum.
+
+**Explicitly not guaranteed**: a successful auto-research hit for every city/topic combination. Smaller
+or less-documented cities, or topics without a naturally authoritative government page, will sometimes
+come back with nothing — that's the same graceful skip as before this existed, not a regression, and not
+something query-tuning alone can fully close.
