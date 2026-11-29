@@ -109,7 +109,7 @@ lpc_admin_open('pluscities_clients', 'Overview');
 ?>
 <?php if ($activeBulkRun): ?>
 <div class="alert alert-warning">
-    Building pages in the background — <?= (int) ($activeBulkRun['done'] ?? 0) ?> of
+    Building pages in background — <?= h($businessName) ?>: <?= (int) ($activeBulkRun['done'] ?? 0) ?> of
     <?= (int) ($activeBulkRun['total'] ?? 0) ?> done.
     <a href="pluscities_bulk_progress.php?client_id=<?= h($clientId) ?>&run_id=<?= h($activeBulkRun['run_id']) ?>">Watch progress &rarr;</a>
 </div>

@@ -48,6 +48,11 @@ if ($agency) {
         if ($c && ($c['agency_id'] ?? '') === $agencyId) $clientCount++;
     }
 }
+
+// More than one of this agency's clients can have a bulk page-build job
+// running at the same time — nothing serializes different clients' jobs
+// against each other — so this is a list of banners, not just one.
+$activeBulkRuns = $agency ? pluscities_active_bulk_runs_for_agency($agencyId) : [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -74,6 +79,14 @@ if ($agency) {
 <?php lpc_admin_open('agencies', 'Overview'); ?>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
+
+<?php foreach ($activeBulkRuns as $abr): ?>
+<div class="alert alert-warning">
+    Building pages in background — <?= h($abr['business_name']) ?>: <?= (int) ($abr['run']['done'] ?? 0) ?> of
+    <?= (int) ($abr['run']['total'] ?? 0) ?> done.
+    <a href="pluscities_bulk_progress.php?client_id=<?= h($abr['client_id']) ?>&run_id=<?= h($abr['run']['run_id']) ?>">Watch progress &rarr;</a>
+</div>
+<?php endforeach; ?>
 
 <?php if (!$agency): ?>
     <div class="lpc-empty"><h2>Agency not found</h2><p>No agency with id <code><?= h($agencyId) ?></code>.</p></div>

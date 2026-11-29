@@ -573,6 +573,30 @@ function pluscities_active_bulk_run(string $client_id): ?array
     return ms_active_run($runsDir);
 }
 
+/**
+ * Every currently-active bulk job across one agency's clients — more than
+ * one really can be running at once (nothing serializes different clients'
+ * jobs against each other, only same-client runs are locked one-at-a-time),
+ * so this is a list, not a single result. Backs the same "Building pages…"
+ * banner as pluscities_active_bulk_run() above, just agency-wide instead of
+ * scoped to one client (added 2026-11-29 for Agency Overview).
+ *
+ * @return array<array{client_id:string,business_name:string,run:array}>
+ */
+function pluscities_active_bulk_runs_for_agency(string $agency_id): array
+{
+    $out = [];
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') as $f) {
+        $c = json_decode((string) file_get_contents($f), true);
+        if (!$c || ($c['agency_id'] ?? '') !== $agency_id) continue;
+        $run = pluscities_active_bulk_run($c['client_id']);
+        if ($run) {
+            $out[] = ['client_id' => $c['client_id'], 'business_name' => $c['identity']['business_name'] ?? $c['client_id'], 'run' => $run];
+        }
+    }
+    return $out;
+}
+
 function pluscities_compute_draft_hash(string $page_id): string
 {
     $db = pluscities_db();
