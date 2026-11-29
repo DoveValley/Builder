@@ -105,7 +105,15 @@ lpc_admin_open('pluscities_clients', 'Overview');
     $hubEnabled  = $client['hub_content']['enabled'] ?? true;
     $urlBasePath = (string) ($client['url_base_path'] ?? 'service-area');
     $serviceAreaUrl = 'https://' . $domain . '/' . trim($urlBasePath, '/') . '/';
+    $activeBulkRun = pluscities_active_bulk_run($clientId);
 ?>
+<?php if ($activeBulkRun): ?>
+<div class="alert alert-warning">
+    Building pages in the background — <?= (int) ($activeBulkRun['done'] ?? 0) ?> of
+    <?= (int) ($activeBulkRun['total'] ?? 0) ?> done.
+    <a href="pluscities_bulk_progress.php?client_id=<?= h($clientId) ?>&run_id=<?= h($activeBulkRun['run_id']) ?>">Watch progress &rarr;</a>
+</div>
+<?php endif; ?>
 <div class="pc-card">
     <h3 style="margin-top:0;">
         <?= h($businessName) ?>

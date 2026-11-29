@@ -1,16 +1,16 @@
 {
-    "client_id": "test-2",
+    "client_id": "test-a",
     "agency_id": "coastal-marketing",
     "niche_id": "foundation-repair",
-    "domain": "demo-foundationrepairco.q111.xyz",
-    "site_rev": 4,
+    "domain": "https://demo-foundationrepairco.q111.xyz/",
+    "site_rev": 0,
     "plugin_rev": 0,
-    "plugin_version": "0.3.1",
-    "last_seen_at": "2026-11-29T00:03:26+00:00",
-    "class_prefix": "lpc-test2",
+    "plugin_version": "",
+    "last_seen_at": "",
+    "class_prefix": "lpc-testa",
     "radius_minutes": 30,
     "identity": {
-        "business_name": "test 2",
+        "business_name": "test a",
         "hubs": [
             {
                 "address": "1179 East Dove Rd",
@@ -33,7 +33,7 @@
         "tier": "50",
         "custom_override": null
     },
-    "requires_client_approval": true,
+    "requires_client_approval": false,
     "status": "active",
     "canceled_at": null,
     "services": [
@@ -50,7 +50,7 @@
     ],
     "target_cities": [
         {
-            "city_id": "southlake-tx",
+            "city_id": "trophy-club-tx",
             "drive_minutes": 15,
             "confirmed_by_client": false
         },
@@ -76,7 +76,5 @@
         "footer_text": "",
         "hub_city_format": "simple",
         "hub_city_format_custom": ""
-    },
-    "theme": "GeneratePress",
-    "seo_plugin": "none"
+    }
 }

@@ -559,6 +559,20 @@ function pluscities_bulk_job_status(string $client_id, string $run_id): ?array
     return ms_read_run($file);
 }
 
+/**
+ * The client's own currently-running bulk job, if any — found by run_id
+ * alone (not known in advance), unlike pluscities_bulk_job_status() above.
+ * Backs a "Building pages…" banner on the client's own Overview screen
+ * (added 2026-11-29): leaving the one-time progress-screen link before
+ * bookmarking it previously meant no way back to it anywhere in the panel.
+ */
+function pluscities_active_bulk_run(string $client_id): ?array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    $runsDir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/runs';
+    return ms_active_run($runsDir);
+}
+
 function pluscities_compute_draft_hash(string $page_id): string
 {
     $db = pluscities_db();
