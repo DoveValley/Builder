@@ -27,7 +27,8 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 - **Suspend a client's whole site** (the platform's kill switch — unpublishes every live page
   immediately, no grace period, no agency override).
 - Permanently **delete a client** (Danger Zone, type-to-confirm, soft-delete to a recoverable
-  quarantine — added 2026-11-26).
+  quarantine — added 2026-11-26) and **Restore** one from that quarantine (added 2026-11-29 — a
+  "Deleted Clients" list on the Clients screen; previously the only way back was moving files by hand).
 - Manage Agencies, Settings, and the platform-only Build Tools (WP Builder, Site Factory) — screens no
   other role can even reach.
 - **Cannot** open `pluscities_team.php` (Agency Editor account management) directly — that screen is
@@ -42,7 +43,11 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 **Can do:**
 - Create and manage their agency's own clients, pages, photos, hub/listing-page text, and branding.
 - Edit a client's **Business Info** (licenses, hours, banned phrases, price ranges, reviews-by-city —
-  added 2026-11-26) and a page's **SEO title/meta description** (added 2026-11-26).
+  added 2026-11-26; **service radius** added 2026-11-29) and a page's **SEO title/meta description**
+  (added 2026-11-26).
+- See a client's real **API Key** via the Overview screen's popup (added 2026-11-29) — not restricted
+  to Platform Admin; any role that can open that client's Overview can see its live key, same as an
+  Agency Editor could already reach it by downloading the plugin and reading the config, just faster.
 - Manage their own **team roster** (`pluscities_team.php`) — add/remove Agency Editor accounts, assign
   them to specific clients, and toggle whether editors can publish at all.
 - **Cancel a client** (reversible, 301-redirects to the client's own homepage after a grace period) and

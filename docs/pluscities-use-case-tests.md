@@ -1885,3 +1885,109 @@ to ask the same question. Other 7 tabs: checked, genuinely unaffected — no beh
 documentation clarification.
 
 **Artifacts**: docs-only, same commit as this entry.
+
+## UC39, 2026-11-29 — New Client Wizard real city-picker shipped; Overview gained API Key + Download
+Plugin popups; a real bug found building the second popup — ✅ PASS
+
+Scott asked for a wizard/maintenance-screen simplification review; agreed scope included a real
+search-and-radius city-picker (replacing free-text city/service inputs), red-asterisk required-field
+markers, expandable Cities/Services rows on the Review step, and renaming Step 3 to "Cities &
+Services" with "Single city"/"Multiple cities" mode labels. The city-lookup functions were relocated
+(not duplicated) from the Sales tool into `admin/infra/lib/cities.php` as the shared home, with
+`includes/sales_prospecting.php`'s equivalents converted to thin wrappers — smoke-tested against real
+data immediately after the move to confirm no behavior changed.
+
+Then, on the Overview screen: an **API Key** popup (fetches+displays the real key via a new
+`get_api_key` GET action gated by `pluscities_actor_can_access_client()`, copy-and-close) and a
+**Download Plugin** popup (install steps, with the real download inside it). Building the second
+popup surfaced a real live bug: the Download Plugin link was passing `?client_id=` but
+`pluscities_plugin_download.php` only ever reads `?agency_id=` — silently 404'd for any super_admin
+viewing any client (agency-role users accidentally worked via a session fallback to their own
+agency). Fixed by passing the client's real `agency_id`. Verified live: rendered the Overview screen
+for a real client (`lufkin-lawyers`) with a simulated session, confirmed the corrected link, both
+dialogs present, and `node --check` clean on every inline script touched.
+
+Other 8 tabs: checked, genuinely unaffected by this entry alone — see UC40/UC41 for the incident and
+review this work led into.
+
+**Artifacts**: `b01c24e7` (bundles this UC with UC40's critical-4 fixes — one review thread, shipped
+as the session's natural first commit boundary).
+
+## UC40, 2026-11-29 — a real soft-delete incident exposed 2 platform gaps live, which triggered a full
+client-workspace review (3 parallel agents, 10 findings) — 4 fixed same session — ✅ PASS
+
+Scott asked to see `test-2`'s pages live; the site was still showing stale cached content for a
+*different*, already-deleted client (`cornerstone-foundation-repair`) on the same domain
+(`demo-foundationrepairco.q111.xyz`). Investigation (not assumption) found: Cornerstone had been
+soft-deleted mid-session via the real Danger Zone action while Scott was testing the new wizard, and
+`test-2` — a genuine new client Scott built through the real wizard, not throwaway debris — had been
+saved pointing at the exact same domain. This single incident proved two real platform gaps existed:
+**no domain-uniqueness check anywhere**, and **no restore-from-quarantine UI** (soft-delete existed;
+undo didn't, file-level access was the only way back).
+
+Scott then asked for a full review of Overview/Business Info/Photos/Pages/the wizard, end to end,
+"look for errors and recommend changes to make things more simple and easier to use." Ran 3 parallel
+research agents (Business Info+Photos; Pages/+Add Page/Service Area/Styling; a fresh independent pass
+on the wizard) plus a direct pass on Overview — 10 real issues found, reported back in plain English,
+prioritized. Scott approved fixing the top 4 first:
+
+1. **Validation-stale trap closed at the root** — pages were never auto-validated at creation, so
+   every client's first Approve click cold-failed on "Validation is stale" even though nothing had
+   ever run. `pluscities_touch_page()` (the one choke point every page mutation already runs through)
+   now re-runs the validator every time it recomputes the hash — structurally impossible to go stale
+   again, verified by confirming it's the *only* place `draft_hash` is ever written.
+2. **Domain uniqueness enforced on client creation** — rejects a duplicate domain, names who has it.
+3. **"Deleted Clients" list + one-click Restore** shipped on the Clients screen (super_admin only) —
+   blocks the restore itself on an id/domain collision with a real active client.
+4. `admin/pluscities_page.php` — the one client-scoped screen missing `pluscities_client_subtabs()`,
+   a dead end for anyone landing there from Approve/create — now has it.
+
+Scott chose to keep `test-2` live rather than restore Cornerstone (both equally valid given the new
+Restore button — Cornerstone sits intact in quarantine). Verified live end to end: all 4 of
+`test-2`'s pages pushed through approve→client-approve→publish with zero validation errors (proving
+fix #1), the WP plugin's API key swapped via the existing SSH+WP-CLI mechanism
+(`lpc_demo_box_ssh()`/`wpb_wp_cli()`), confirmed via curl that all 4 pages + the service-area hub now
+genuinely serve `test-2` content.
+
+Other 8 tabs: Family-to-Niche-Blocks/Niche-to-Family/Family-to-Default-Blocks/Building-a-Niche-
+Blueprint checked, genuinely unaffected — nothing here touches block pools, niche blueprints, or
+family definitions. Flow Diagrams/Users: see UC41's close-out note (synced together).
+
+**Artifacts**: `b01c24e7` (the 4 critical fixes), `5a8fa06f` (5 more real bugs, #6-10 — see UC41).
+
+## UC41, 2026-11-29 — remaining 10 findings from the same review fixed: 5 more real bugs, then 5
+simplification items, both explained in plain English before building — ✅ PASS
+
+Continuing UC40's review list. Scott asked "were there more fixes… explain in English" before
+authorizing more work each time — a good practice worth naming: every fix below was explained in
+plain language and explicitly approved before being built, not built first and explained after.
+
+**5 more real bugs** (`5a8fa06f`): the invented-prices validator compared a bare `$150` against the
+client's whole typed range string (`"AC Repair: $150-$400"`) as exact text, so it always failed a
+price the client actually supplied — fixed by extracting real dollar tokens from each range before
+comparing, verified against both an allowed and a genuinely invented price. `years_in_business = 0`
+was silently stored as `null` (falsy-int bug) in both Business Info and the wizard. Overview/Business
+Info now fall back to a "choose a client" picker on a bad/missing `client_id`, matching Photos'
+existing behavior. The wizard's Service field is marked required but wasn't checked server-side — a
+bad value still falls back (never blocks creation) but the result banner now says so. The wizard now
+stashes the submission in session and repopulates Step 1/2's plain fields if creation is rejected
+(e.g. the new domain check) — previously any rejection wiped the whole form. Price Ranges moved from
+one comma-separated line to one-per-line, so a range containing its own comma no longer mis-splits.
+
+**5 simplification items** (`000ba07a`): bulk Approve/Publish on the Pages list now warns before
+submitting if a selected page is already failing validation. The wizard's Single-city mode now locks
+the city picker after one city is added, instead of letting several stack when only the first is
+used. Dead required-toggling JS removed from the wizard's `first_city_id`/`bulk_cities` fields (both
+exempt from native constraint validation; enforcement already lived elsewhere). The byte-identical
+`.pc-card`/`.pc-client-pick` CSS copy-pasted across all 7 client-workspace screens was consolidated
+into the shared `lpc_admin_head_assets()`. Business Info gained a Service Radius field —
+`radius_minutes` had no edit home anywhere; `url_base_path`, also flagged by the review, turned out to
+already be editable on the Service Area Page screen, so needed no new field.
+
+Every fix in both commits was lint-checked (`php -l`) and either functionally smoke-tested with real
+data (the validator fixes, the domain check, the draft-repopulation round trip) or rendered end-to-end
+with a simulated session to confirm the markup/JS actually appears. Other 8 tabs: Users/Flow Diagrams
+checked — no role, nav, or diagram-worthy new flow beyond what UC39/UC40 already cover; the 4
+niche-family tabs confirmed genuinely unaffected (same as UC40).
+
+**Artifacts**: `b01c24e7`, `5a8fa06f`, `000ba07a`. Claude tab §3.2b/§3.8/§5.2/§5.5 updated same pass.

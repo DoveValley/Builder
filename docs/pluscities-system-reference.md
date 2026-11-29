@@ -717,7 +717,8 @@ again, regardless of how many times it cleared them before.
 | `pluscities_swap_block()` | Changes a block's type within its own pool | `blocks` | **Pool-membership validation added 2026-11-22** — previously had none at all despite a doc comment claiming it did |
 | `pluscities_set_block_lock()` | Toggles `blocks.locked` | `blocks` | **None** — no existence check, thinnest function in the file |
 | `pluscities_edit_block()` | Human edit; auto-locks, sets `origin='edited'`, `client_grounded=1` unconditionally | `blocks` | — |
-| `pluscities_approve_page()` | `draft→approved`, or `draft→pending_client_review` if the client's gate is on (never regresses a live page) | `pages` | Validation must be re-run since the last edit (`hash_checked_against` must match current `draft_hash`); all validator checks must pass-or-be-overridden; refuses an `agency_editor` actor if `agency.requires_approval_gate` is on (added 2026-11-24) |
+| `pluscities_touch_page()` | Recomputes `draft_hash`, resets `approval_stage='none'`, **re-runs the validator (added 2026-11-29)** | `pages` | The *only* place `draft_hash` is ever written — called by every mutation below it in this table, so a page's validation can no longer go stale between an edit and an Approve click (see §3.2b) |
+| `pluscities_approve_page()` | `draft→approved`, or `draft→pending_client_review` if the client's gate is on (never regresses a live page) | `pages` | Validation must be current (`hash_checked_against` must match `draft_hash` — structurally guaranteed by `touch_page()` above since 2026-11-29, not something the caller has to remember to re-run); all validator checks must pass-or-be-overridden; refuses an `agency_editor` actor if `agency.requires_approval_gate` is on (added 2026-11-24) |
 | `pluscities_client_approve_page()` | `pending_client_review→approved` | `pages` | Added 2026-11-24. Re-checks both `client_id` match and that the page is actually `pending_client_review` server-side — doesn't trust the portal UI's button visibility as the real guard |
 | `pluscities_publish_page()` | Snapshots `blocks` into `revisions`, sets `live_revision_id`, `status='live'`, bumps client `site_rev` | `pages`, `revisions`, client JSON | Requires `approval_stage='approved'` exactly (so `pending_client_review` blocks it automatically — no separate check added); an `agency_editor` additionally needs the agency's `editor_can_publish` flag — enforced **inside this function**, not just the UI; **refuses publish for every role, including `super_admin`, if the client's `site_suspended` is set (added 2026-11-24)** — a platform-level suspension can't be routed around mid-incident by anyone, not even the admin who could lift it |
 | `pluscities_set_block_lock()` loop (no dedicated function) | "Lock All"/"Unlock All" on a page, added 2026-11-24 | `blocks` | Convenience wrapper in `admin/pluscities_page_save.php`'s `lock_all`/`unlock_all` actions — loops the same `pluscities_set_block_lock()` above over every block on a page, not new locking architecture |
@@ -761,6 +762,28 @@ live on `meaderestoration.com`, a real external production WordPress site runnin
 plugin (not the local `test-wordpress` QA fixture) — screenshotted directly, real theme/nav/branding,
 real furniture (Housing Snapshot, Local Housing Stock) alongside the happy-path content blocks.
 
+### 3.2b The validation-stale trap, closed at its root (fixed 2026-11-29)
+
+`pluscities_create_page()` never called the validator — it left a new page's `validation_json` as
+`NULL`. `pluscities_approve_page()`'s guard (`hash_checked_against !== draft_hash`) is therefore
+always true for a brand-new page, so **every single client's very first Approve click failed** with
+"Validation is stale — re-run it before approving," even though nothing had ever actually run.
+Confirmed 100%-reproducible, hit independently by two different people in the same session (Scott,
+through the real panel; this doc's author, scripting the same lifecycle calls directly) before being
+traced to the real cause rather than patched around.
+
+Fixed at the single real choke point instead of at every call site: `pluscities_touch_page()` (§3.2's
+table) now calls `pluscities_run_validator($page_id)` immediately after recomputing `draft_hash`.
+Since `touch_page()` is the *only* place `draft_hash` is ever written (confirmed by grep before
+relying on it), and every mutation in §3.2's table already calls it, a page's validation can no longer
+drift out of sync with its own content under any code path — not just the creation path this bug was
+first found on. The "Validate" button (`admin/pluscities_page_save.php`'s `validate` action) still
+exists for an explicit manual re-check but is no longer load-bearing for Approve to ever succeed.
+
+Verified live: re-ran `touch_page()` against a real draft page and confirmed `hash_checked_against`
+now matches `draft_hash` immediately; then pushed 4 real pages through
+approve→client-approve→publish with zero validation errors (previously would have failed on step 1).
+
 ### 3.3 The validator — `includes/pluscities_validator.php`
 
 Entry point `pluscities_run_validator($page_id)` runs all built checks every time, writes the combined
@@ -772,6 +795,15 @@ same service, ≥50% overlap fails), service_radius, wrong_city, client_facts, b
 invented_prices, invented_reviews, quotes, stale_facts, cannibalization, faq, items (corrected
 2026-11-26 — this doc had said 12 and missed `items`, found while verifying all 4 pages from the first
 real bulk-created batch pass validation cleanly, see §3.2a).
+
+**`invented_prices` had a real false-fail bug, fixed 2026-11-29**: it compared a bare dollar token
+extracted from generated content (e.g. `$150`) against the client's whole typed Price Ranges string
+(`"AC Repair: $150-$400"`) as an *exact string match* — `"$150" !== "AC Repair: $150-$400"`, so any
+price the client actually supplied always failed as "invented." Fixed by extracting the real dollar
+tokens from each stored range with the same pattern checked against content, before comparing.
+Business Info's Price Ranges field was also changed from one comma-separated line to one range per
+line in the same pass, independent of this bug — a range containing its own comma
+(`"Water Heater, Tank: $800-$1200"`) was silently mis-splitting against the field's own delimiter.
 
 **2 deferred, not built:** block-mix ratio check, Sources check (spec's own "small, deferred per design
 rule #1" tier).
@@ -1032,6 +1064,65 @@ label lookup this needed anyway.
 correctly left untouched rather than silently overwritten). Demo/sales and QA-fixture clients
 deliberately scoped out for now, on request.
 
+### 3.8 New Client Wizard + client-workspace maintenance screens — simplification pass, 2026-11-29
+
+A review of the wizard and the 7-screen client workspace (§5.2), aimed at simplifying creation while
+keeping full maintenance capability. Shipped across 3 commits (`b01c24e7`, `5a8fa06f`, `000ba07a`).
+
+**Wizard (`admin/pluscities_clients.php`)**: a real search-and-radius city-picker (search box +
+"find cities near an anchor" with a mile-radius filter) replaced free-text `first_city_id`/
+`bulk_cities` inputs — reuses `admin/infra/lib/cities.php`'s city-lookup functions (relocated from
+the Sales tool as the shared home, not duplicated; `includes/sales_prospecting.php`'s equivalents are
+now thin wrappers). Red-asterisk markers on every genuinely-required field. Review step's Cities/
+Services rows are click-to-expand, showing real labels instead of just counts. Step 3 renamed
+"Cities & Services"; mode radios renamed "Single city"/"Multiple cities." Single-city mode now locks
+the picker once one city is added (previously you could add several when only the first was ever
+used — small print said so, nothing enforced it). A rejected submission (e.g. the new domain check
+below) now repopulates Step 1/2's plain fields from a session-stashed draft instead of wiping the
+whole form; city/service picks aren't restored (would need far more than a simple field-level
+fallback — these early checks are the realistic failure point, not the picker state).
+
+**Client creation gained a domain-uniqueness check** (`admin/pluscities_clients_save.php`) — found
+necessary live, not hypothetically: two real clients (`cornerstone-foundation-repair`, `test-2`) had
+ended up pointing at the exact same domain with nothing warning either time, which meant whichever
+one's API key happened to be configured in the WordPress plugin silently won and the other's content
+never reached it. Checked against every active client (not quarantined ones — their domain is free to
+reuse), names who already has it.
+
+**Deleted Clients + Restore** (`admin/pluscities_clients.php`, super_admin only) — a client's soft
+delete (§5.5 item 8) had no way back except moving files by hand. `pluscities_deleted_clients()`/
+`pluscities_restore_client()` (`includes/pluscities_lifecycle.php`) list every quarantined record and
+reverse the delete exactly (client json + secret both move back) — blocked if the id or domain would
+now collide with an active client, same protection as the create-time check above.
+
+**Client Overview** (`admin/pluscities_client_overview.php`) gained two popups: **API Key** (fetches
+the real key via a new `action=get_api_key` GET endpoint gated by `pluscities_actor_can_access_client()`,
+copy-and-close) and **Download Plugin** (install-steps walkthrough, with the real download inside it
+— found and fixed a real bug building this: the link had been passing `?client_id=` but
+`pluscities_plugin_download.php` only ever reads `?agency_id=`, silently 404ing for any super_admin).
+Overview and Business Info also gained the same "choose a client" fallback Photos already had for a
+missing/bad `?client_id=` in the URL.
+
+**Business Info** (`admin/pluscities_business_info.php`) gained a Service Radius field
+(`radius_minutes` had no edit home anywhere before this — only settable at creation); Price Ranges
+moved from comma-separated to one-per-line (§3.3); `years_in_business = 0` no longer silently
+collapses to `null` (both here and in the wizard — `(int)0 ?: null` treated a real "brand new
+business" answer as no answer).
+
+**Pages list** (`admin/pluscities_pages.php`) now warns before a bulk Approve/Publish submits if a
+selected row is already showing a failing validation dot, instead of only reporting the skip
+afterward. `admin/pluscities_page.php` gained the client subtab bar it was the one screen missing
+(§5.2) — a real dead end for anyone landing there from Approve or page creation.
+
+**Shared CSS**: the byte-identical `.pc-card`/`.pc-client-pick` rules copy-pasted into all 7 client-
+workspace screens moved into `lpc_admin_head_assets()` (`admin/lpc_admin_layout.php`) — edited once
+from now on. `.pc-form-row` was deliberately left alone: its sub-rules carry real per-screen variance
+(different field widths) that would need a careful per-file audit to merge safely, out of proportion
+for this pass.
+
+**Still deferred, by explicit decision**: bulk-adding pages to an *already-existing* client (§3.2a's
+"known gap" — the wizard's bulk mode is still creation-only).
+
 ## 4. Functional scope — what's real vs. scaffolding, today
 
 Honest numbers, not aspirational ones:
@@ -1161,7 +1252,10 @@ clients. One hop only, no stacking.
 
 | File | Screen | Role gate |
 |---|---|---|
-| `pluscities_clients.php` / `_save.php` | Client list + "New Client" (identity, hub, licenses, hours, first-page block picker). As of 2026-11-24 also: "Log in as" (impersonate), per-client approval toggle, Cancel/Reactivate (§3.6), platform-level Suspend/Un-suspend Site kill switch (super_admin only, §3.2/§3.7), a live Site: Live/Down/SSL-issue badge (uncached `infra_site_check()`), and a plugin health line (version/theme/SEO plugin/last synced, §3.5) | Auth + role ≠ end_client; Suspend/Un-suspend is super_admin only, the other new action buttons are super_admin/agency_admin only |
+| `pluscities_clients.php` / `_save.php` | Client list + **"+ New Client Wizard"** (4 steps: identity, hub, Cities & Services via the real city-picker, Review & Create — §3.8), plus (super_admin only) the **Deleted Clients** list with one-click Restore (§3.8, §5.5 item 10). Row-level "Open" link goes to `pluscities_client_overview.php`, the per-client workspace home | Auth + role ≠ end_client; Deleted Clients / Restore is super_admin only |
+| `pluscities_client_overview.php` | Client workspace home (clicked into from the list above) — status summary (site live/down badge, plugin/theme/SEO/last-synced line), Download Plugin + API Key popups (§3.8), "Log in as" (impersonate), per-client approval toggle, Cancel/Reactivate (§3.6), platform-level Suspend/Un-suspend Site kill switch (super_admin only, §3.2/§3.7), Danger Zone delete (§5.5 item 8) | Auth + role ≠ end_client; Suspend/Un-suspend and Danger Zone are super_admin only, the other action buttons are super_admin/agency_admin only |
+| `pluscities_business_info.php` / `_save.php` | Edit a client's facts after creation — identity/hub/hours, Service Radius (§3.8), licenses, banned phrases, Price Ranges (one per line, §3.3), reviews by city | + access check (§5.5 item 5) |
+| `pluscities_page_styling.php` | Admin preview of a client's rendered page styling/furniture — shares the same render functions as the real public sync endpoint (§2.3g) | + access check |
 | `client_portal.php` / `client_portal_page.php` | End Client's own screens — page list (all statuses) + single-page read-only content view with a conditional Approve button | `end_client` only (reached via impersonation, not direct login — §5.4) |
 | `pluscities_page.php` / `_save.php` | Single-page block editor — Edit/Lock/Regenerate/Swap/Validate/Override/Approve/Publish/Rollback/Lock All/Unlock All (added 2026-11-24, loops the existing per-block lock), plus a "Compare to current" link per revision opening `pluscities_page_diff.php` | + `pluscities_actor_can_access_client()` on the page's client |
 | `pluscities_page_diff.php` | Read-only revision compare view, added 2026-11-24 — shows unchanged/changed/added/removed per block between an old revision's snapshot and the page's current content | + `pluscities_actor_can_access_client()` on the page's client; not in the nav, reached only from `pluscities_page.php` |
@@ -1196,8 +1290,11 @@ Shared by LPC + PlusCities admin pages (not the ~80-page Site Factory, which has
 `niche_profiles.php` (the old engine) and its reader `landing_page_clients_ai.php` were both deleted in
 Stage 3. `pluscities_niches.php` (the real PlusCities Niche Library) is now the only niche system.
 
-Not in the nav at all (reached only via links from other pages): `pluscities_hub_edit.php`,
+Not in the nav at all (reached only via links from other pages): `pluscities_client_overview.php`,
+`pluscities_business_info.php`, `pluscities_hub_edit.php`, `pluscities_page_styling.php`,
 `pluscities_page_add.php`, `pluscities_page.php`, `pluscities_page_diff.php`, `pluscities_plugin_download.php`.
+The first 4 are reached via `pluscities_client_subtabs()`'s 7-screen bar (§3.8), which itself isn't a
+nav item — it's a contextual sub-bar scoped by `?client_id=` on every client-workspace screen.
 
 ### 5.4 Auth entry points
 
@@ -1358,6 +1455,14 @@ land on a PlusCities-native screen — a real, already-present inconsistency wor
    same way. A broader sweep of the rest of the webroot (Site Factory's own data, ~3,000 more files) was
    also done the same pass, out of scope for this PlusCities-specific doc — see memory
    (`project_pluscities_service_area_page_build`) for that detail.
+10. ~~No domain-uniqueness check anywhere; no restore-from-quarantine UI~~ — **CLOSED 2026-11-29.**
+    Found live, not hypothetically: a real client (`cornerstone-foundation-repair`, plugin already
+    installed+working) got soft-deleted mid-session and replaced by a different new client (`test-2`)
+    saved pointing at the exact same domain — item 8's quarantine mechanism had no way back except
+    moving files by hand, and nothing anywhere had ever checked whether a domain was already taken.
+    Both closed together (§3.8): client creation now rejects a duplicate domain by name; a "Deleted
+    Clients" list + one-click Restore now lives on `pluscities_clients.php` (super_admin only),
+    blocking the restore itself on a fresh id/domain collision with an active client.
 
 ## 6. Relationship to the old LPC system — RETIRED 2026-11-23 (historical section)
 
