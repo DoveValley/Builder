@@ -59,6 +59,40 @@ function pluscities_resolve_image_url(array $client, array $niche, string $slot_
 }
 
 /**
+ * Same priority chain as pluscities_resolve_image_url() above, but scoped to
+ * one SERVICE's own photo (docs/pluscities-niche-to-page-architecture.md)
+ * instead of a niche-wide image_slots[] entry — a completely separate,
+ * parallel mechanism (one service's photo has nothing to propagate or stay
+ * in sync with; no pairs, no scopes). A client's own upload/branding for
+ * this service uses the synthetic slot id "hero__{service_key}" so it never
+ * collides with the real niche-wide "hero" slot.
+ *
+ * Returns null — NOT the niche-wide hero — when nothing service-specific is
+ * set; the niche-wide fallback is the CALLER's job (see the Hero block's
+ * render case), so this function's contract stays a clean, single-purpose
+ * "does this exact service have its own photo" lookup.
+ */
+function pluscities_resolve_service_image_url(array $client, array $niche, string $service_key): ?string
+{
+    $slotId = 'hero__' . $service_key;
+    $uploaded = pluscities_client_image_url($client, $slotId);
+    if ($uploaded) return $uploaded;
+
+    $brandedPath = $client['images'][$slotId]['branded_cache_path'] ?? null;
+    if ($brandedPath && file_exists(PLUSCITIES_UPLOADS_DIR . $brandedPath)) {
+        return PLUSCITIES_UPLOADS_URL . $brandedPath;
+    }
+
+    foreach ($niche['services'] ?? [] as $svc) {
+        if (($svc['slug'] ?? '') === $service_key) {
+            $p = $svc['photo']['default_image_path'] ?? '';
+            return $p ? '/' . ltrim($p, '/') : null;
+        }
+    }
+    return null;
+}
+
+/**
  * Generates (or regenerates) the client-branded version of one slot's niche
  * default — recolor via AI edit, then composite the client's real logo as a
  * corner badge. Runs ONCE per client per slot, cached; callers check the

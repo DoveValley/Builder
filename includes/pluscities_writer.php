@@ -850,7 +850,7 @@ function pluscities_page_style_css(array $client): string
  * publish and any preview screen call (spec Section 4's "fact references are
  * removed at render" rule, kept in one place).
  */
-function pluscities_render_block(array $block_row, ?array $client = null, ?array $niche = null, int $altIndex = 0): string
+function pluscities_render_block(array $block_row, ?array $client = null, ?array $niche = null, int $altIndex = 0, ?string $service_key = null): string
 {
     // Which of 2 background bands this block gets (see pluscities_page_
     // style_css()'s ".lpc-alt-0"/".lpc-alt-1" rules) — a caller rendering a
@@ -1014,7 +1014,16 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         // the Photos screen itself shows, so what the client picks there is
         // exactly what renders here. $client/$niche are optional because
         // most callers (e.g. the admin block-list preview) only need text.
-        $heroImg = ($client && $niche) ? pluscities_resolve_image_url($client, $niche, 'hero') : null;
+        // Per-service photo (docs/pluscities-niche-to-page-architecture.md)
+        // tried FIRST when a real $service_key was passed — falls through to
+        // the niche-wide default below when this service has no photo of
+        // its own, or when no service_key is available at all (same demo/
+        // preview callers that never had $client/$niche either).
+        $heroImg = null;
+        if ($client && $niche) {
+            if ($service_key) $heroImg = pluscities_resolve_service_image_url($client, $niche, $service_key);
+            if (!$heroImg) $heroImg = pluscities_resolve_image_url($client, $niche, 'hero');
+        }
 
         // One of two Hero styles (Page Styling screen, 2026-11-25) — a
         // CLIENT-level setting, not a per-page one: nothing about a block's

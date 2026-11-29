@@ -159,7 +159,7 @@ if ($action === 'page') {
         if ($b['block_type'] === 'faq') {
             $html .= pluscities_render_cta_band($client);
         }
-        $html .= pluscities_render_block($b, $client, $niche, $i);
+        $html .= pluscities_render_block($b, $client, $niche, $i, $page['service_key']);
         // Trust bar sits right under the hero, same position as the fleet's
         // own reference sites (Bailey/Wren/Gann) — niche-level content
         // (generically true for any real client in the niche), not a page

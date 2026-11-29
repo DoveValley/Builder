@@ -7,6 +7,40 @@ the Niche Library. Read `docs/pluscities-system-reference.md` first for the full
 extends. Read `docs/pluscities-building-a-niche-blueprint.md` for the niche-authoring process this adds
 new steps to. See memory `project_pluscities_architecture_completion_scope` for the decision trail.
 
+**Follow-up, same day: per-service photos, explicit diagram choice, and a general niche-build
+checklist.** Three real gaps found right after the above shipped, reviewing whether Niche Library/Niche
+Information/Block Library still worked together: (1) every service in a niche shared exactly one
+fallback photo — a generic photo for one service could show on an unrelated service's pages; (2) which
+chart a page shows was purely implicit (driver list order), never a deliberate, reviewable choice; (3)
+"is this niche done" lived only as prose someone had to remember to follow, the same class of gap that
+already caused 2 real silent failures (a missing hero image file, a missing climate-chart mapping).
+
+Closed, 2026-11-29:
+- **`services[].photo`** — one optional photo per service (`{default_image_path}`), uploaded via a
+  drag-and-drop zone in the Niche Library (`admin/pluscities_niches.php`, scoped down from Pic Drop's
+  full real/AI/propagation system to just the drop-and-auto-save ergonomics — nothing to propagate here,
+  each service's photo is fully self-contained). Resolved by the new
+  `pluscities_resolve_service_image_url()` (`includes/pluscities_images.php`), tried first by the Hero
+  render case (now threaded a `?string $service_key` parameter through `pluscities_render_block()` and
+  both real render-loop callers), falling back to the niche-wide `hero` default exactly as before when a
+  service has no photo of its own — zero migration needed, every niche behaves identically until a
+  photo is actually uploaded for a specific service.
+- **`services[].chosen_visual_drivers`** — an explicit, dropdown-picked (not free-text) 0-2-entry
+  override of which qualifying driver's chart wins, validated at save time (must be one of that
+  service's own drivers, must actually have a chart, can't exceed the service's visual cap). Spliced
+  into `pluscities_resolve_page_drivers()`'s `visual_plan` computation via `array_intersect` against the
+  drivers that actually qualified for the city — a chosen driver with no real data for a given city
+  degrades to the next-best qualifying driver automatically, confirmed live, never a broken/empty chart.
+- **`pluscities_niche_build_checklist()`** (`includes/pluscities_niche_library.php`) — a real, live,
+  auto-computed 9-item checklist rendered in the Niche Library's edit screen for **every** real niche,
+  not just `foundation-repair`. A niche with zero driver-equipped services shows the driver/diagram
+  items as a genuine, visible warning ("recommended for every niche"), never silently hidden — this is
+  the general "does this niche have what it needs" standard the project wanted, replacing prose in
+  `docs/pluscities-building-a-niche-blueprint.md` that was easy to forget to check by hand. Running it
+  live against the 3 real niches with services surfaced a genuine, previously-unknown finding: **HVAC's
+  services have never had their keywords validated** — found by the checklist itself, not a design
+  exercise.
+
 **Two real implementation details that differ from the original plan below, found while building it:**
 - The always-on trim (§6) doesn't rank by the family's `happy_path_*` lists — those lists structurally
   exclude always-on blocks (they're subtracted from the pool before happy-path is computed), so there's

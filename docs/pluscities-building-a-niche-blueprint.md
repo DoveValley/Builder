@@ -98,6 +98,14 @@ framing hint — required when 2+ services share a driver), a `dual_visual` flag
 flagged `main`. A niche with no drivers authored on any service behaves exactly as before this shipped —
 nothing here is required to keep building niches the old way.
 
+**Update, same day**: two more optional per-service additions, plus a real checklist. Each service can
+now have its own photo (drag-and-drop in the Niche Library — falls back to the niche-wide default if
+left unset) and, if it has a chart-capable driver, a deliberately reviewed diagram choice (a dropdown,
+defaults to implicit driver-order if left as "Default"). **The Niche Library now shows a live Build
+Checklist for whichever niche you're editing — check it, for every niche, not just one with drivers.**
+It's the same completeness standard this whole section describes, made visible instead of something to
+remember by hand.
+
 ## How it's actually built (the real sequence, same for every niche)
 
 1. **Author the blueprint** through the Niche Blueprints admin form — `niche_id`, `family_id`,

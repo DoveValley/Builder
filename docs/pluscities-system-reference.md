@@ -789,6 +789,16 @@ Always/Default/Optional composition with no mention of which services now overri
 the real `foundation-repair` data before writing any HTML (3 driver-equipped services, 7 legacy, all 9
 real driver entries' block/visual mappings confirmed correct).
 
+**Second follow-up, same day**: per-service photos, an explicit per-service diagram choice, and a real
+build checklist — `docs/pluscities-niche-to-page-architecture.md`'s own follow-up section has the full
+detail. In brief: `services[].photo` (one optional photo per service, a drop-zone UI in the Niche
+Library scoped down from Pic Drop's full system — no real/AI pairing or propagation, nothing to
+propagate for a single self-contained service photo); `services[].chosen_visual_drivers` (dropdown-
+picked explicit chart choice, degrades gracefully to implicit order when the chosen driver has no real
+data for a city); and `pluscities_niche_build_checklist()`, a live 9-item checklist shown in the Niche
+Library for every real niche, which immediately surfaced a genuine, previously-unknown finding: **HVAC's
+services have never had their keywords validated**.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:
@@ -1512,7 +1522,7 @@ clients. One hop only, no stacking.
 | `pluscities_plugin_download.php` | Zips the delivery plugin, text-substitutes agency branding | Auth only, no role exclusion |
 | `pluscities_sync.php` | **Public API endpoint** for the WP plugin | No session/role gate at all — Bearer API-key auth, by design, outside the actor-role system entirely |
 | `pluscities_team.php` / `_save.php` | Manage Agency Editor accounts + `editor_can_publish` toggle | **`agency_admin`-only** — excludes super_admin too, not just lower roles |
-| `pluscities_niches.php` / `_save.php` | Niche Library — families, niches, compliance presets | **`super_admin`-only** |
+| `pluscities_niches.php` / `_save.php` | Niche Library — families, niches, compliance presets. **2026-11-29**: gained a live Build Checklist panel (every real niche), per-service photo drop-zones (`upload_service_photo`, JSON response), and a per-service diagram-choice dropdown | **`super_admin`-only** |
 | `pluscities_niche_info.php` | Niche Information (added 2026-11-26, not previously in this table) — read-only "what does this niche actually amount to" summary per real niche: services + keyword data, resolved block composition, niche_table, trust bar, safety toolkit, compliance preset. **Updated 2026-11-29** (§2.3j): new section shows, per driver-equipped service, its main/dual_visual flags and each driver's priority order/resolved block/visual/angle — closing a real gap found right after the driver-authoritative work shipped, where this screen still only showed the old family-level composition with no visibility into which services now override it | **`super_admin`-only** |
 | `pluscities_blocks.php` / `_save.php` | Block Library (added 2026-11-28) — block-first view/edit of the same family pool arrays Niche Library edits family-first | **`super_admin`-only** |
 

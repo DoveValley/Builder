@@ -140,10 +140,20 @@ if ($action === 'save_niche') {
     }
     $dualVisualSlugs = pluscities_split_csv_field((string) ($_POST['dual_visual_services'] ?? ''));
     $mainServiceSlug = trim((string) ($_POST['main_service_slug'] ?? ''));
+    // Diagram choice (chosen_visual_drivers) — per-service dropdowns, named
+    // chosen_visual_drivers[{slug}][], one empty string per unused slot
+    // ("Default (first qualifying)") rather than omitted, so a blank choice
+    // is indistinguishable from "service not in the POST at all." Empty
+    // values are dropped here, not stored — an all-blank array and an
+    // absent key both mean the same thing (use implicit order).
+    $chosenVisualDriversRaw = (array) ($_POST['chosen_visual_drivers'] ?? []);
     foreach ($services as &$svc) {
         $svc['drivers']     = $driversBySlug[$svc['slug']] ?? [];
         $svc['dual_visual'] = in_array($svc['slug'], $dualVisualSlugs, true);
         $svc['main']        = $svc['slug'] === $mainServiceSlug;
+        $svc['chosen_visual_drivers'] = array_values(array_filter(
+            array_map('trim', (array) ($chosenVisualDriversRaw[$svc['slug']] ?? []))
+        ));
     }
     unset($svc);
 
@@ -256,6 +266,49 @@ if ($action === 'upload_niche_image') {
     pluscities_niche_save($nicheId, $niche);
     pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_niche_image', 'niche:' . $nicheId . ' / ' . $slotId, '');
     header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=success:Image+saved'); exit;
+}
+
+/**
+ * Per-service photo (docs/pluscities-niche-to-page-architecture.md) — same
+ * save_uploaded_file() mechanics as upload_niche_image above, writing into
+ * services[].photo instead of image_slots[]. Returns JSON, not a redirect —
+ * the one real difference from every other action in this file — so the
+ * drag-and-drop zone (admin/pluscities_niches.php) can swap in the new
+ * thumbnail immediately without a page reload. Scoped down from Pic Drop's
+ * full drop-zone system on purpose: no real/AI pairing, no propagation, no
+ * media library — a service's photo is fully self-contained, nothing to
+ * keep in sync.
+ */
+if ($action === 'upload_service_photo') {
+    header('Content-Type: application/json');
+    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
+    $svcSlug = (string) ($_POST['service_slug'] ?? '');
+    $niche   = pluscities_niche_load($nicheId);
+    if (!$niche) { echo json_encode(['ok' => false, 'msg' => 'Niche not found.']); exit; }
+    if (empty($_FILES['image_file']['tmp_name']) || !is_uploaded_file($_FILES['image_file']['tmp_name'])) {
+        echo json_encode(['ok' => false, 'msg' => 'No image selected.']); exit;
+    }
+
+    $saved = save_uploaded_file(
+        $_FILES['image_file']['tmp_name'], $nicheId . '_svc_' . $svcSlug, $_FILES['image_file']['name'],
+        BASE_DIR . '/niche_default_images/' . $nicheId . '/', 'niche_default_images/' . $nicheId . '/'
+    );
+    if (!$saved) {
+        echo json_encode(['ok' => false, 'msg' => 'Could not save that image.']); exit;
+    }
+
+    $found = false;
+    foreach ($niche['services'] as &$svc) {
+        if ($svc['slug'] === $svcSlug) { $svc['photo']['default_image_path'] = $saved; $found = true; break; }
+    }
+    unset($svc);
+    if (!$found) {
+        echo json_encode(['ok' => false, 'msg' => 'Service not found.']); exit;
+    }
+
+    pluscities_niche_save($nicheId, $niche);
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_service_photo', 'niche:' . $nicheId . ' / ' . $svcSlug, '');
+    echo json_encode(['ok' => true, 'path' => '/' . ltrim($saved, '/'), 'msg' => '']); exit;
 }
 
 if ($action === 'add_image_slot') {

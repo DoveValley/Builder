@@ -265,6 +265,17 @@ function pluscities_niche_defaults(): array
         // Keyword-validated service list — spec Section 2's "each service
         // carries a real keyword profile, not a fill-in-the-blank pattern".
         // [{slug, label, primary_keyword, primary_keyword_data:{volume,kd,cpc,score,checked_at}, secondary_keywords:[]}]
+        // Driver-authoritative fields (docs/pluscities-niche-to-page-architecture.md, all optional,
+        // absent = today's exact pre-existing behavior):
+        //   drivers: [{key, angle}]           — ordered; see pluscities_driver_library()
+        //   dual_visual: bool                 — allow 2 charts instead of 1
+        //   main: bool                        — exactly one per niche
+        //   photo: {default_image_path}       — this service's OWN fallback photo (distinct from the
+        //                                        niche-wide image_slots[] 'hero' — see
+        //                                        pluscities_resolve_service_image_url())
+        //   chosen_visual_drivers: [driver_key] — explicit diagram choice, 0-2 entries, overriding the
+        //                                        implicit first-qualifying-driver-with-a-chart order;
+        //                                        empty = that implicit order still decides
         'services' => [],
 
         'blocks_off'             => [],   // denylist against the family's default_city_blocks
@@ -392,9 +403,168 @@ function pluscities_niche_validate_drivers(array $services): array
         }
     }
 
+    // Explicit diagram choice (chosen_visual_drivers, docs/pluscities-niche-
+    // to-page-architecture.md) — all 3 checks are hard errors: picking a key
+    // that isn't even one of this service's own drivers, or that has no
+    // chart at all, or more keys than the service's own visual cap allows,
+    // is an authoring mistake, not a normal mid-edit state (unlike the
+    // <3-drivers warning above).
+    $driverLib = pluscities_driver_library();
+    foreach ($services as $svc) {
+        $chosen = $svc['chosen_visual_drivers'] ?? [];
+        if (!$chosen) continue;
+        $ownDriverKeys = array_column($svc['drivers'] ?? [], 'key');
+        $cap = !empty($svc['dual_visual']) ? 2 : 1;
+        if (count($chosen) > $cap) {
+            $errors[] = "\"{$svc['slug']}\" has " . count($chosen) . " chosen diagrams but can only show $cap — remove " . (count($chosen) - $cap) . ".";
+        }
+        foreach ($chosen as $key) {
+            if (!in_array($key, $ownDriverKeys, true)) {
+                $errors[] = "\"{$svc['slug']}\"'s chosen diagram \"$key\" isn't one of this service's own drivers.";
+            } elseif (empty($driverLib[$key]['visual'])) {
+                $errors[] = "\"{$svc['slug']}\"'s chosen diagram \"$key\" has no chart at all — pick a driver that does.";
+            }
+        }
+    }
+
     // Dedupe (a shared-driver error can otherwise repeat once per offending
     // service, which reads as noisier than it needs to).
     return ['errors' => array_values(array_unique($errors)), 'warnings' => array_values(array_unique($warnings))];
+}
+
+/**
+ * The real, general "does this niche have what it needs" standard —
+ * docs/pluscities-building-a-niche-blueprint.md's prose sequence, made live
+ * and auto-checked instead of something someone has to remember to follow
+ * by hand (two of these items have each already caused a real, silent
+ * production failure once: a missing hero image file, a missing climate-
+ * chart niche mapping). Applies identically to every real niche, not just
+ * one that's adopted the newer driver system — a niche with zero driver-
+ * equipped services shows the driver/diagram items as a real, visible
+ * WARNING ("recommended for every niche"), never a silent pass.
+ *
+ * Pure except for 2 real filesystem/DB reads (file_exists, a pages count) —
+ * no writes, safe to call on every page load.
+ *
+ * @return array<int, array{id:string, label:string, status:string, detail:string}>
+ */
+function pluscities_niche_build_checklist(?array $resolved_niche): array
+{
+    if ($resolved_niche === null) {
+        return [['id' => 'blueprint', 'label' => 'Blueprint authored', 'status' => 'fail', 'detail' => "Niche doesn't resolve — check family_id."]];
+    }
+    $n = $resolved_niche;
+    $items = [];
+
+    $items[] = ['id' => 'blueprint', 'label' => 'Blueprint authored',
+        'status' => ($n['niche_id'] && $n['family_id'] && $n['schema_subtype']) ? 'pass' : 'fail',
+        'detail' => ($n['niche_id'] && $n['family_id'] && $n['schema_subtype'])
+            ? 'niche_id, family_id, schema_subtype all set.' : 'One or more of niche_id/family_id/schema_subtype is empty.'];
+
+    $driverServices = array_filter($n['services'], fn($s) => !empty($s['drivers']));
+    $driverValidation = pluscities_niche_validate_drivers($n['services']);
+    if (!$driverServices) {
+        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'warn',
+            'detail' => 'No services have drivers yet — recommended for every niche (docs/pluscities-niche-to-page-architecture.md).'];
+    } elseif ($driverValidation['errors']) {
+        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'fail', 'detail' => implode(' ', $driverValidation['errors'])];
+    } elseif ($driverValidation['warnings']) {
+        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'warn', 'detail' => implode(' ', $driverValidation['warnings'])];
+    } else {
+        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'pass', 'detail' => count($driverServices) . ' of ' . count($n['services']) . ' services have drivers, all valid.'];
+    }
+
+    $noKeyword = array_filter($n['services'], fn($s) => empty($s['primary_keyword_data']));
+    if (!$n['services']) {
+        $items[] = ['id' => 'keywords', 'label' => 'Keywords validated', 'status' => 'fail', 'detail' => 'No services at all.'];
+    } elseif (!$noKeyword) {
+        $items[] = ['id' => 'keywords', 'label' => 'Keywords validated', 'status' => 'pass', 'detail' => 'All ' . count($n['services']) . ' services validated.'];
+    } elseif (count($noKeyword) === count($n['services'])) {
+        $items[] = ['id' => 'keywords', 'label' => 'Keywords validated', 'status' => 'fail', 'detail' => 'No services have a validated keyword yet.'];
+    } else {
+        $items[] = ['id' => 'keywords', 'label' => 'Keywords validated', 'status' => 'warn', 'detail' => count($noKeyword) . ' of ' . count($n['services']) . ' services not yet validated: ' . implode(', ', array_column($noKeyword, 'slug')) . '.'];
+    }
+
+    $missingImage = null;
+    foreach (($n['image_slots'] ?? []) as $slot) {
+        $p = $slot['default_image_path'] ?? '';
+        if ($p === '' || !file_exists(BASE_DIR . '/' . ltrim($p, '/'))) { $missingImage = $slot['slot_id'] . ' (' . ($p ?: 'no path declared') . ')'; break; }
+    }
+    if (!($n['image_slots'] ?? [])) {
+        $items[] = ['id' => 'images', 'label' => 'Image files exist', 'status' => 'warn', 'detail' => 'No image slots declared yet.'];
+    } elseif ($missingImage !== null) {
+        $items[] = ['id' => 'images', 'label' => 'Image files exist', 'status' => 'fail', 'detail' => "Missing file for slot \"$missingImage\"."];
+    } else {
+        $items[] = ['id' => 'images', 'label' => 'Image files exist', 'status' => 'pass', 'detail' => count($n['image_slots']) . ' slot(s), all present on disk.'];
+    }
+
+    $withPhoto = array_filter($n['services'], fn($s) => !empty($s['photo']['default_image_path']) && file_exists(BASE_DIR . '/' . ltrim($s['photo']['default_image_path'], '/')));
+    $items[] = ['id' => 'service_photos', 'label' => 'Per-service photos', 'status' => (count($withPhoto) === count($n['services']) && $n['services']) ? 'pass' : 'warn',
+        'detail' => count($withPhoto) . ' of ' . count($n['services']) . ' services have their own photo (rest use the shared default).'];
+
+    if (empty($n['climate_chart_ids'])) {
+        $items[] = ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => 'N/A — no climate charts configured for this niche.'];
+    } else {
+        $oldSlug = PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$n['niche_id']] ?? null;
+        if ($oldSlug === null) {
+            $items[] = ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'fail',
+                'detail' => "climate_chart_ids is set but \"{$n['niche_id']}\" isn't in PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS — every chart will silently render nothing."];
+        } else {
+            $missingChart = null;
+            foreach ($n['climate_chart_ids'] as $chartId) {
+                $defFile = BASE_DIR . "/plugins/image-data-chart/niches/$oldSlug/$chartId.json";
+                if (!file_exists($defFile)) { $missingChart = "$chartId (expected at niches/$oldSlug/$chartId.json)"; break; }
+            }
+            $items[] = $missingChart === null
+                ? ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => count($n['climate_chart_ids']) . " chart type(s), mapped to \"$oldSlug\", all definitions present."]
+                : ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'fail', 'detail' => "No chart definition for $missingChart."];
+        }
+    }
+
+    $driverLib = pluscities_driver_library();
+    $needsReview = array_filter($n['services'], function ($s) use ($driverLib) {
+        if (empty($s['drivers'])) return false;
+        $hasChartDriver = false;
+        foreach ($s['drivers'] as $d) { if (!empty($driverLib[$d['key'] ?? '']['visual'])) $hasChartDriver = true; }
+        return $hasChartDriver && empty($s['chosen_visual_drivers']);
+    });
+    $chartCapableServices = array_filter($n['services'], function ($s) use ($driverLib) {
+        foreach (($s['drivers'] ?? []) as $d) { if (!empty($driverLib[$d['key'] ?? '']['visual'])) return true; }
+        return false;
+    });
+    if (!$chartCapableServices) {
+        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => $driverServices ? 'pass' : 'warn',
+            'detail' => $driverServices ? 'No service has a chart-capable driver yet.' : 'No services have drivers yet — recommended for every niche.'];
+    } elseif ($needsReview) {
+        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'warn',
+            'detail' => count($needsReview) . ' of ' . count($chartCapableServices) . ' chart-capable services have no deliberately reviewed choice yet: ' . implode(', ', array_column($needsReview, 'slug')) . '.'];
+    } else {
+        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'pass', 'detail' => 'All ' . count($chartCapableServices) . ' chart-capable services have a reviewed choice.'];
+    }
+
+    $defaultKeys = array_keys(pluscities_niche_defaults());
+    $missingKeys = array_values(array_diff($defaultKeys, array_keys($n)));
+    $items[] = ['id' => 'resolved_shape', 'label' => 'Resolved shape sanity', 'status' => $missingKeys ? 'fail' : 'pass',
+        'detail' => $missingKeys ? 'Missing from the resolved result: ' . implode(', ', $missingKeys) . '.' : 'Every blueprint field survives resolution.'];
+
+    $clientIds = [];
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') ?: [] as $f) {
+        $c = json_decode((string) @file_get_contents($f), true);
+        if (is_array($c) && ($c['niche_id'] ?? '') === $n['niche_id']) $clientIds[] = $c['client_id'] ?? basename($f, '.json');
+    }
+    if (!$clientIds) {
+        $items[] = ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'fail', 'detail' => 'No clients exist in this niche yet.'];
+    } else {
+        $liveCount = 0;
+        $db = pluscities_db();
+        $st = $db->prepare('SELECT COUNT(*) FROM pages WHERE client_id = ? AND status = "live"');
+        foreach ($clientIds as $cid) { $st->execute([$cid]); if ((int) $st->fetchColumn() > 0) $liveCount++; }
+        $items[] = $liveCount > 0
+            ? ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'pass', 'detail' => "$liveCount of " . count($clientIds) . ' client(s) in this niche have 1+ live page.']
+            : ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'warn', 'detail' => count($clientIds) . ' client(s) exist but none have a live page yet.'];
+    }
+
+    return $items;
 }
 
 function pluscities_niche_save(string $niche_id, array $data): bool

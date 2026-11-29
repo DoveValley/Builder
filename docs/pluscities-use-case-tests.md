@@ -2255,3 +2255,40 @@ display addition on one already-existing screen, no pipeline step, role, pool/fa
 item changed.
 
 **Artifacts**: `admin/pluscities_niche_info.php`.
+
+## UC50, 2026-11-29 — per-service photos, explicit diagram choice, and a general niche-build checklist — ✅ PASS
+
+Following straight from UC48/49's gap review: three more real gaps closed the same day. (1) Every
+service in a niche shared one fallback photo — a generic photo could show on an unrelated service's
+pages. (2) Which chart a page shows was pure implicit driver-order, never a deliberate choice. (3) "is
+this niche done" lived only in prose someone had to remember to check — the exact class of gap that had
+already caused 2 real silent failures before (missing hero file, missing climate-chart mapping).
+
+Scoped down on direct instruction ("keep it simple, as long as it delivers real value") — per-service
+photos reuse Pic Drop's drop-and-auto-save *ergonomics only* (`docs/pic-drop-image-management.md`), not
+its real/AI pairing or cross-page propagation machinery, since a single service's own photo has nothing
+to propagate or keep in sync with anything else.
+
+Verified live, every step: resolver/upload logic exercised directly (no real admin credentials were
+available to this session, so the HTTP-only `is_uploaded_file()` framework check was bypassed in testing
+while every other line of the real action ran unmodified — the same real `save_uploaded_file()` call, the
+same niche-save path); `pluscities_resolve_service_image_url()` confirmed to prefer a service's own photo
+and fall back to the niche-wide hero correctly; the Hero render path confirmed via 3 real cases (service
+with its own photo, service without one, no `service_key` passed at all) — all 3 resolved exactly as
+designed. The diagram-choice resolver change confirmed via 3 real cases too: no override (byte-identical
+to before), a valid override (switches chart as expected), and an override pointing at a driver with no
+real data for a test city (gracefully degrades to the next qualifying driver — never a broken chart).
+The build checklist run live against `foundation-repair`, `hvac`, and `dental-practice` — all 9 items'
+statuses matched known real state exactly, and running it surfaced a genuine, previously-unknown finding
+along the way: **HVAC's services have never had their keywords validated** (a real `fail`, not a
+contrived test case).
+
+Docs sync: `docs/pluscities-niche-to-page-architecture.md` gained a full follow-up section; Claude tab
+(system-reference.md) gained a matching follow-up paragraph plus a §5.2 row update for the 3 new Niche
+Library capabilities. Flow Diagrams, Users, Family to Niche Blocks, Niche to Family, Family to Default
+Blocks, Product Roadmap: checked directly — no pipeline step, role, or family/pool data changed, nothing
+to sync there.
+
+**Artifacts**: `includes/pluscities_niche_library.php`, `includes/pluscities_images.php`,
+`includes/pluscities_writer.php`, `includes/pluscities_lifecycle.php`, `admin/pluscities_niches.php`,
+`admin/pluscities_niches_save.php`, `admin/pluscities_sync.php`, `admin/pluscities_page_styling.php`.

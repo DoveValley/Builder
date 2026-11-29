@@ -99,6 +99,13 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
 .pc-photo-tile img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;border:1px solid var(--pc-line,#e2e8f2);background:var(--pc-mist,#f4f7fb);}
 .pc-photo-tile .caption{font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 6px;}
 .pc-photo-tile .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.pc-dropzone{border:2px dashed var(--pc-line,#d1d5db);border-radius:10px;padding:16px;text-align:center;font-size:.78rem;color:var(--pc-muted,#52607a);cursor:pointer;transition:border-color .15s,background .15s;}
+.pc-dropzone:hover,.pc-dropzone.is-dragover{border-color:var(--pc-lime,#c8f55a);background:#fafdf2;}
+.pc-dropzone.is-uploading{opacity:.6;pointer-events:none;}
+.pc-check-badge{display:inline-block;min-width:46px;text-align:center;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;margin-right:8px;}
+.pc-check-pass{background:#dcfce7;color:#166534;}
+.pc-check-warn{background:#fef3c7;color:#92400e;}
+.pc-check-fail{background:#fee2e2;color:#991b1b;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -243,6 +250,28 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             <a href="?edit_niche=<?= h($n['niche_id']) ?>" class="btn-sm-outline">Edit</a>
         </div>
     <?php endforeach; ?>
+
+    <?php if ($editingNiche):
+        $pcChecklist = pluscities_niche_build_checklist(pluscities_niche_resolved($editingNiche['niche_id']));
+    ?>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--pc-line,#e2e8f2);">
+        <h4 style="margin:0 0 8px;">Build Checklist — <?= h($editingNiche['label'] ?: $editingNiche['niche_id']) ?></h4>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
+            Applies the same way to every real niche — a niche that hasn't adopted the newer driver
+            system shows those items as a real warning, not hidden.
+        </p>
+        <?php foreach ($pcChecklist as $pcItem): ?>
+            <div class="pc-row">
+                <div>
+                    <span class="pc-check-badge pc-check-<?= h($pcItem['status']) ?>"><?= h($pcItem['status']) ?></span>
+                    <strong><?= h($pcItem['label']) ?></strong>
+                    <div style="font-size:.78rem;color:var(--pc-muted,#52607a);margin-top:2px;"><?= h($pcItem['detail']) ?></div>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
     <form method="post" action="pluscities_niches_save.php" class="pc-form-row" style="margin-top:14px;">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
         <input type="hidden" name="action" value="save_niche">
@@ -316,6 +345,41 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                 fn($svc) => $svc['slug'],
                 array_filter($editingNiche['services'] ?? [], fn($svc) => !empty($svc['dual_visual']))
             )))) ?>"></div>
+
+        <?php
+        $pcDriverLib = pluscities_driver_library();
+        $pcServicesWithChartDrivers = array_filter($editingNiche['services'] ?? [], function ($svc) use ($pcDriverLib) {
+            foreach (($svc['drivers'] ?? []) as $d) { if (!empty($pcDriverLib[$d['key'] ?? '']['visual'])) return true; }
+            return false;
+        });
+        ?>
+        <?php if ($pcServicesWithChartDrivers): ?>
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Diagram Choice</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            Which chart each service deliberately shows — defaults to the first qualifying driver above if
+            left as "Default (first qualifying)". Only lists this service's own drivers that actually have
+            a chart. If the chosen one has no real data for a given city, it falls back automatically —
+            never a broken or empty chart.
+        </p>
+        <?php foreach ($pcServicesWithChartDrivers as $svc):
+            $chartDrivers = array_values(array_filter($svc['drivers'] ?? [], fn($d) => !empty($pcDriverLib[$d['key'] ?? '']['visual'])));
+            $slots = !empty($svc['dual_visual']) ? 2 : 1;
+            $chosen = $svc['chosen_visual_drivers'] ?? [];
+        ?>
+            <div class="fg" style="flex-basis:100%;max-width:320px;"><label><?= h($svc['label'] ?: $svc['slug']) ?></label>
+                <?php for ($i = 0; $i < $slots; $i++): ?>
+                <select name="chosen_visual_drivers[<?= h($svc['slug']) ?>][]" style="margin-bottom:4px;">
+                    <option value="">Default (first qualifying)</option>
+                    <?php foreach ($chartDrivers as $d): ?>
+                        <option value="<?= h($d['key']) ?>" <?= ($chosen[$i] ?? '') === $d['key'] ? 'selected' : '' ?>>
+                            <?= h($d['key']) ?> (<?= h($pcDriverLib[$d['key']]['visual']) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <?php endfor; ?>
+            </div>
+        <?php endforeach; ?>
+        <?php endif; ?>
 
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"
@@ -435,6 +499,91 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             <div style="align-self:flex-end;"><button type="submit" class="btn-sm-outline">Add Image Slot</button></div>
         </form>
         <?php endif; ?>
+
+        <h4 style="margin-top:18px;">Per-Service Photos</h4>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
+            One photo per service, used instead of the shared default above for that service's own
+            pages — e.g. a real helical-pier photo for Helical Pier Installation rather than the
+            generic hero shot. Drop a photo on a service's box, or click it to choose one; it saves
+            immediately, no separate upload step. A service with no photo here just keeps using the
+            shared default above.
+        </p>
+        <div class="pc-photo-grid" id="pc-service-photo-grid">
+            <?php foreach ($editingNiche['services'] as $svc):
+                $svcImgPath = $svc['photo']['default_image_path'] ?? '';
+                $svcImgUrl  = $svcImgPath ? '/' . ltrim($svcImgPath, '/') : '';
+            ?>
+            <div class="pc-photo-tile" data-service-slug="<?= h($svc['slug']) ?>">
+                <div class="pc-dropzone" style="<?= $svcImgUrl ? 'padding:0;border-style:solid;' : '' ?>">
+                    <?php if ($svcImgUrl): ?>
+                        <img src="<?= h($svcImgUrl) ?>" alt="<?= h($svc['label']) ?>">
+                    <?php else: ?>
+                        Drop a photo here or click to choose
+                    <?php endif; ?>
+                </div>
+                <div class="caption"><strong><?= h($svc['label']) ?></strong> — <?= $svcImgUrl ? 'own photo set' : 'using shared default' ?></div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <script>
+        (function() {
+            var grid = document.getElementById('pc-service-photo-grid');
+            if (!grid) return;
+            var nicheId = <?= json_encode($editingNiche['niche_id']) ?>;
+            var csrf = <?= json_encode($csrf) ?>;
+
+            function upload(zone, file) {
+                zone.classList.add('is-uploading');
+                var fd = new FormData();
+                fd.append('csrf_token', csrf);
+                fd.append('action', 'upload_service_photo');
+                fd.append('niche_id', nicheId);
+                fd.append('service_slug', zone.closest('.pc-photo-tile').dataset.serviceSlug);
+                fd.append('image_file', file);
+                fetch('pluscities_niches_save.php', { method: 'POST', body: fd })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        zone.classList.remove('is-uploading');
+                        if (!data || !data.ok) {
+                            alert((data && data.msg) || 'Could not save that photo — try again.');
+                            return;
+                        }
+                        zone.style.padding = '0';
+                        zone.style.borderStyle = 'solid';
+                        zone.innerHTML = '<img src="' + data.path + '" alt="">';
+                        var caption = zone.closest('.pc-photo-tile').querySelector('.caption');
+                        if (caption) caption.innerHTML = caption.querySelector('strong').outerHTML + ' — own photo set';
+                    })
+                    .catch(function() {
+                        zone.classList.remove('is-uploading');
+                        alert('Could not save that photo — try again.');
+                    });
+            }
+
+            grid.querySelectorAll('.pc-dropzone').forEach(function(zone) {
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/png,image/jpeg,image/webp';
+                input.style.display = 'none';
+                zone.appendChild(input);
+
+                zone.addEventListener('click', function() { input.click(); });
+                input.addEventListener('change', function() {
+                    if (input.files && input.files[0]) upload(zone, input.files[0]);
+                });
+                ['dragenter', 'dragover'].forEach(function(ev) {
+                    zone.addEventListener(ev, function(e) { e.preventDefault(); zone.classList.add('is-dragover'); });
+                });
+                ['dragleave', 'drop'].forEach(function(ev) {
+                    zone.addEventListener(ev, function(e) { e.preventDefault(); zone.classList.remove('is-dragover'); });
+                });
+                zone.addEventListener('drop', function(e) {
+                    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+                    if (f) upload(zone, f);
+                });
+            });
+        })();
+        </script>
 
         <h4 style="margin-top:18px;">Validate a service's keyword</h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">

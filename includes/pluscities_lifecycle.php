@@ -399,8 +399,23 @@ function pluscities_resolve_page_drivers(string $niche_id, string $service_key, 
     }
 
     $visualCap = $dualVisual ? 2 : 1;
+
+    // Explicit diagram choice (chosen_visual_drivers, docs/pluscities-niche-
+    // to-page-architecture.md) wins over implicit list order, but ONLY
+    // among drivers that actually qualified for this city. array_intersect
+    // against $qualifying (not the raw drivers[] list) is what gives the
+    // graceful degrade for free: a chosen driver with no real data here
+    // simply isn't in $qualifying, so it's silently dropped and $rest fills
+    // in starting from the next-best qualifying driver in normal order —
+    // identical to having no override at all. A service with no override
+    // (chosen_visual_drivers empty) has $chosen = [], so $orderedForVisuals
+    // is just $qualifying unchanged — byte-identical to before this feature.
+    $chosen = array_values(array_intersect($svc['chosen_visual_drivers'] ?? [], $qualifying));
+    $rest   = array_values(array_diff($qualifying, $chosen));
+    $orderedForVisuals = array_merge($chosen, $rest);
+
     $visualPlan = [];
-    foreach ($qualifying as $key) {
+    foreach ($orderedForVisuals as $key) {
         $visual = $library[$key]['visual'] ?? null;
         if ($visual === null) continue;
         $visualPlan[] = $visual;
