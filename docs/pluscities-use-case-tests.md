@@ -2070,3 +2070,93 @@ creation-flow paragraph updated. Users: Platform Admin section notes the agency-
 niche-family tabs checked, genuinely unaffected (zero keyword hits for anything in UC42-44's changes).
 
 **Artifacts**: `819084a0` (code), this commit (docs).
+
+## UC45, 2026-11-29 — Add Page and Service Area Page hardened after being called out as "a very
+dangerous screen" — ✅ PASS
+
+Scott named these two screens specifically: "one wrong click and things happen that may surprise the
+user." Add Page's City field was free text with nothing checking it against the real `cities` table —
+a typo silently created a page tied to a nonexistent `city_id`, with Area Map/Climate Chart/City
+Info/Housing Snapshot all rendering blank for it and no error anywhere. Replaced with a validated
+type-ahead search reusing the New Client wizard's own `search_cities` lookup
+(`pluscities_clients_save.php?action=search_cities`, `admin/infra/lib/cities.php`) — no second lookup
+built. `pluscities_page_add_save.php` also re-checks the posted `city_id` server-side
+(`infra_city_get()`) so a bypassed/replayed request can't recreate the gap the picker closes
+client-side. A `confirm()` now summarizes City/Service/block-topic counts before "Create Page" submits.
+
+Service Area Page's single "Save" button covered both harmless text edits and two genuinely risky
+fields (unchecking "enabled" 404s the live page immediately; changing the slug breaks the exact live
+URL with no redirect) with the same one click. Split into two independent forms — "Save Page Settings"
+and "Save Content" — each posting only its own fields; `pluscities_hub_edit_save.php` now merges each
+half onto the existing `hub_content` record instead of rebuilding it wholesale (previously the one form
+always carried every field, so this wasn't an issue until the split made it one). Added `confirm()`
+guards on both risky fields, gated on whether the page could have real outside traffic today
+(`enabled && domain set`) — same bar `pluscities_page.php`'s own existing slug-change guard uses, now
+extended to a screen that previously had no guard of any kind.
+
+Neither screen's role gate changed — same `+ access check` as before (§5.2).
+
+**Artifacts**: uncommitted working-tree changes as of this sync — `admin/pluscities_page_add.php`,
+`admin/pluscities_page_add_save.php`, `admin/pluscities_hub_edit.php`, `admin/pluscities_hub_edit_save.php`.
+
+## UC46, 2026-11-29 — a real, live bug found comparing a page against a competitor: zero climate charts
+were rendering anywhere on `foundation-repair` — ✅ PASS (found + fixed)
+
+Comparing a real live page (`demo-foundationrepairco.q111.xyz/service-area/trophy-club-tx/
+foundation-repair/`, client `test3`) against a real competitor page (avenuefoundationrepair.com) turned
+up zero chart images anywhere, despite the niche's blueprint (built 2026-11-28) correctly listing all 6
+`climate_chart_ids`. Root cause: `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`
+(`includes/pluscities_climate_chart.php`) is a second, separate hardcoded table the niche was simply
+never added to when it was built the day before — `pluscities_ensure_climate_chart()` checks this table
+first and silently no-ops when the niche_id isn't in it, no error, nothing logged.
+
+Fixed by adding `'foundation-repair' => 'water-restoration'` — verified all 6 of foundation-repair's
+configured chart_ids already have real definitions in that folder
+(`plugins/image-data-chart/niches/water-restoration/`) before mapping it there, same reasoning already
+used for the existing `hvac → appliance-repair` mapping. Then ran
+`pluscities_ensure_climate_chart()` for both of `test3`'s real cities (`trophy-club-tx`, `westlake-tx`)
+to backfill — all 6 chart types generated and cached for both — and bumped `test3`'s `site_rev` so the
+delivery plugin re-fetches. Added as a new required step (step 4) to `docs/pluscities-building-a-niche-
+blueprint.md`'s build sequence, since nothing in the documented process or the admin form would have
+caught this otherwise — the same class of "silently skipped step" §2.3e already found once for
+`image_slots.hero` on this exact niche.
+
+**Artifacts**: uncommitted working-tree changes as of this sync — `includes/pluscities_climate_chart.php`,
+`pluscities_clients/test3.json` (`site_rev` bump).
+
+## UC47, 2026-11-29 — broader audit for the same "blueprint says X, a separate hardcoded table has to
+know about X too" failure shape — ✅ PASS (audit; 3 non-action findings logged, 1 confirmed dead code)
+
+Prompted directly by UC46's fix: are there other tables like `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`
+waiting to silently no-op for the next niche? Read-only audit, no code changed. Findings, in priority
+order:
+
+1. The real root-cause pattern isn't one chart table — it's `pluscities_niche_resolved()`
+   (`includes/pluscities_niche_library.php`) itself, which has its own hand-maintained whitelist of
+   which blueprint fields get passed through to callers at all. This already bit once before
+   (`wants_soil_snapshot`, §2.3g). Currently in sync for all 4 real niches with live clients — not a bug
+   today, but a standing risk for the next new blueprint field anyone adds. Logged as a standing
+   caution (Claude tab §5.5 item 13), not an action item.
+2. `dental-practice` has the identical climate-chart-table gap `foundation-repair` had — currently
+   100% harmless because its `climate_chart_ids` is empty, so the missing lookup is never reached.
+   Scott was asked directly whether to add a pre-emptive entry anyway and said no: "dental is not a
+   focus right now… let's leave it alone." Recorded as a deliberate decision (§5.5 item 15), not a gap.
+3. PlusCities' own marketing site (`includes/wp_builder_profiles/pluscities.php`, "Industries" page
+   builder) has no card for `foundation-repair` and its "dental" entry's slug has drifted from the real
+   `dental-practice` niche_id. Lower priority — marketing copy, not a functional break — flagged, not
+   actioned (§5.5 item 14).
+4. `admin/infra/lib/research.php`'s `INFRA_RESEARCH_NATIONAL_BRANDS_BY_NICHE` has the same per-niche-
+   table shape but zero callers — confirmed dead code belonging to the old retired Site Factory/LPC
+   system. Noted (§2.3i) so nobody re-discovers it and re-investigates a dead end.
+
+Docs sync for UC45-47 done together here: Claude tab §2.3i (new), §3.9 (new), §4's stale "2 real
+niches" note corrected to 3, §5.2 Add Page/Service Area Page rows updated, §5.5 items 13-15 (new).
+`docs/pluscities-building-a-niche-blueprint.md` gained a new required step 4 and a 2026-11-29 update
+paragraph. Flow Diagrams and Users: checked, genuinely unaffected — no role/gate changed, and the
+furniture pipeline's own steps/callers are identical, only which niche_ids resolve through one existing
+table changed. Family-to-Niche-Blocks, Niche-to-Family, Family-to-Default-Blocks: checked, genuinely
+unaffected — zero keyword hits for anything in this round's changes (block pool/family membership
+untouched; the climate-chart fix is generation plumbing, not a block definition).
+
+**Artifacts**: audit only, no code changed this entry; see UC45/UC46 for the code artifacts, this
+commit for docs.

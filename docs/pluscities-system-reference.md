@@ -652,6 +652,64 @@ Village and Corinth share the identical real map unit (confirmed back when this 
 research, before any niche existed) and now genuinely cross-link to each other's real published pages;
 Flower Mound's genuinely different soil correctly shows no link at all.
 
+### 2.3i Climate Chart niche-slug table gap found live on `foundation-repair`, fixed + backfilled;
+a broader audit for the same failure shape, 2026-11-29
+
+Comparing a real live `foundation-repair` page
+(`https://demo-foundationrepairco.q111.xyz/service-area/trophy-club-tx/foundation-repair/`, client
+`test3`) against a real competitor page turned up zero rendered chart images anywhere on the page,
+despite `foundation-repair`'s blueprint (built 2026-11-28, §2.3e) correctly listing all 6
+`climate_chart_ids` (`rainfall_vs_average`, `avg_temp_monthly`, `freeze_days`, `wet_days`,
+`heavy_rain_days`, `flood_decades`). Root cause: `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`
+(`includes/pluscities_climate_chart.php`) is a SECOND, separate hardcoded table mapping each niche_id
+to the old system's legacy chart-generator folder name — only 2 entries existed
+(`water-damage-restoration` → `water-restoration`, `hvac` → `appliance-repair`), and `foundation-repair`
+was never added when the niche was built the day before. `pluscities_ensure_climate_chart()` checks
+this table first and silently returns when the niche_id isn't in it — no error, nothing logged, just
+zero chart images generated for any `foundation-repair` city, ever, until someone looks at a live page.
+
+**Fixed** by adding `'foundation-repair' => 'water-restoration'` — foundation movement is driven by the
+same soil-moisture/rainfall cycles (clay shrink-swell) water-restoration's chart set already models,
+and all 6 of foundation-repair's configured chart_ids already have real definitions in
+`plugins/image-data-chart/niches/water-restoration/`, so this reuses existing chart math/captions
+rather than needing anything new — same reasoning the pre-existing `hvac → appliance-repair` mapping
+already used. Then ran `pluscities_ensure_climate_chart()` for both of `test3`'s real cities
+(`trophy-club-tx`, `westlake-tx`) to backfill — all 6 chart types generated and cached for both — and
+bumped `test3`'s `site_rev` so the delivery plugin picks up the change (same bump every content-
+changing action in this codebase already does, §3.5f).
+
+**This is now a required step in `docs/pluscities-building-a-niche-blueprint.md`'s build sequence**
+(new step 4) — there is no generic/fallback chart path; a niche with any `climate_chart_ids` has to be
+mapped to one of the 4 existing legacy folders (`water-restoration`, `appliance-repair`,
+`mold-remediation`, `pest`) by hand, and nothing in the Niche Blueprints admin form surfaces this
+second table at all.
+
+**A broader read-only audit then looked for other hardcoded per-niche lookup tables with this same
+failure shape** (a blueprint field says a niche wants something, a SEPARATE PHP table also has to know
+the niche_id, and a missing entry fails silently) — 4 findings:
+
+1. **The real root-cause pattern isn't this one table — it's `pluscities_niche_resolved()`
+   (§2.3/§2.3c) itself**, which has its own hand-maintained whitelist of which blueprint fields get
+   passed through to callers at all. This exact shape already bit once before, with
+   `wants_soil_snapshot` (§2.3g) silently not passing through until the function was patched. Currently
+   in sync for all 4 real niches with live clients (`water-damage-restoration`, `hvac`,
+   `foundation-repair`, `dental-practice`) — nothing broken today — but it means the next new blueprint
+   field anyone adds (a 6th furniture piece, another `*_ids[]` list) will silently vanish for every
+   niche unless this whitelist is remembered too. A standing process risk, not a bug — see §5.5.
+2. **`dental-practice` has the identical gap** in `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` — also simply
+   not in the table. Currently 100% harmless: `dental-practice`'s blueprint has `climate_chart_ids: []`
+   (empty), so the code path short-circuits before ever reaching the missing lookup. Asked directly
+   whether to add a pre-emptive entry anyway — explicit answer: no, "dental is not a focus right now…
+   let's leave it alone." A deliberate decision, not an oversight — see §5.5.
+3. **PlusCities' own marketing site** (`includes/wp_builder_profiles/pluscities.php`, the "Industries"
+   page builder) has no card/example for `foundation-repair` at all, and its "dental" entry's slug has
+   already drifted from the real product `niche_id` (`dental-practice`). Lower priority — marketing
+   copy, not a functional break — not yet decided or actioned; see §5.5.
+4. **One more hit, confirmed dead code, not a real gap**: `admin/infra/lib/research.php`'s
+   `INFRA_RESEARCH_NATIONAL_BRANDS_BY_NICHE` has the same per-niche-table shape but zero callers
+   anywhere — it belongs to the old retired Site Factory/LPC system, not PlusCities. Noted here only so
+   nobody re-discovers it and re-investigates a dead end.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:
@@ -1183,6 +1241,40 @@ side-benefit: service-list validation now happens before the client record is wr
 niche's first service instead — so a request with nothing real selected now fails cleanly with no
 orphan client, for either case.
 
+### 3.9 Safety-UX hardening on Add Page and Service Area Page, 2026-11-29
+
+Called out directly as "a very dangerous screen… one wrong click and things happen that may surprise
+the user" — specifically `admin/pluscities_page_add.php` (+ Add Page) and `admin/pluscities_hub_edit.php`
+(Service Area Page). Neither screen's role gate changed; both still require + access check (§5.2) —
+this pass is entirely about what happens between opening the screen and the data actually changing.
+
+**Add Page**: the City field was a bare free-text "City ID" input with nothing checking it against the
+real `cities` table — a typo silently created a page tied to a nonexistent `city_id`, and every piece
+that depends on a real city lookup (Area Map, Climate Chart, City Info, Housing Snapshot) would render
+blank for it with no error anywhere, while the H1 fell back to showing the raw slug. Replaced with a
+validated type-ahead search reusing the exact same read-only endpoint the New Client wizard's own city
+picker already calls (`pluscities_clients_save.php?action=search_cities`, `admin/infra/lib/cities.php`)
+— no second lookup implementation. `admin/pluscities_page_add_save.php` also re-checks the posted
+`city_id` server-side (`infra_city_get($cityId)`) before creating anything — defense in depth, so a
+bypassed or replayed request can't recreate the same gap the client-side picker closes. A `confirm()`
+now summarizes City/Service/block-topic-counts before "Create Page" submits, the one chance to catch a
+wrong pick before a cleanup is needed (the page still lands as a draft, not live, either way).
+
+**Service Area Page**: the single "Save" button covered every field on the screen — flipping "enabled"
+off (takes the page offline immediately, no redirect) and changing the URL slug (breaks the exact live
+URL immediately, no redirect, and changes the link every already-live page points to) carried the exact
+same one-click weight as editing the top/footer text. Split into two independent forms, "Save Page
+Settings" (enabled/url_base_path/slug_pattern/prefix_service_pages/pill) and "Save Content"
+(top_text/footer_text/hub_city_format) — `admin/pluscities_hub_edit_save.php` now merges each POST onto
+the existing `hub_content` record instead of rebuilding it wholesale, since each form only ever carries
+its own half. Added a `confirm()` when unchecking "enabled," and a `confirm()` when changing the slug
+while the page could have real outside traffic today (`$hubIsLive = $enabled && domain set` — same bar
+`pluscities_page.php`'s own pre-existing slug-change guard uses) — neither fires for a disabled page or
+a client with no domain configured yet, since those genuinely can't have real visitors.
+
+Both screens' role gates and `admin/pluscities_pages.php`'s existing subtab-based navigation are
+unchanged — this is purely a same-screen UX/validation hardening pass, not a new capability.
+
 ## 4. Functional scope — what's real vs. scaffolding, today
 
 Honest numbers, not aspirational ones:
@@ -1245,7 +1337,8 @@ Honest numbers, not aspirational ones:
     only: `radius_minutes_override`, `compliance_preset_override`, `match_keywords`, `climate_chart_ids`,
     `safety_toolkit_items` — deliberately out of scope for a simple text-field treatment (the first two
     are rare per-niche overrides, `climate_chart_ids` is tightly coupled to a hardcoded old-system
-    slug mapping that only resolves for 2 real niches today, and `safety_toolkit_items` carries raw SVG
+    slug mapping that only resolves for 3 real niches today (`water-damage-restoration`, `hvac`,
+    `foundation-repair` as of 2026-11-29 — see §2.3i), and `safety_toolkit_items` carries raw SVG
     icon markup that doesn't fit a plain text field cleanly) — flagged as a real but lower-priority gap,
     not silently dropped. **`image_slots` no longer belongs on this list either** — real dedicated UI was
     built for it at some point after UC11 (an "Add Image Slot" picker tied to the real block catalog +
@@ -1319,11 +1412,11 @@ clients. One hop only, no stacking.
 | `client_portal.php` / `client_portal_page.php` | End Client's own screens — page list (all statuses) + single-page read-only content view with a conditional Approve button | `end_client` only (reached via impersonation, not direct login — §5.4) |
 | `pluscities_page.php` / `_save.php` | Single-page block editor — Edit/Lock/Regenerate/Swap/Validate/Override/Approve/Publish/Rollback/Lock All/Unlock All (added 2026-11-24, loops the existing per-block lock), plus a "Compare to current" link per revision opening `pluscities_page_diff.php` | + `pluscities_actor_can_access_client()` on the page's client |
 | `pluscities_page_diff.php` | Read-only revision compare view, added 2026-11-24 — shows unchanged/changed/added/removed per block between an old revision's snapshot and the page's current content | + `pluscities_actor_can_access_client()` on the page's client; not in the nav, reached only from `pluscities_page.php` |
-| `pluscities_page_add.php` / `_save.php` | Add a city/service page to an existing client | + access check |
+| `pluscities_page_add.php` / `_save.php` | Add a city/service page to an existing client. **Hardened 2026-11-29** (§3.9): the free-text City ID field is now a validated type-ahead search against the real `cities` table (reusing the wizard's own `search_cities` lookup), with a create-page confirm summary and a server-side `infra_city_get()` re-check before the page is created | + access check |
 | `pluscities_bulk_progress.php` / `_status.php` | Polling progress screen for a "Multiple pages" wizard job (§3.2a) — state, X of Y done, per-combo results | + access check (`pluscities_actor_can_access_client()`) |
 | `pluscities_pages.php` / `_save.php` | Table of all pages — stage-dot matrix, bulk **validate** (added 2026-11-29)/approve/publish/unpublish (unpublish added 2026-11-24)/regenerate, plus City/Service filter dropdowns (added 2026-11-24, server-side via GET params). Bulk Approve had a real gate-bypass bug until 2026-11-24 — it never passed the actor's role into `pluscities_approve_page()`, so it silently skipped the `agency_editor` approval gate (§3.2) that the single-page Approve button already enforced; now passes `lpc_current_actor_role()` the same way. **Fixed 2026-11-29**: every bulk action's redirect previously dropped the client/city/service filter you were viewing, bouncing you to the unfiltered every-client list — found from a direct report ("I work on some pages, press enter, and it takes me to all the pages"); the bulk form now carries the same 3 hidden fields the filter form already did, and the save handler rebuilds the redirect from exactly what was submitted. Approve/Publish also warn (client-side, before submitting) if a selected row is already showing a failing-validation dot | **Fixed 2026-11-24** — now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5) |
 | `pluscities_photos.php` / `_save.php` | Logo + brand color + per-slot photo upload | **Fixed 2026-11-24** — list view now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5); save handler already checked per-client access |
-| `pluscities_hub_edit.php` / `_save.php` | Edit a client's hub/listing page text | + access check |
+| `pluscities_hub_edit.php` / `_save.php` | Edit a client's hub/listing page text. **Hardened 2026-11-29** (§3.9): single Save split into independent "Save Page Settings"/"Save Content" forms, each merging only its own half onto `hub_content`; confirm() guards on unchecking "enabled" and on changing the slug while the page could have real outside traffic | + access check |
 | `pluscities_plugin_download.php` | Zips the delivery plugin, text-substitutes agency branding | Auth only, no role exclusion |
 | `pluscities_sync.php` | **Public API endpoint** for the WP plugin | No session/role gate at all — Bearer API-key auth, by design, outside the actor-role system entirely |
 | `pluscities_team.php` / `_save.php` | Manage Agency Editor accounts + `editor_can_publish` toggle | **`agency_admin`-only** — excludes super_admin too, not just lower roles |
@@ -1544,6 +1637,25 @@ land on a PlusCities-native screen — a real, already-present inconsistency wor
     the start — the existing count is a separate, pre-existing bug, **not fixed in this pass** (out of
     scope for what was asked). Likely shows 0 (or a stale number) for any agency whose clients were all
     created after Stage 3's retirement (2026-11-23), i.e. every real agency today.
+13. **`pluscities_niche_resolved()`'s own hand-maintained field whitelist is a standing process risk,
+    not a current bug.** Found 2026-11-29 while auditing the `foundation-repair` climate-chart gap
+    (§2.3i) for other instances of the same failure shape. The function explicitly lists every
+    blueprint field it passes through to callers — anything added to a blueprint's JSON but not also
+    added to this function's return array silently vanishes for EVERY niche, not just the one being
+    authored. This already happened once, with `wants_soil_snapshot` (§2.3g). Currently in sync for all
+    4 real niches with live clients — nothing broken today — but there is no guard that would catch the
+    next missed field automatically; it only surfaces when someone notices a feature not working.
+14. **PlusCities' own marketing site has no `foundation-repair` example, and its "dental" entry's slug
+    has drifted from the real product niche_id.** `includes/wp_builder_profiles/pluscities.php` (the
+    "Industries" page builder for PlusCities' own site) was never updated when `foundation-repair` was
+    built (2026-11-28) or afterward. Found 2026-11-29 during the same audit as item 13. Lower priority —
+    marketing copy, not a functional break in the product itself — not yet decided or actioned.
+15. **`dental-practice` has the identical `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` gap `foundation-repair`
+    had (§2.3i) — this one is a confirmed decision, not an open gap.** `dental-practice`'s own
+    `climate_chart_ids` is empty, so the missing table entry is never reached and nothing is broken.
+    Asked directly whether to add a pre-emptive entry anyway; explicit answer, 2026-11-29: no — "dental
+    is not a focus right now… let's leave it alone." Recorded here so a future reviewer doesn't mistake
+    this for an overlooked instance of item 13's pattern.
 
 ## 6. Relationship to the old LPC system — RETIRED 2026-11-23 (historical section)
 

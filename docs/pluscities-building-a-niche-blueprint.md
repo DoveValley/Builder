@@ -39,6 +39,23 @@ the niche went through authoring, keyword validation, and a full 15-page real cl
 nothing flagging that `image_slots.hero` had no actual file behind it, until a published page was
 visually inspected and had no hero photo.
 
+**Update, 2026-11-29**: the SAME `foundation-repair` niche turned out to have a second, separate
+silent gap — this one in `climate_chart_ids`, not `image_slots` — found a day later while reviewing a
+live page and noticing zero chart images rendered anywhere. Added as a new required step (step 4)
+below: `climate_chart_ids[]` isn't actually enough on its own to make charts render — a niche also has
+to be added by `niche_id` to `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`
+(`includes/pluscities_climate_chart.php`), a second, separate hardcoded table nothing in the Niche
+Blueprints admin form touches. `foundation-repair` had `climate_chart_ids` fully populated (6 real
+chart types) and was still generating nothing, because that table only had 2 entries
+(`water-damage-restoration`, `hvac`) before this was found. No error anywhere — `pluscities_ensure_
+climate_chart()` just returns early when the niche_id isn't in the table. Fixed by adding `'foundation-
+repair' => 'water-restoration'` (foundation movement is driven by the same soil-moisture/rainfall
+cycles water-restoration's chart set already covers, and every one of foundation-repair's chart_ids
+already had a definition in that folder), then backfilling both of the one real client's cities by
+hand. `dental-practice` has the identical gap in that same table — left alone, by explicit decision,
+because `dental-practice`'s own `climate_chart_ids` is empty, so it never reaches the missing lookup;
+not something to fix pre-emptively for a niche that isn't using the feature.
+
 ## What's inherited for free — zero new work
 
 Everything the family already defines gets inherited automatically the moment
@@ -68,7 +85,7 @@ from home-trades' structure during the 2026-11-26 consolidation) actually fits a
 | `trust_bar_items[]` | Real trust/verification copy shown in the trust bar furniture | Law-firm-appropriate trust signals, not a home-trades license badge |
 | `image_slots[]` | One stock photo per slot, shared by every client in the niche until they upload their own | Needs genuinely different concepts than home-trades (no "technician in a van") — attorney/office-type imagery |
 | `safety_toolkit_items[]` | 5 trust/verification org cards (3 shown per client, deterministic) | **Questionable fit** — this is a home-trades-shaped concept ("Homeowner Safety Toolkit"); doesn't obviously map to "find a lawyer" at all |
-| `climate_chart_ids[]` | Which real NOAA chart types render as furniture | `legal` inherited `climate_data` as an always-on block straight from home-trades — is weather data genuinely relevant to a law firm page, or is this an inherited mismatch nobody's checked yet (same class of issue already found and fixed for `medical-wellness`)? |
+| `climate_chart_ids[]` | Which real NOAA chart types render as furniture | `legal` inherited `climate_data` as an always-on block straight from home-trades — is weather data genuinely relevant to a law firm page, or is this an inherited mismatch nobody's checked yet (same class of issue already found and fixed for `medical-wellness`)? **Populating this field alone does not make charts render** — the niche also needs an entry in the separate `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` table (step 4 below); found missing for `foundation-repair` 2026-11-29 with no error anywhere, zero charts generated for any of its pages. |
 | `wants_soil_snapshot` | Boolean — shows the real USDA soil/shrink-swell furniture card (`includes/pluscities_soil_snapshot.php`) when true, now including a real sibling-city cross-link when two of a client's cities share the same real soil unit and both have a live page | Added 2026-11-28, true only for `foundation-repair` so far — unlike every field above, this one genuinely is niche-specific (soil behavior directly causes foundation movement), not something to default on for an unrelated niche just because it's easy to |
 | `compliance_preset_override` | Override the family's compliance preset | `legal` currently points at the `contractor` preset (banned phrases/validator rules built for home-trades). A real law firm needs real, different rules — attorney-advertising disclaimers, no-guarantee-of-outcome language — this probably needs a genuinely new preset, not a reused one |
 | `radius_minutes_override` | Override the family's default service radius | |
@@ -97,10 +114,30 @@ from home-trades' structure during the 2026-11-26 consolidation) actually fits a
    with the trade in the model's training data that an unqualified prompt reproduced it outright.
    Always inspect the generated image directly before saving it, the same discipline as any other
    AI-written content in this engine — don't assume a clean generation.
-4. **Verify the resolved shape** — `pluscities_niche_resolved($niche_id)` should return the expected
+4. **If `climate_chart_ids[]` is non-empty, add this niche to `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`**
+   (`includes/pluscities_climate_chart.php`) — a second, separate hardcoded table the admin form never
+   touches and never warns about. There is no generic/fallback chart path: every niche that wants
+   climate charts has to be mapped to one of the 4 existing legacy folders
+   (`water-restoration`, `appliance-repair`, `mold-remediation`, `pest`) whose chart math/captions it
+   will reuse — pick the closest real fit (e.g. foundation movement → `water-restoration`, since both
+   are driven by the same soil-moisture/rainfall cycles), and confirm every one of this niche's
+   `climate_chart_ids` already has a definition in that folder
+   (`plugins/image-data-chart/niches/{folder}/`). Skip this step entirely only if `climate_chart_ids`
+   is genuinely empty for this niche (e.g. `dental-practice`). **This step is easy to skip silently,
+   the same way step 3's missing photo was**: a missing entry produces no error, no log line, nothing
+   in the validator — `pluscities_ensure_climate_chart()` just returns early, and every page in the
+   niche renders zero chart images forever, found only by a human looking at a live page. Found
+   missing for `foundation-repair` 2026-11-29, a full day after the niche was otherwise considered
+   done (§2.3e/§2.3i in the Claude tab).
+5. **Verify the resolved shape** — `pluscities_niche_resolved($niche_id)` should return the expected
    `city_blocks`/`service_blocks`/`always_*`/`happy_path_*` with nothing surprising, before any real
-   client is created against it.
-5. **Build one real client** in the niche (through the real New Client wizard, not hand-authored) to
+   client is created against it. **Caution, not a per-niche step**: this function also has its own
+   hand-maintained whitelist of which blueprint fields get passed through to callers at all — a field
+   added to a blueprint's JSON that isn't also added to this function's own return array will silently
+   vanish for EVERY niche, not just the one being built (this already happened once, with
+   `wants_soil_snapshot`). Worth rereading the function itself when adding a genuinely new blueprint
+   field, not just when authoring a niche using existing fields.
+6. **Build one real client** in the niche (through the real New Client wizard, not hand-authored) to
    prove the whole chain actually produces a sensible page — this is where mismatches like the ones
    flagged above for Lawyer (climate chart, safety toolkit, niche_table) actually surface, the same
    way `medical-wellness`'s `housing_stock`/`climate_data` mismatches were found by direct review, not

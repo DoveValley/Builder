@@ -56,6 +56,12 @@ lpc_admin_open('pluscities_clients', 'Add Page');
 .pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
 .pc-form-row input,.pc-form-row select{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
 .pc-section-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--pc-muted,#52607a);margin:18px 0 2px;}
+.pc-city-dropdown{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.08);max-height:220px;overflow-y:auto;display:none;}
+.pc-city-dropdown.is-open{display:block;}
+.pc-city-dropdown-row{padding:7px 10px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #f1f5f9;}
+.pc-city-dropdown-row:last-child{border-bottom:none;}
+.pc-city-dropdown-row:hover{background:var(--pc-mist,#f4f7fb);}
+.pc-city-dropdown-row small{color:var(--pc-muted,#52607a);}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -100,12 +106,18 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     <h3 style="margin-top:0;">Add Page — <?= h($client['identity']['business_name'] ?? $clientId) ?></h3>
     <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">Niche: <?= h($client['niche_id']) ?></p>
 
-    <form method="post" action="pluscities_page_add_save.php" class="pc-form-row">
+    <form method="post" action="pluscities_page_add_save.php" class="pc-form-row" id="pc-page-add-form">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
         <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+        <input type="hidden" name="city_id" id="pc-page-add-city-id">
 
         <div class="pc-section-label" style="flex-basis:100%;">Where</div>
-        <div class="fg"><label>City ID (e.g. "dallas-tx")</label><input type="text" name="city_id" required></div>
+        <div class="fg" style="position:relative;">
+            <label>City</label>
+            <input type="text" id="pc-page-add-city-search" placeholder="Start typing a city name…" autocomplete="off">
+            <div id="pc-page-add-city-results" class="pc-city-dropdown"></div>
+            <p id="pc-page-add-city-picked" style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;"><em>No city picked yet.</em></p>
+        </div>
         <div class="fg"><label>Drive minutes from hub</label><input type="number" name="drive_minutes" min="0" value="15"></div>
         <div class="fg"><label>Service</label>
             <select name="service_key" required>
@@ -159,6 +171,82 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     // manual toggle.
     enforceMax('.pc-city-cb', cityMax);
     enforceMax('.pc-service-cb', serviceMax);
+})();
+
+// City search — was a bare free-text "City ID" field with nothing checking
+// it against the real cities table, so a typo created a page tied to a
+// nonexistent city_id with no error: Area Map/Climate Chart/City Info/
+// Housing Snapshot all silently render blank for it, and the H1 falls back
+// to showing the raw slug. This picker only lets you choose a city the
+// `cities` table actually has, via the same read-only search endpoint the
+// New Client wizard's own city picker already uses
+// (pluscities_clients_save.php?action=search_cities, admin/infra/lib/
+// cities.php) — no second implementation of the lookup.
+(function() {
+    var cityIdField = document.getElementById('pc-page-add-city-id');
+    var searchInput = document.getElementById('pc-page-add-city-search');
+    var resultsEl    = document.getElementById('pc-page-add-city-results');
+    var pickedEl     = document.getElementById('pc-page-add-city-picked');
+    var pickedLabel  = '';
+    var timer = null;
+
+    searchInput.addEventListener('input', function() {
+        clearTimeout(timer);
+        cityIdField.value = '';
+        pickedEl.innerHTML = '<em>No city picked yet.</em>';
+        var q = searchInput.value.trim();
+        if (q.length < 2) { resultsEl.classList.remove('is-open'); resultsEl.innerHTML = ''; return; }
+        timer = setTimeout(function() {
+            fetch('pluscities_clients_save.php?action=search_cities&q=' + encodeURIComponent(q) + '&limit=10')
+                .then(function(r) { return r.json(); })
+                .then(function(rows) {
+                    resultsEl.innerHTML = '';
+                    if (!rows || !rows.length) { resultsEl.classList.remove('is-open'); return; }
+                    rows.forEach(function(row) {
+                        var rowEl = document.createElement('div');
+                        rowEl.className = 'pc-city-dropdown-row';
+                        rowEl.innerHTML = row.city + ', ' + row.ss + ' <small>pop. ' + Number(row.population).toLocaleString() + '</small>';
+                        rowEl.addEventListener('click', function() {
+                            cityIdField.value = row.id;
+                            pickedLabel = row.city + ', ' + row.ss;
+                            pickedEl.textContent = 'Picked: ' + pickedLabel;
+                            searchInput.value = pickedLabel;
+                            resultsEl.classList.remove('is-open');
+                            resultsEl.innerHTML = '';
+                        });
+                        resultsEl.appendChild(rowEl);
+                    });
+                    resultsEl.classList.add('is-open');
+                }).catch(function() {});
+        }, 250);
+    });
+    document.addEventListener('click', function(e) {
+        if (e.target !== searchInput) resultsEl.classList.remove('is-open');
+    });
+
+    // Confirm before creating — a brief summary so a wrong pick is caught
+    // before the page exists, not after. The page itself still lands as a
+    // draft (not live), but this is the one chance to catch "wrong city" or
+    // "wrong service" before you've got a page to clean up.
+    document.getElementById('pc-page-add-form').addEventListener('submit', function (e) {
+        if (!cityIdField.value) {
+            e.preventDefault();
+            searchInput.setCustomValidity('Pick a real city from the dropdown.');
+            searchInput.reportValidity();
+            return;
+        }
+        searchInput.setCustomValidity('');
+        var serviceSelect = document.querySelector('select[name="service_key"]');
+        var serviceLabel = serviceSelect.options[serviceSelect.selectedIndex] ? serviceSelect.options[serviceSelect.selectedIndex].text : serviceSelect.value;
+        var cityCount = document.querySelectorAll('.pc-city-cb:checked').length;
+        var serviceCount = document.querySelectorAll('.pc-service-cb:checked').length;
+        var msg = 'Create this page?\n\n'
+            + 'City: ' + pickedLabel + '\n'
+            + 'Service: ' + serviceLabel + '\n'
+            + 'City topics picked: ' + cityCount + '\n'
+            + 'Service topics picked: ' + serviceCount;
+        if (!confirm(msg)) e.preventDefault();
+    });
 })();
 </script>
 <?php endif; ?>

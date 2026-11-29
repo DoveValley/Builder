@@ -68,6 +68,15 @@ const PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS = [
     // 'hot_days' ('bars' type) is used instead — see pluscities_climate_
     // chart_svg_bars().
     'hvac' => 'appliance-repair',
+    // Foundation-repair has no old-system folder of its own either — mapped
+    // to water-restoration, since foundation movement is driven by the same
+    // soil-moisture cycles (clay shrink-swell from rain/drought) that
+    // water-restoration's chart set already covers, and every one of
+    // foundation-repair's configured climate_chart_ids (rainfall_vs_average,
+    // avg_temp_monthly, freeze_days, wet_days, heavy_rain_days,
+    // flood_decades) already has a definition in that folder — found missing
+    // 2026-11-29, the niche was built 2026-11-28 without this entry added.
+    'foundation-repair' => 'water-restoration',
 ];
 
 function pluscities_climate_chart_paths(string $city_id, string $chart_id): array

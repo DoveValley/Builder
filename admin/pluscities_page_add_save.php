@@ -31,6 +31,17 @@ if ($cityId === '' || $serviceKey === '') {
     header('Location: pluscities_page_add.php?client_id=' . urlencode($clientId) . '&msg=error:Missing+city+or+service'); exit;
 }
 
+// The form's own picker only offers real cities (search_cities, same lookup
+// as the New Client wizard's), but that's a client-side control — re-check
+// here so a bypassed/replayed request can't create a page tied to a city_id
+// the `cities` table has never heard of. Without this, every piece that
+// depends on a real city lookup (Area Map, Climate Chart, City Info, Housing
+// Snapshot) silently renders blank for that page, with no error anywhere.
+require_once __DIR__ . '/infra/lib/cities.php';
+if (!infra_city_get($cityId)) {
+    header('Location: pluscities_page_add.php?client_id=' . urlencode($clientId) . '&msg=' . urlencode('error:"' . $cityId . '" is not a real city — pick one from the search dropdown.')); exit;
+}
+
 $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
 
 // Same shared whitelist-and-cap validator the client-creation flow uses —

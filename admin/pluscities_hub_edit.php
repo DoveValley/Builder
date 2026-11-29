@@ -83,10 +83,17 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     $slugPattern   = (string) ($client['slug_pattern'] ?? '');
     $prefixServicePages = $client['prefix_service_pages'] ?? true;
     pluscities_client_subtabs($clientId, 'hub_edit');
+    // "Live" here means someone could actually be looking at this page or
+    // have it indexed/bookmarked today — same bar pluscities_page.php uses
+    // for its own slug-change guard. A disabled page or a client with no
+    // domain configured yet can't have real outside traffic, so those two
+    // risky fields below are safe to change freely in that case.
+    $hubIsLive = $enabled && trim((string) ($client['domain'] ?? '')) !== '';
 ?>
-<form method="post" action="pluscities_hub_edit_save.php">
+<form method="post" action="pluscities_hub_edit_save.php" id="pc-settings-form">
 <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
 <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+<input type="hidden" name="which" value="settings">
 
 <div class="pc-card">
     <strong style="font-size:.88rem;">Page Settings</strong>
@@ -99,7 +106,7 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
         <div class="fg" style="min-width:260px;">
             <label>
                 <input type="hidden" name="enabled" value="0">
-                <input type="checkbox" name="enabled" value="1" <?= $enabled ? 'checked' : '' ?> style="width:auto;margin-right:6px;vertical-align:middle;">
+                <input type="checkbox" name="enabled" value="1" id="pc-hub-enabled" data-original="<?= $enabled ? '1' : '0' ?>" data-live="<?= $hubIsLive ? '1' : '0' ?>" <?= $enabled ? 'checked' : '' ?> style="width:auto;margin-right:6px;vertical-align:middle;">
                 Service Area Page enabled
             </label>
             <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
@@ -109,7 +116,7 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
         </div>
         <div class="fg" style="min-width:260px;">
             <label>URL slug</label>
-            <input type="text" name="url_base_path" value="<?= h($urlBasePath) ?>" style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
+            <input type="text" name="url_base_path" id="pc-hub-slug-input" value="<?= h($urlBasePath) ?>" data-original="<?= h($urlBasePath) ?>" data-live="<?= $hubIsLive ? '1' : '0' ?>" data-live-url="<?= h($liveUrl) ?>" style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
             <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
                 e.g. <code>service-area</code> → the page lives at <code>/service-area/</code>. Changing this
                 takes effect on every already-live page's link to this page immediately — nothing to
@@ -163,7 +170,9 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
             <input type="text" name="pill_text" value="<?= h($pillTextVal) ?>" placeholder="All Service Areas (default)" style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
         </div>
     </div>
+    <button type="submit" class="btn-open" style="margin-top:14px;">Save Page Settings</button>
 </div>
+</form>
 
 <div class="pc-card">
     <h3 style="margin-top:0;">Service Area Page — <?= h($businessName) ?></h3>
@@ -217,6 +226,11 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
         <div id="pc-hub-preview-footer"></div>
     </div>
 </div>
+
+<form method="post" action="pluscities_hub_edit_save.php" id="pc-content-form">
+<input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+<input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+<input type="hidden" name="which" value="content">
 
 <div class="pc-card">
     <strong style="font-size:.88rem;">1. Top Text</strong>
@@ -321,7 +335,7 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
 </div>
 
 <div class="pc-card">
-    <button type="submit" class="btn-open">Save</button>
+    <button type="submit" class="btn-open">Save Content</button>
 </div>
 </form>
 
@@ -377,6 +391,29 @@ function pcHubUpdatePreview() {
 ['pc-hub-top-text', 'pc-hub-format', 'pc-hub-format-custom', 'pc-hub-footer-text'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) { el.addEventListener('input', pcHubUpdatePreview); el.addEventListener('change', pcHubUpdatePreview); }
+});
+
+// Page Settings guards — same "only warn when it's actually risky" shape as
+// the per-page Slug field's own confirm (admin/pluscities_page.php): only
+// fire when the field actually changed AND this hub page could have real
+// outside traffic today (data-live, computed server-side from enabled +
+// domain-set). Unchecking "enabled" back on, or editing the slug back to
+// its original value, needs no confirm either way.
+document.getElementById('pc-settings-form').addEventListener('submit', function (e) {
+    var enabledBox = document.getElementById('pc-hub-enabled');
+    if (enabledBox.dataset.original === '1' && !enabledBox.checked) {
+        if (!confirm('Turning this off takes the Service Area page offline immediately — visitors will get a 404. Turn it off anyway?')) {
+            e.preventDefault();
+            return;
+        }
+    }
+    var slugInput = document.getElementById('pc-hub-slug-input');
+    if (slugInput.value !== slugInput.dataset.original && slugInput.dataset.live === '1') {
+        if (!confirm('This Service Area page is already live at ' + slugInput.dataset.liveUrl + ' — changing the slug breaks that exact URL immediately, with no redirect, and changes the link every other live page already points to. Change it anyway?')) {
+            e.preventDefault();
+            return;
+        }
+    }
 });
 </script>
 <?php endif; ?>
