@@ -323,18 +323,6 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 
         <div class="pc-step-panel" data-step-panel="3">
             <div class="pc-form-row">
-                <div class="pc-section-label" style="flex-basis:100%;">How many pages?</div>
-                <div style="flex-basis:100%;margin-bottom:8px;">
-                    <label style="display:block;margin-bottom:4px;font-size:.86rem;">
-                        <input type="radio" name="page_mode" value="single" id="pc-mode-single-radio" checked>
-                        <strong>Single city</strong> — pick one city and one service now, review its blocks before creating
-                    </label>
-                    <label style="display:block;font-size:.86rem;">
-                        <input type="radio" name="page_mode" value="bulk" id="pc-mode-bulk-radio">
-                        <strong>Multiple cities</strong> — pick several cities and services at once; every page uses its
-                        service's recommended default blocks automatically (runs as a background job)
-                    </label>
-                </div>
                 <div class="fg"><label>Drive minutes from hub</label><input type="number" name="first_city_drive_minutes" min="0" value="15"></div>
                 <div class="fg"><label>Service radius (minutes)</label><input type="number" name="radius_minutes" min="0" value="30"></div>
                 <div class="fg"><label>URL base path</label><input type="text" name="url_base_path" value="service-area"></div>
@@ -369,19 +357,27 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                     <div style="font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#52607a;margin:14px 0 4px;">Selected cities</div>
                     <div id="pc-selected-cities"></div>
                     <p id="pc-no-cities" style="color:var(--pc-muted,#52607a);font-size:.82rem;margin:4px 0 0;">No cities added yet.</p>
-                    <p style="color:var(--pc-muted,#52607a);font-size:.76rem;margin:6px 0 0;">Single city mode uses only your first pick; Multiple cities mode uses every city picked here.</p>
+                </div>
+                <textarea name="cities" id="pc-bulk-cities" style="display:none;"></textarea>
+
+                <div class="pc-section-label" style="flex-basis:100%;">Pick services <span style="color:#dc2626;">*</span></div>
+                <div style="flex-basis:100%;margin-bottom:4px;">
+                    <?php foreach ($niches as $pcNicheId): $pcSvcList = $pcNicheServices[$pcNicheId] ?? []; ?>
+                        <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;">
+                            <?php foreach ($pcSvcList as $pcSvc): ?>
+                                <label style="display:block;padding:3px 0;font-size:.84rem;">
+                                    <input type="checkbox" class="pc-bulk-service-cb" name="services[]" value="<?= h($pcSvc['slug']) ?>" data-niche="<?= h($pcNicheId) ?>">
+                                    <?= h($pcSvc['label']) ?>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
 
-                <div id="pc-mode-single-wrap" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px;">
-                    <input type="hidden" name="first_city_id" id="pc-first-city-id">
-                    <div class="fg"><label>Page / Service (which real keyword this first page targets) <span style="color:#dc2626;">*</span></label>
-                        <select name="service_key" id="pc-service-select"></select>
-                    </div>
+                <div id="pc-combo-hint" style="flex-basis:100%;font-size:.78rem;color:#6b7280;margin:0 0 8px;"></div>
 
-                    <div class="pc-section-label" style="flex-basis:100%;">Block Topics — the first page's content</div>
-                    <div style="flex-basis:100%;font-size:.8rem;color:var(--pc-muted,#52607a);margin-bottom:8px;" id="pc-topics-niche-hint">
-                        City topics for the niche picked in step 1.
-                    </div>
+                <div id="pc-block-picker" style="flex-basis:100%;display:none;">
+                    <div class="pc-section-label" style="flex-basis:100%;">Block Topics — this page's content (defaults to the recommended set; override if you like)</div>
                     <div style="flex-basis:100%;">
                         <?php foreach ($pcNichePools as $pcNicheId => $pcCityPool): ?>
                             <div class="pc-niche-topics" data-niche="<?= h($pcNicheId) ?>" style="display:none;">
@@ -400,27 +396,6 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                             </div>
                         <?php endforeach; ?>
                     </div>
-                </div>
-
-                <div id="pc-mode-bulk-wrap" style="flex-basis:100%;display:none;">
-                    <textarea name="bulk_cities" id="pc-bulk-cities" style="display:none;"></textarea>
-                    <p style="flex-basis:100%;font-size:.78rem;color:#6b7280;margin:0 0 8px;">
-                        A page is created for every city picked above x every service checked below (check at least
-                        one <span style="color:#dc2626;">*</span>). Each one uses its service's recommended default
-                        blocks automatically — swap blocks on an individual page afterward if one needs to differ.
-                        You'll see live progress after creating the client.
-                    </p>
-                    <?php foreach ($niches as $pcNicheId): $pcSvcList = $pcNicheServices[$pcNicheId] ?? []; ?>
-                        <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;flex-basis:100%;">
-                            <strong style="font-size:.84rem;">Services for "<?= h($pcNicheId) ?>"</strong>
-                            <?php foreach ($pcSvcList as $pcSvc): ?>
-                                <label style="display:block;padding:3px 0;font-size:.84rem;">
-                                    <input type="checkbox" class="pc-bulk-service-cb" name="bulk_services[]" value="<?= h($pcSvc['slug']) ?>" data-niche="<?= h($pcNicheId) ?>">
-                                    <?= h($pcSvc['label']) ?>
-                                </label>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endforeach; ?>
                 </div>
             </div>
             <div class="pc-step-nav">
@@ -446,24 +421,6 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         var nicheSelect = document.querySelector('select[name="niche_id"]');
         var nicheGroups = document.querySelectorAll('.pc-niche-topics');
         var bulkServiceGroups = document.querySelectorAll('.pc-niche-bulk-services');
-        var serviceSelect = document.getElementById('pc-service-select');
-        // Real per-niche service list — rebuilds the Service/Page dropdown's
-        // options on niche change, same data pluscities_niche_resolved()
-        // already exposes server-side (one <select> reused across niches,
-        // not one hidden <select> per niche, so there's only ever one
-        // service_key value in the submitted form).
-        var pcNicheServices = <?= json_encode($pcNicheServices, JSON_UNESCAPED_SLASHES) ?>;
-        function refreshServiceOptions() {
-            var activeNiche = nicheSelect.value;
-            var list = pcNicheServices[activeNiche] || [];
-            serviceSelect.innerHTML = '';
-            list.forEach(function(svc) {
-                var opt = document.createElement('option');
-                opt.value = svc.slug;
-                opt.textContent = svc.label;
-                serviceSelect.appendChild(opt);
-            });
-        }
 
         function enforceMax(selector, max) {
             var boxes = Array.prototype.slice.call(document.querySelectorAll(selector));
@@ -508,76 +465,67 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             nicheGroups.forEach(function(g) {
                 g.style.display = (g.getAttribute('data-niche') === activeNiche) ? 'block' : 'none';
             });
-            // Bulk services checkboxes don't need the defaultChecked/stale-
-            // pick handling above (nothing pre-checks them, there's no happy-
-            // path concept at this layer — the bulk job applies happy-path
-            // automatically per page, server-side), just show the right
-            // niche's list and clear the others so a hidden niche's checked
-            // boxes can't silently ride along in bulk_services[].
+            // Service checkboxes don't need the defaultChecked/stale-pick
+            // handling above (nothing pre-checks them; a happy-path concept
+            // only applies to the block-topic pickers, not this layer) —
+            // just show the right niche's list and clear the others so a
+            // hidden niche's checked boxes can't silently ride along in
+            // services[].
             document.querySelectorAll('.pc-bulk-service-cb').forEach(function(b) {
                 if (b.getAttribute('data-niche') !== activeNiche) b.checked = false;
             });
             bulkServiceGroups.forEach(function(g) {
                 g.style.display = (g.getAttribute('data-niche') === activeNiche) ? 'block' : 'none';
             });
-            refreshServiceOptions();
             refreshCityEnforcement();
             refreshServiceEnforcement();
+            updateCombo();
         }
         nicheSelect.addEventListener('change', onNicheChange);
         document.querySelectorAll('.pc-city-cb').forEach(function(b) { b.addEventListener('change', refreshCityEnforcement); });
         document.querySelectorAll('.pc-service-cb').forEach(function(b) { b.addEventListener('change', refreshServiceEnforcement); });
+        document.querySelectorAll('.pc-bulk-service-cb').forEach(function(b) { b.addEventListener('change', updateCombo); });
 
-        onNicheChange();
-
-        // Single city / Multiple cities mode toggle — purely a show/hide of
-        // which sub-form is relevant; both share the drive-minutes/radius/
-        // url-base-path fields above since those apply the same way either
-        // mode. See validateStep() below for the mode-aware "did they
-        // actually fill in the relevant half" check.
-        var modeSingleRadio = document.getElementById('pc-mode-single-radio');
-        var modeBulkRadio   = document.getElementById('pc-mode-bulk-radio');
-        var modeSingleWrap  = document.getElementById('pc-mode-single-wrap');
-        var modeBulkWrap    = document.getElementById('pc-mode-bulk-wrap');
-        function refreshMode() {
-            var bulk = modeBulkRadio.checked;
-            modeSingleWrap.style.display = bulk ? 'none' : 'flex';
-            modeBulkWrap.style.display = bulk ? 'block' : 'none';
-            // Service is the one real required-toggle here — first_city_id/
-            // bulk_cities used to get the same treatment, but both are
-            // exempt from native constraint validation (hidden input; CSS-
-            // hidden textarea with no visible anchor for reportValidity() to
-            // use) and "pick at least one city" is enforced unconditionally
-            // below via a custom-validity check on the visible search input
-            // instead, so toggling their `required` never did anything.
-            serviceSelect.required = !bulk;
-            syncHiddenFields();
-            updateCityPickerLock();
+        // No more "Single city"/"Multiple cities" mode to pick — one city
+        // list, one service checklist. Whether this becomes one inline page
+        // or a background bulk job is the save handler's call (based on the
+        // real combo count), not something chosen here. The one thing that
+        // DOES depend on the combo count client-side: the Block Topics
+        // picker only makes sense (and only ever existed) for the exactly-
+        // one-page case, so it shows/hides based on the live count below.
+        var comboHintEl   = document.getElementById('pc-combo-hint');
+        var blockPickerEl = document.getElementById('pc-block-picker');
+        function updateCombo() {
+            var activeNiche = nicheSelect.value;
+            var serviceCount = document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + activeNiche + '"]:checked').length;
+            var cityCount = selectedCities.length;
+            var isSinglePage = cityCount === 1 && serviceCount === 1;
+            blockPickerEl.style.display = isSinglePage ? 'block' : 'none';
+            if (!cityCount || !serviceCount) {
+                comboHintEl.textContent = '';
+            } else if (isSinglePage) {
+                comboHintEl.textContent = 'This creates 1 page — pick its blocks below if you want something other than the defaults.';
+            } else {
+                comboHintEl.textContent = 'This creates ' + (cityCount * serviceCount) + ' pages (' + cityCount + ' cit' + (cityCount === 1 ? 'y' : 'ies') + ' × ' + serviceCount + ' service' + (serviceCount === 1 ? '' : 's') + '), each using its service\'s recommended default blocks — built as a background job with live progress.';
+            }
         }
-        modeSingleRadio.addEventListener('change', refreshMode);
-        modeBulkRadio.addEventListener('change', refreshMode);
 
         // ---- City picker: search-and-add, or "find cities near an anchor" ----
-        // Fills the same hidden first_city_id / bulk_cities fields the save
-        // handler already reads — nothing about the backend had to change for
-        // this. Reuses admin/infra/lib/cities.php's real city-lookup functions
-        // via the 2 read-only GET actions on this page's own save handler
+        // Fills the hidden `cities` field the save handler reads — one list,
+        // one or many, no separate "first city" field anymore. Reuses
+        // admin/infra/lib/cities.php's real city-lookup functions via the 2
+        // read-only GET actions on this page's own save handler
         // (pluscities_clients_save.php?action=search_cities / cities_near) —
         // the exact same functions the Sales tool's own picker already uses,
         // not a second implementation (see cities.php's docblock, 2026-11-28).
         var selectedCities = []; // [{id, city, ss}]
-        var firstCityIdField = document.getElementById('pc-first-city-id');
-        var bulkCitiesField  = document.getElementById('pc-bulk-cities');
+        var citiesField      = document.getElementById('pc-bulk-cities');
         var selectedCitiesEl = document.getElementById('pc-selected-cities');
         var noCitiesEl       = document.getElementById('pc-no-cities');
         var citySearchEl     = document.getElementById('pc-city-search');
 
         function syncHiddenFields() {
-            if (modeBulkRadio.checked) {
-                bulkCitiesField.value = selectedCities.map(function(c) { return c.id; }).join('\n');
-            } else {
-                firstCityIdField.value = selectedCities.length ? selectedCities[0].id : '';
-            }
+            citiesField.value = selectedCities.map(function(c) { return c.id; }).join('\n');
         }
         function renderSelected() {
             selectedCitiesEl.innerHTML = '';
@@ -593,7 +541,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             });
             noCitiesEl.style.display = selectedCities.length ? 'none' : 'block';
             syncHiddenFields();
-            updateCityPickerLock();
+            updateCombo();
         }
         function addCity(c) {
             if (selectedCities.some(function(s) { return s.id === c.id; })) return;
@@ -698,18 +646,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             });
         });
 
-        // Single-city mode only ever uses selectedCities[0] — previously you
-        // could still add several and only a small-print note said the rest
-        // were ignored. Locking the picker once one city is in makes that the
-        // truth instead of a caveat: remove the city to pick a different one.
-        function updateCityPickerLock() {
-            var locked = !modeBulkRadio.checked && selectedCities.length >= 1;
-            citySearchEl.disabled = locked;
-            citySearchEl.placeholder = locked ? 'Remove the selected city to pick a different one' : 'Start typing a city name…';
-            anchorFindBtn.disabled = locked || !anchor;
-        }
-
-        refreshMode();
+        onNicheChange();
 
         // Step UI — purely client-side, one plain form submitted once (same
         // backend as before). No session state to go stale, no server round
@@ -747,11 +684,10 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 if (!fields[i].reportValidity()) return false;
             }
             // "At least one city picked" has no native HTML constraint either,
-            // now that first_city_id/bulk_cities are hidden fields the picker
-            // fills in (type=hidden is explicitly barred from constraint
-            // validation per spec, so their own `required` attribute is a
-            // no-op) — same anchor-on-a-real-visible-field pattern as the
-            // service checkbox check right below.
+            // now that the cities list is a hidden field the picker fills in
+            // (CSS-hidden textarea with no visible anchor for
+            // reportValidity() to use) — same anchor-on-a-real-visible-field
+            // pattern as the service checkbox check right below.
             if (n === 3) {
                 var citySearchInput = document.getElementById('pc-city-search');
                 citySearchInput.setCustomValidity(selectedCities.length ? '' : 'Pick at least one city.');
@@ -761,7 +697,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             // anchor a custom validity message on one real checkbox in the
             // active niche's group rather than a hand-rolled alert(), so this
             // still uses the browser's own validation UI like everything else.
-            if (n === 3 && modeBulkRadio.checked) {
+            if (n === 3) {
                 var activeNiche = nicheSelect.value;
                 var checkedAny = document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + activeNiche + '"]:checked').length > 0;
                 var anchor = document.querySelector('.pc-bulk-service-cb[data-niche="' + activeNiche + '"]');
@@ -787,22 +723,20 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 + '</details>';
         }
         function buildReview() {
+            var cityLabels = selectedCities.map(function(c) { return c.city + ', ' + c.ss; });
+            var checkedServiceLabels = Array.prototype.slice.call(
+                document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]:checked')
+            ).map(function(cb) { return cb.parentElement.textContent.trim(); });
+            var isSinglePage = cityLabels.length === 1 && checkedServiceLabels.length === 1;
+
             var html = reviewRow('Business name', form.querySelector('[name="business_name"]').value)
                 + reviewRow('Domain', form.querySelector('[name="domain"]').value)
                 + reviewRow('Agency', form.querySelector('[name="agency_id"]').value)
-                + reviewRow('Niche', form.querySelector('[name="niche_id"]').value)
-                + reviewRow('Mode', modeBulkRadio.checked ? 'Multiple cities (background job)' : 'Single city');
-            if (modeBulkRadio.checked) {
-                var cityLabels = selectedCities.map(function(c) { return c.city + ', ' + c.ss; });
-                var checkedServiceLabels = Array.prototype.slice.call(
-                    document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]:checked')
-                ).map(function(cb) { return cb.parentElement.textContent.trim(); });
-                html += reviewExpandableRow('Cities', cityLabels);
-                html += reviewExpandableRow('Services', checkedServiceLabels);
-                html += reviewRow('Pages to create', String(cityLabels.length * checkedServiceLabels.length));
-            } else {
-                html += reviewRow('First city', selectedCities.length ? (selectedCities[0].city + ', ' + selectedCities[0].ss) : '');
-                html += reviewRow('Page / Service', serviceSelect.options[serviceSelect.selectedIndex] ? serviceSelect.options[serviceSelect.selectedIndex].text : '');
+                + reviewRow('Niche', form.querySelector('[name="niche_id"]').value);
+            html += reviewExpandableRow('Cities', cityLabels);
+            html += reviewExpandableRow('Services', checkedServiceLabels);
+            html += reviewRow('Pages to create', String(cityLabels.length * checkedServiceLabels.length));
+            if (isSinglePage) {
                 html += reviewRow('City topics picked', String(document.querySelectorAll('.pc-city-cb:checked').length));
                 html += reviewRow('Service topics picked', String(document.querySelectorAll('.pc-service-cb:checked').length));
             }

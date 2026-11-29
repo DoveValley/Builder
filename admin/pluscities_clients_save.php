@@ -86,20 +86,18 @@ if ($action === 'create') {
     $nicheId      = trim((string) ($_POST['niche_id'] ?? ''));
     $hubAddress   = trim((string) ($_POST['hub_address'] ?? ''));
     $hubPhone     = trim((string) ($_POST['hub_phone'] ?? ''));
-    $firstCityId  = trim((string) ($_POST['first_city_id'] ?? ''));
-    // "Multiple pages" wizard mode, 2026-11-26 — the single required city/
-    // service pair becomes a cities list + a services checklist instead;
-    // see includes/pluscities_bulk_pages_cli.php for what actually builds
-    // each combination (a detached background job, not this request).
-    $isBulk = ($_POST['page_mode'] ?? 'single') === 'bulk';
-    $bulkCities = $isBulk
-        ? array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['bulk_cities'] ?? '')))))
-        : [];
-    $bulkServices = $isBulk ? (array) ($_POST['bulk_services'] ?? []) : [];
+    // One unified city/service picker, 2026-11-29 — previously a "Single
+    // city"/"Multiple cities" radio chose between two different code paths
+    // up front. Now there's just one list of cities and one list of
+    // services; whether this runs as one inline page-create or a detached
+    // bulk job (see includes/pluscities_bulk_pages_cli.php) is decided below
+    // from how many city x service combinations that actually adds up to —
+    // never a choice the agency has to make themselves.
+    $cities = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['cities'] ?? ''))), fn($v) => $v !== ''));
+    $services = (array) ($_POST['services'] ?? []);
 
     if ($businessName === '' || $domain === '' || $agencyId === '' || $nicheId === '' || $hubAddress === '' || $hubPhone === ''
-        || (!$isBulk && $firstCityId === '')
-        || ($isBulk && (!$bulkCities || !$bulkServices))) {
+        || !$cities || !$services) {
         header('Location: pluscities_clients.php?msg=error:Missing+required+fields'); exit;
     }
     // Agency scoping — an Agency Admin/Editor can only create a client under
@@ -110,6 +108,14 @@ if ($action === 'create') {
     $niche = pluscities_niche_resolved($nicheId);
     if (!$niche) {
         header('Location: pluscities_clients.php?msg=error:Unknown+niche'); exit;
+    }
+    // Validated against this niche's real service list, not trusted blindly
+    // — same discipline the block picks below already use. Checked before
+    // the client is ever written, not after, so a request with nothing real
+    // selected never creates an orphan client with no services.
+    $validServices = array_values(array_intersect($services, array_column($niche['services'] ?? [], 'slug')));
+    if (!$validServices) {
+        header('Location: pluscities_clients.php?msg=error:No+valid+services+selected'); exit;
     }
 
     // Domain uniqueness — checked against every active client, not just this
@@ -137,6 +143,12 @@ if ($action === 'create') {
             'trade'  => trim((string) ($_POST['license_trade'] ?? '')),
         ];
     }
+
+    // Exactly one page to build -> create it inline and land on it directly;
+    // anything more -> the detached bulk job + progress screen. The ONLY
+    // thing that decides this now is the actual combo count, not a choice
+    // made earlier in the form.
+    $isSinglePage = count($cities) === 1 && count($validServices) === 1;
 
     $client = [
         'client_id'      => $clientId,
@@ -169,16 +181,16 @@ if ($action === 'create') {
         'status'      => 'active',
         'canceled_at' => null,
         'services' => array_column($niche['services'] ?? [], 'slug'),
-        // Bulk mode seeds no city here at all — includes/pluscities_bulk_
-        // pages_cli.php adds each real city to this list itself as it
+        // The bulk job path seeds no city here at all — includes/pluscities_
+        // bulk_pages_cli.php adds each real city to this list itself as it
         // successfully creates that city's first page, same shape, same
         // dedup-against-what's-already-tracked logic admin/pluscities_
         // page_add_save.php already uses for city #2 onward.
-        'target_cities' => $isBulk ? [] : [[
-            'city_id' => $firstCityId,
+        'target_cities' => $isSinglePage ? [[
+            'city_id' => $cities[0],
             'drive_minutes' => (int) ($_POST['first_city_drive_minutes'] ?? 15),
             'confirmed_by_client' => false,
-        ]],
+        ]] : [],
         'url_base_path' => trim((string) ($_POST['url_base_path'] ?? 'service-area')) ?: 'service-area',
         // accent/dark: resolved at render by pluscities_client_colors() —
         // override wins if set, else detected_*, else the fixed fallback.
@@ -212,68 +224,41 @@ if ($action === 'create') {
 
     pluscities_log_event($actor, 'create_client', 'client:' . $clientId, '');
 
-    // "Multiple pages" mode, 2026-11-26 — launches the background job
-    // (includes/pluscities_bulk_pages_cli.php via pluscities_bulk_create_
-    // pages_launch()) instead of creating one page inline, then sends the
-    // agency to a progress screen rather than a finished page_id (there
-    // isn't one single page to land on). Every combo uses its service's
-    // family happy-path blocks automatically — no block-picker in this mode.
-    if ($isBulk) {
-        $validServices = array_values(array_intersect($bulkServices, array_column($niche['services'] ?? [], 'slug')));
-        if (!$validServices) {
-            header('Location: pluscities_clients.php?msg=' . urlencode('warning:Client "' . $businessName . '" created, but no valid services were selected — add pages manually.')); exit;
-        }
+    if (!$isSinglePage) {
+        // More than one page — launches the background job (includes/
+        // pluscities_bulk_pages_cli.php via pluscities_bulk_create_pages_
+        // launch()) instead of creating each one inline, then sends the
+        // agency to a progress screen rather than a finished page_id (there
+        // isn't one single page to land on). Every combo uses its service's
+        // family happy-path blocks automatically — no block-picker in this
+        // path (see below for why single-page mode still gets one).
         $launch = pluscities_bulk_create_pages_launch(
-            $clientId, $bulkCities, $validServices,
+            $clientId, $cities, $validServices,
             (int) ($_POST['first_city_drive_minutes'] ?? 15), $actor
         );
         header('Location: pluscities_bulk_progress.php?client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
-            . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . 'Client "' . $businessName . '" created. ' . ($launch['msg'] ?: 'Building ' . count($bulkCities) . ' x ' . count($validServices) . ' pages in the background…'))
+            . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . 'Client "' . $businessName . '" created. ' . ($launch['msg'] ?: 'Building ' . count($cities) . ' x ' . count($validServices) . ' pages in the background…'))
         ); exit;
     }
 
-    // First page — real agency-chosen block picks, 2026-11-22 (previously a
-    // hardcoded array_slice with no human choice at all — see
+    // Exactly one page — real agency-chosen block picks, 2026-11-22
+    // (previously a hardcoded array_slice with no human choice at all — see
     // project_lpc_to_pluscities_migration in memory). Falls back to the old
     // hardcoded slice ONLY if the form submitted zero picks (e.g. JS
     // disabled) — client creation must never silently fail to produce a
     // working first page just because the picker didn't run client-side.
-    //
-    // Service (= which page/keyword the first page targets) is now a real
-    // agency choice too, 2026-11-26 — previously always hardcoded to
-    // services[0], meaning a brand-new client in a niche with 11 real
-    // services (e.g. water-damage-restoration) could still only ever start
-    // on the first one. Validated against this niche's real service list,
-    // not trusted blindly — same discipline as the block picks below.
-    $postedService = trim((string) ($_POST['service_key'] ?? ''));
-    $nicheServiceSlugs = array_column($niche['services'] ?? [], 'slug');
-    $serviceValid = in_array($postedService, $nicheServiceSlugs, true);
-    $firstService = $serviceValid ? $postedService : ($niche['services'][0]['slug'] ?? null);
-    if ($firstService) {
-        $picks = pluscities_validate_block_picks(
-            $niche,
-            (array) ($_POST['city_block_picks'] ?? []),
-            (array) ($_POST['service_block_picks'] ?? [])
-        );
-        $cityPicks    = $picks['city']    ?: array_slice($niche['city_blocks'] ?? [], 0, 6);
-        $servicePicks = $picks['service'] ?: array_slice($niche['service_blocks'] ?? [], 0, 4);
-        $result = pluscities_create_page($clientId, $firstCityId, $firstService, $cityPicks, $servicePicks, $actor);
-        if (!$result['ok']) {
-            header('Location: pluscities_clients.php?msg=warning:' . urlencode('Client created, but the first page failed: ' . $result['msg'])); exit;
-        }
-        // The posted service was required client-side but never enforced
-        // here before — a missing/invalid value silently fell back to this
-        // niche's first service with no indication. Now it still falls back
-        // (never blocks client creation over this), but says so.
-        $createdMsg = 'Client "' . $businessName . '" created';
-        if (!$serviceValid) {
-            $createdMsg .= ' — no valid service was selected, so the first page was built on "' . $firstService . '" instead';
-        }
-        header('Location: pluscities_page.php?page_id=' . urlencode($result['page_id']) . '&msg=' . ($serviceValid ? 'success:' : 'warning:') . urlencode($createdMsg)); exit;
+    $picks = pluscities_validate_block_picks(
+        $niche,
+        (array) ($_POST['city_block_picks'] ?? []),
+        (array) ($_POST['service_block_picks'] ?? [])
+    );
+    $cityPicks    = $picks['city']    ?: array_slice($niche['city_blocks'] ?? [], 0, 6);
+    $servicePicks = $picks['service'] ?: array_slice($niche['service_blocks'] ?? [], 0, 4);
+    $result = pluscities_create_page($clientId, $cities[0], $validServices[0], $cityPicks, $servicePicks, $actor);
+    if (!$result['ok']) {
+        header('Location: pluscities_clients.php?msg=warning:' . urlencode('Client created, but the first page failed: ' . $result['msg'])); exit;
     }
-
-    header('Location: pluscities_clients.php?msg=success:' . urlencode('Client "' . $businessName . '" created (no services on this niche yet — add a page manually)'));
-    exit;
+    header('Location: pluscities_page.php?page_id=' . urlencode($result['page_id']) . '&msg=success:' . urlencode('Client "' . $businessName . '" created')); exit;
 }
 
 if ($action === 'delete') {
