@@ -213,6 +213,7 @@ if ($downloadAgencyId): ?>
 <input type="hidden" name="city" value="<?= h($filterCity) ?>">
 <input type="hidden" name="service" value="<?= h($filterService) ?>">
 <div class="pc-bulk-bar">
+    <button type="submit" name="action" value="validate" class="btn-sm-outline">Validate selected</button>
     <button type="submit" name="action" value="approve" class="btn-sm-outline">Approve selected</button>
     <button type="submit" name="action" value="publish" class="btn-open">Publish selected</button>
     <button type="submit" name="action" value="unpublish" class="btn-sm-danger" onclick="return confirm('Unpublish all selected pages? They will stop showing on their live sites immediately.');">Unpublish selected</button>

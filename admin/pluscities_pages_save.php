@@ -58,7 +58,13 @@ foreach ($pageIds as $pageId) {
     // participate in the bulk action, same as it wouldn't appear as a row.
     if (!$clientId || !pluscities_actor_can_access_client($clientId)) continue;
 
-    if ($action === 'approve') {
+    if ($action === 'validate') {
+        // Always "succeeds" (ran), same as the single-page Validate button —
+        // a failing check isn't an error in the ACTION, it's the real
+        // content state the dots show afterward.
+        pluscities_run_validator($pageId);
+        $okCount++;
+    } elseif ($action === 'approve') {
         // Was missing the actor's role, fixed 2026-11-24 — meant bulk
         // approve silently skipped the "Agency Editor needs an Agency Admin"
         // gate that the single-page Approve button already respects.
