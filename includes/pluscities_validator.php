@@ -306,10 +306,8 @@ function pluscities_check_quotes(array $blocks, PDO $db): array
     return ['check' => 'quotes', 'result' => 'pass', 'detail' => ''];
 }
 
-/** Stale facts: any fact_id a block cites must still be active (or pending —
- *  auto-researched but not yet confirmed, see pluscities_check_pending_facts()
- *  below, which surfaces that state separately) — a card expiring/flagged/
- *  rejected after a page was built is what this actually guards against. */
+/** Stale facts: any fact_id a block cites must still be active — a card
+ *  expiring/flagged/rejected after a page was built flags it for refresh. */
 function pluscities_check_stale_facts(array $blocks, PDO $db): array
 {
     $allFactIds = [];
@@ -320,39 +318,12 @@ function pluscities_check_stale_facts(array $blocks, PDO $db): array
     $st = $db->prepare("SELECT id, status FROM fact_cards WHERE id IN ($placeholders)");
     $st->execute(array_values(array_unique($allFactIds)));
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $fc) {
-        if (!in_array($fc['status'], ['active', 'pending'], true)) {
+        if ($fc['status'] !== 'active') {
             return ['check' => 'stale_facts', 'result' => 'fail',
                 'detail' => 'Fact ' . $fc['id'] . ' is now "' . $fc['status'] . '" — needs re-research before this page should rely on it.'];
         }
     }
     return ['check' => 'stale_facts', 'result' => 'pass', 'detail' => ''];
-}
-
-/**
- * Pending facts: visible, never blocking (explicit design decision — gating
- * approval on this would recreate the exact "pages silently skipped"
- * problem the auto-research trigger exists to fix). Always returns 'pass' —
- * pluscities_validation_all_pass() only blocks on non-'pass' results, and
- * the admin page screen already renders a 'pass' result's detail text as a
- * visible line, so this needs no new UI, just an honest note for whoever is
- * about to approve this page.
- */
-function pluscities_check_pending_facts(array $blocks, PDO $db): array
-{
-    $allFactIds = [];
-    foreach ($blocks as $b) $allFactIds = array_merge($allFactIds, json_decode($b['fact_ids'] ?? '[]', true) ?: []);
-    if (!$allFactIds) return ['check' => 'pending_facts', 'result' => 'pass', 'detail' => ''];
-
-    $placeholders = implode(',', array_fill(0, count($allFactIds), '?'));
-    $st = $db->prepare("SELECT id, topic, source_url, status FROM fact_cards WHERE id IN ($placeholders) AND status = 'pending'");
-    $st->execute(array_values(array_unique($allFactIds)));
-    $pending = $st->fetchAll(PDO::FETCH_ASSOC);
-    if (!$pending) return ['check' => 'pending_facts', 'result' => 'pass', 'detail' => ''];
-
-    $named = array_map(fn($fc) => $fc['topic'] . ' (' . $fc['source_url'] . ')', $pending);
-    return ['check' => 'pending_facts', 'result' => 'pass',
-        'detail' => count($pending) . ' research fact(s) were auto-sourced and have not been confirmed yet: '
-            . implode(', ', $named) . '. Still safe to approve — approving this page confirms them.'];
 }
 
 /** Cannibalization: more than one page for the same client targeting the
@@ -495,7 +466,6 @@ function pluscities_run_validator(string $page_id): array
         pluscities_check_invented_reviews($blocks, $client, $page['city_id']),
         pluscities_check_quotes($blocks, $db),
         pluscities_check_stale_facts($blocks, $db),
-        pluscities_check_pending_facts($blocks, $db),
         pluscities_check_cannibalization($page, $db),
         pluscities_check_faq($blocks),
         pluscities_check_items($blocks),

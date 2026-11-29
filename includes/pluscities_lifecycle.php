@@ -488,14 +488,24 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
 
     // Driver-authoritative resolution (docs/pluscities-niche-to-page-
     // architecture.md) — for a service with a real drivers[] list, this is
-    // the hard gate AND the authority on which city blocks the page gets.
-    // A LEGACY service (no drivers[] authored) gets $driverPlan['legacy'] =
-    // true and changes nothing below; every niche/service that hasn't
-    // opted in behaves byte-identically to before this function existed.
+    // the authority on which city blocks the page gets. A LEGACY service (no
+    // drivers[] authored) gets $driverPlan['legacy'] = true and changes
+    // nothing below; every niche/service that hasn't opted in behaves
+    // byte-identically to before this function existed.
+    //
+    // The ≥3-qualifying-drivers REFUSAL that used to live here was removed
+    // 2026-11-29 (real-world finding: it was throwing away pages that had
+    // solid, reliably-sourced dataset content — climate/soil/house-age,
+    // structured government APIs with near-universal coverage — just
+    // because 1-2 of the much flakier live-search research topics
+    // (permits/hoa/seasons/hazards/neighborhoods/utilities) didn't pan out
+    // for that city. A real bulk build skipped 7 of 10 pages this way even
+    // after auto-research was added; the gate itself, not research quality,
+    // was the actual bottleneck. $driverPlan['ok']/['msg'] are kept and
+    // still computed for transparency (surfaced as an informational note,
+    // never a block — see includes/pluscities_bulk_pages_cli.php), the
+    // page is simply never refused outright for falling short of it.
     $driverPlan = pluscities_resolve_page_drivers($client['niche_id'] ?? '', $service_key, $city_id);
-    if (!$driverPlan['legacy'] && !$driverPlan['ok']) {
-        return ['ok' => false, 'msg' => $driverPlan['msg'], 'page_id' => null];
-    }
     if (!$driverPlan['legacy']) {
         // The caller's $city_block_picks argument is overridden, not merged —
         // the driver list is authoritative, per the product decision this
@@ -693,7 +703,12 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
 
     pluscities_touch_page($pageId);
     pluscities_log_event($actor, 'create_page', 'page:' . $pageId, '');
-    return ['ok' => true, 'msg' => '', 'page_id' => $pageId];
+    // Informational only (never a reason this page was refused — see this
+    // function's own driver-resolution comment above): lets a bulk-build
+    // results list still show "built, but only found 1 of 3 local drivers"
+    // alongside a real 'ok' status, instead of the old hard skip.
+    $driverNote = (!$driverPlan['legacy'] && !$driverPlan['ok']) ? $driverPlan['msg'] : '';
+    return ['ok' => true, 'msg' => '', 'page_id' => $pageId, 'driver_note' => $driverNote];
 }
 
 /**
@@ -1153,24 +1168,6 @@ function pluscities_approve_page(string $page_id, string $actor, string $actor_r
     $nextStage = !empty($client['requires_client_approval']) ? 'pending_client_review' : 'approved';
     $db->prepare('UPDATE pages SET status = CASE WHEN status = "draft" THEN "approved" ELSE status END, approval_stage = ? WHERE page_id = ?')
        ->execute([$nextStage, $page_id]);
-
-    // Approving a page is also confirming whatever auto-researched facts it
-    // depends on (pluscities_check_pending_facts() surfaced them above, as
-    // part of the validation this approval just passed) — one review, one
-    // click. A city+topic card is shared across every page that uses it, so
-    // this also confirms it for any other service's page in the same city.
-    $blockStmt = $db->prepare('SELECT fact_ids FROM blocks WHERE page_id = ?');
-    $blockStmt->execute([$page_id]);
-    $factIds = [];
-    foreach ($blockStmt->fetchAll(PDO::FETCH_ASSOC) as $b) {
-        $factIds = array_merge($factIds, json_decode($b['fact_ids'] ?? '[]', true) ?: []);
-    }
-    $factIds = array_values(array_unique($factIds));
-    if ($factIds) {
-        $placeholders = implode(',', array_fill(0, count($factIds), '?'));
-        $db->prepare("UPDATE fact_cards SET status = 'active' WHERE id IN ($placeholders) AND status = 'pending'")
-           ->execute($factIds);
-    }
 
     pluscities_log_event($actor, 'approve_page', 'page:' . $page_id, $nextStage === 'pending_client_review' ? 'sent to client for review' : '');
     return ['ok' => true, 'msg' => '', 'stage' => $nextStage];

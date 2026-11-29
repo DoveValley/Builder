@@ -2329,7 +2329,7 @@ Roadmap: checked directly — no pipeline step, role, or family/pool data change
 `niche_blueprints/foundation-repair.json` (all 10 services' `photo`/`chosen_visual_drivers`),
 `docs/pluscities-niche-to-page-architecture.md`, `docs/pluscities-building-a-niche-blueprint.md`.
 
-## UC52, 2026-11-29 — automatic research-backed fact discovery: `pluscities_research_run()` goes from zero callers to a real auto-trigger — ✅ PASS
+## UC52, 2026-11-29 — automatic research-backed fact discovery: `pluscities_research_run()` goes from zero callers to a real auto-trigger — ✅ PASS at the time, ⚠️ REVERTED same day — see UC53
 
 Sparked by a real bulk build (all 10 `foundation-repair` services, Southlake, TX) skipping 7 of 10 pages
 for missing research topics — the actual root cause traced back further than "Southlake specifically":
@@ -2381,3 +2381,53 @@ screen), `admin/lpc_admin_layout.php` (nav entry), `config.php` (new `PLUSCITIES
 constant), `includes/functions.php` (new requires). Note: `pluscities_research_catalog.json` itself
 doesn't exist on disk yet — the defaults built into `pluscities_research_catalog()` are what's live today;
 the file is only created if someone hand-edits a topic's recipe later.
+
+## UC53, 2026-11-29 — UC52's auto-research trigger reverted after real production testing; the actual fix (dropping the hard driver-count gate) kept — ✅ PASS
+
+A second real bulk build (client `test6`, all 10 `foundation-repair` services for Southlake, TX again)
+exposed what UC52's own live testing had only hinted at: the auto-research trigger averaged ~85 seconds
+per page, because every missing research topic blocked that page's creation on a live web search + page
+fetch + AI citation call, sometimes two topics deep on one page (`french-drain-installation` needed both
+`permits` and `hazards`). Scott killed the job partway through and called it: "we spent lots of time and
+clogged money today and have not ended up with very much" — the same pattern as money already spent
+before on live per-city research, without it working at production scale.
+
+Decided, in discussion, to split what UC52 shipped into two pieces rather than keep or discard it whole:
+- **Reverted entirely**: the SERP source finder (`infra_serp_find_sources`/`infra_serp_resolve_redirect`),
+  the auto-research orchestrator (`pluscities_fact_card_ensure`), the `pending` fact-card status and its
+  validator line/approval auto-confirm, the Research Catalog admin screen + nav entry, the niche-checklist
+  item, the config constant and extra `functions.php` requires. `pluscities_driver_has_real_data()`'s
+  research branch is back to a plain, instant `pluscities_fact_card_get_active()` check — confirmed live,
+  0.001s, zero network calls.
+- **Kept, because it's independently correct and unrelated to why today hurt**: dropping the `≥3
+  qualifying drivers` hard refusal in `pluscities_create_page()`. A page now builds with whatever real
+  local-data drivers qualify (even zero), with the shortfall surfaced only as an informational
+  `driver_note` on an otherwise-successful build — never a skip. This is the thing that actually fixes
+  the original Southlake complaint: a page with 2 of 3 real local-data drivers no longer gets thrown away
+  for the 1 it's missing.
+
+**A real, separate, important finding along the way, unrelated to either gate or research**: checking
+`test6`'s actual rendered pages (not just whether they built) found that every text block on even the
+best-case page (`foundation-repair`, all 3 drivers qualifying) cites zero facts — the real local chart
+data (e.g. a genuine $957,500 median home value for Southlake) never makes it into a single written
+sentence anywhere on the page. Traced to original, intentional design from 2026-11-21 (Phase 2, spine
+blocks): Hero/Overview are hardcoded to receive client-profile facts only, never fact cards. Not a
+regression from today or this revert — a pre-existing gap, explicitly left open for its own future
+session, not addressed here.
+
+Verified post-revert on two real production bulk builds: `test6` (completed to 7 of 10 before being used
+for the diagram/fact-citation investigation) and `test7` (3 of 3, clean run, ~20 sec/page, no kill
+needed) — both confirm build speed is back to normal and the gate-drop holds. `test6`/`test7`'s pages
+were also taken through the real validate → approve → publish → live-site-sync path (paired with the
+real demo site `demo-foundationrepairco.q111.xyz`), confirming the full lifecycle still works end-to-end
+after the revert, not just that pages exist in the database.
+
+**Artifacts**: same files UC52 listed, each reverted to their pre-UC52 state; `includes/pluscities_
+lifecycle.php` additionally keeps the new gate-drop + `driver_note` (not reverted);
+`includes/pluscities_bulk_pages_cli.php` and `admin/pluscities_bulk_progress.php` keep their gate-drop
+changes (always calls `pluscities_create_page()`, shows `driver_note` on an `ok` row). Docs re-synced
+same session: this file, `docs/pluscities-niche-to-page-architecture.md` (addendum marked reverted),
+`docs/pluscities-system-reference.md` (§2.3k marked reverted), `docs/pluscities-users.md` (Research
+Catalog mentions removed), `docs/pluscities-building-a-niche-blueprint.md` (10th-checklist-item note
+removed), `docs/pluscities-flow-diagrams.md` (auto-research step note removed), and the Roadmap tab's
+"Known gaps" row reverted to its pre-UC52 wording.

@@ -91,7 +91,11 @@ lpc_admin_open('pluscities_clients', 'Building Pages');
         stateEl.textContent = label;
         resultsEl.innerHTML = (s.results || []).map(function(r) {
             var pillClass = r.status === 'ok' ? 'pc-bulk-pill-ok' : 'pc-bulk-pill-failed';
-            var text = r.city_id + ' × ' + r.service_key + (r.status !== 'ok' && r.msg ? ' — ' + r.msg : '');
+            // An 'ok' row can still carry an informational note (e.g. "only found 1 of 3 local
+            // drivers") since the hard skip-on-shortfall gate was removed 2026-11-29 — visible,
+            // never a reason this pill is red, same "visible but not blocking" pattern as the
+            // page-approval screen's pending-facts note.
+            var text = r.city_id + ' × ' + r.service_key + (r.msg ? ' — ' + r.msg : '');
             return '<div class="pc-bulk-row"><span>' + text.replace(/</g, '&lt;') + '</span>'
                  + '<span class="pc-bulk-pill ' + pillClass + '">' + r.status + '</span></div>';
         }).join('');

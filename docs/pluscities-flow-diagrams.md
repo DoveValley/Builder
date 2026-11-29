@@ -161,20 +161,20 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
   with a real drivers[] list, step (c) above is NOT a free agency pick — pluscities_resolve_page_
   drivers() (same file) walks the service's driver list, checks each against real per-city data via
   the new driver library (includes/pluscities_driver_library.php), and OVERRIDES the city-block picks
-  with only the qualifying ones. Fewer than 3 qualifying → pluscities_create_page() refuses outright,
-  no row written. Step (b)'s always-on merge also now degrades (skips a block with no real data for
+  with only the qualifying ones. UPDATE 2026-11-29: fewer than 3 qualifying no longer refuses the page
+  outright — the old hard gate was dropped after a real production bulk build showed it throwing away
+  pages with solid dataset content over 1-2 flakier topics; the page now builds with whatever real
+  drivers qualify (even zero), with the shortfall surfaced as an informational driver_note on an
+  otherwise-'ok' result, never a skip. Step (b)'s always-on merge also now degrades (skips a block with no real data for
   this city) and, for a non-main service, trims to just the single highest-priority surviving entry
   from each list. A service with an EMPTY drivers[] (every niche except foundation-repair, and 7 of
   its own 10 services) is untouched — this whole paragraph is a no-op for it.
 
-  UPDATE 2026-11-29 (docs/pluscities-niche-to-page-architecture.md's research-automation addendum):
-  "checks each against real per-city data" no longer just reads — for a research-type driver
-  (permits/hoa/seasons/hazards/neighborhoods/utilities) with nothing on file yet for this city,
-  pluscities_driver_has_real_data() now tries to auto-research it live (SERP search → fetch → cite,
-  pluscities_fact_card_ensure()) before giving up. A found fact is used immediately (status=pending,
-  not yet human-confirmed) so the page still builds; a failed search/fetch/citation attempt still
-  falls through to the original "missing" outcome above, unchanged. Real network calls now happen
-  inside what used to be a pure DB read — first-time-per-city cost, not per-page.
+  (An auto-research trigger was built and tested here the same day — "checks each against real per-city
+  data" briefly became a live SERP search + fetch + AI citation call for a missing research-type driver
+  — then fully reverted after a real bulk build showed it averaging ~85 sec/page. pluscities_driver_
+  has_real_data()'s research branch is back to the plain DB read described above; see docs/pluscities-
+  niche-to-page-architecture.md's research-automation addendum for the full account.)
                               │
                               ▼
 STEP 7 — CONTENT GENERATION, per block

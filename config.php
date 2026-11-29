@@ -166,11 +166,6 @@ define('PLUSCITIES_CLIENTS_DIR', BASE_DIR . '/pluscities_clients/');
 // and how long the WP plugin's cache lives (previously hardcoded to never
 // expire, which is exactly why cancellation couldn't work before).
 define('PLUSCITIES_PLATFORM_SETTINGS_FILE', BASE_DIR . '/pluscities_platform_settings.json');
-// Panel-editable search recipe (query template + claim hint) per research
-// topic — same flat-JSON-with-defaults shape as the platform settings file
-// above. Lets the auto-research trigger (includes/pluscities_research.php)
-// be tuned from admin/pluscities_research_catalog.php without a code change.
-define('PLUSCITIES_RESEARCH_CATALOG_FILE', BASE_DIR . '/pluscities_research_catalog.json');
 // API keys live outside the client JSON on purpose — same reasoning as the
 // old engine's clients/*/secrets/ and client_agencies_secrets/: a plaintext
 // secret has no business in version control even though the client record

@@ -474,36 +474,6 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'pass', 'detail' => count($driverServices) . ' of ' . count($n['services']) . ' services have drivers, all valid.'];
     }
 
-    // Research automation wired: for every research-type driver key this
-    // niche's services actually use, is the global search-recipe catalog
-    // (includes/pluscities_research.php's pluscities_research_catalog(), the
-    // thing pluscities_fact_card_ensure() reads) actually filled in? A niche
-    // author can't fix a missing recipe themselves — it's shared, global
-    // data, not per-niche — so this is a warn naming the exact gap, never a
-    // fail. See docs/pluscities-niche-to-page-architecture.md's research-
-    // automation addendum.
-    $driverLib = pluscities_driver_library();
-    $catalog = pluscities_research_catalog();
-    $usedResearchTopics = [];
-    foreach ($n['services'] as $svc) {
-        foreach (($svc['drivers'] ?? []) as $d) {
-            $row = $driverLib[$d['key'] ?? ''] ?? null;
-            if ($row && ($row['source']['type'] ?? '') === 'research') {
-                $usedResearchTopics[$row['source']['topic']] = true;
-            }
-        }
-    }
-    $unwiredTopics = array_filter(array_keys($usedResearchTopics), fn($t) => empty($catalog[$t]['query_template']));
-    if (!$usedResearchTopics) {
-        $items[] = ['id' => 'research_automation', 'label' => 'Research automation wired', 'status' => 'pass',
-            'detail' => 'N/A — no research-type drivers used by this niche yet.'];
-    } elseif ($unwiredTopics) {
-        $items[] = ['id' => 'research_automation', 'label' => 'Research automation wired', 'status' => 'warn',
-            'detail' => 'This niche depends on research topic(s) with no search recipe yet: ' . implode(', ', $unwiredTopics) . ' (platform-wide config — see Research Catalog).'];
-    } else {
-        $items[] = ['id' => 'research_automation', 'label' => 'Research automation wired', 'status' => 'pass',
-            'detail' => count($usedResearchTopics) . ' research topic(s) used, all wired for auto-research.'];
-    }
 
     $noKeyword = array_filter($n['services'], fn($s) => empty($s['primary_keyword_data']));
     if (!$n['services']) {

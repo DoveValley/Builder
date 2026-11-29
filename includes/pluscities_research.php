@@ -116,74 +116,6 @@ function pluscities_fact_card_get_active(string $scope, string $scope_key, strin
     return array_map('pluscities_fact_card_row_decode', $st->fetchAll(PDO::FETCH_ASSOC));
 }
 
-/**
- * Same as above but also accepts "pending" — a card the auto-research trigger
- * (pluscities_fact_card_ensure() below) found and cited but a human hasn't
- * confirmed yet via page approval (pluscities_approve_page()). Used wherever
- * "is there already something usable here, so we don't re-research" matters
- * more than "has a human signed off on it yet" — i.e. inside
- * pluscities_driver_has_real_data(), never for deciding whether to publish.
- */
-function pluscities_fact_card_get_any(string $scope, string $scope_key, string $topic): array
-{
-    $st = pluscities_db()->prepare(
-        'SELECT * FROM fact_cards WHERE scope = ? AND scope_key = ? AND topic = ? AND status IN ("active", "pending")'
-    );
-    $st->execute([$scope, $scope_key, $topic]);
-    return array_map('pluscities_fact_card_row_decode', $st->fetchAll(PDO::FETCH_ASSOC));
-}
-
-/**
- * Panel-editable search recipe per research topic (admin/pluscities_research_
- * catalog.php) — same flat-JSON-with-defaults shape as pluscities_platform_
- * settings() (includes/pluscities_lifecycle.php), so it works out of the box
- * even before anyone has ever opened that screen. query_template supports
- * {city}/{state} tokens, substituted via pluscities_split_city_state().
- */
-function pluscities_research_catalog(): array
-{
-    // Quoted city name, no `site:` operator — confirmed live 2026-11-29 that
-    // `site:*.gov` is not valid Google syntax (Google's `site:` only matches
-    // an exact domain, not a TLD wildcard) and measurably hurt relevance,
-    // surfacing unrelated same-state cities' .gov pages over the real city's
-    // own site. A quoted exact-phrase city name ranks the real city's own
-    // page far more reliably; infra_serp_official_domain_score() handles
-    // preferring official-looking domains among what comes back.
-    $defaults = [
-        'permits' => [
-            'query_template' => '"{city}, {state}" building permit requirements',
-            'claim_hint' => 'What permits or inspections are required for home repair/construction work in this city?',
-        ],
-        'hoa' => [
-            'query_template' => '"{city}, {state}" homeowners association rules',
-            'claim_hint' => 'How common are HOAs in this city, and what do they typically require of homeowners?',
-        ],
-        'seasons' => [
-            'query_template' => '"{city}, {state}" seasonal weather patterns',
-            'claim_hint' => 'What seasonal weather patterns affect homes in this city throughout the year?',
-        ],
-        'hazards' => [
-            'query_template' => '"{city}, {state}" natural hazards flood wildfire risk',
-            'claim_hint' => 'What natural hazards (flooding, wildfire, severe storms, etc.) affect this city?',
-        ],
-        'neighborhoods' => [
-            'query_template' => '"{city}, {state}" neighborhoods list',
-            'claim_hint' => 'What are the named neighborhoods or districts within this city?',
-        ],
-        'utilities' => [
-            'query_template' => '"{city}, {state}" water electric utility provider',
-            'claim_hint' => 'Who provides water, electric, or other utilities in this city?',
-        ],
-    ];
-    if (!file_exists(PLUSCITIES_RESEARCH_CATALOG_FILE)) return $defaults;
-    $saved = json_decode((string) file_get_contents(PLUSCITIES_RESEARCH_CATALOG_FILE), true);
-    if (!is_array($saved)) return $defaults;
-    foreach ($saved as $topic => $entry) {
-        $defaults[$topic] = array_merge($defaults[$topic] ?? ['query_template' => '', 'claim_hint' => ''], $entry);
-    }
-    return $defaults;
-}
-
 function pluscities_fact_card_row_decode(array $row): array
 {
     $row['value'] = json_decode($row['value_json'] ?? '', true);
@@ -225,7 +157,7 @@ function pluscities_extract_pdf_text(string $pdfBytes, string $sourceUrl): array
  *
  * @return array{ok:bool,msg:string,card:?array}
  */
-function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint, string $status = 'active'): array
+function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint): array
 {
     // infra_http() is built for JSON APIs and doesn't follow redirects — real
     // city/county sites redirect their own pages often enough that one hop
@@ -301,7 +233,7 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         'id' => $id, 'scope' => $scope, 'scope_key' => $scope_key, 'topic' => $topic,
         'claim' => (string) $json['claim'], 'value' => $json['value'] ?? [],
         'source_url' => $sourceUrl, 'source_title' => $sourceTitle, 'quote' => $quote,
-        'checked_at' => $checkedAt, 'expires_at' => $expiresAt, 'status' => $status,
+        'checked_at' => $checkedAt, 'expires_at' => $expiresAt, 'status' => 'active',
     ];
     pluscities_db()->prepare(
         'INSERT INTO fact_cards (id, scope, scope_key, topic, claim, value_json, source_url, source_title,
@@ -323,53 +255,3 @@ function pluscities_fact_card_deactivate(string $card_id, string $reason): void
     pluscities_db()->prepare('UPDATE fact_cards SET status = ? WHERE id = ?')->execute([$reason, $card_id]);
 }
 
-/**
- * The auto-research orchestrator: "make sure a usable fact card exists for
- * this city+topic, researching it live right now if it doesn't." Called from
- * pluscities_driver_has_real_data() (includes/pluscities_driver_library.php)
- * so every page-build path benefits (bulk wizard and the single Add Page
- * flow both resolve through that one function already) — also directly
- * callable from the admin panel's "Run research now" action
- * (admin/pluscities_research_catalog.php) for manual, on-demand use.
- *
- * Every failure path returns null and changes nothing — identical to the
- * silent-skip behavior that existed before this function did. This never
- * makes the worst case worse than it already was; it only turns some of
- * those skips into real, cited, pending fact cards.
- */
-function pluscities_fact_card_ensure(string $city_id, string $topic, string $queryTemplate, string $claimHint): ?array
-{
-    $existing = pluscities_fact_card_get_any('city', $city_id, $topic);
-    if ($existing) return $existing[0];
-
-    if (!function_exists('infra_kw_has_creds') || !infra_kw_has_creds('dataforseo')) return null;
-    if (trim($queryTemplate) === '') return null;
-
-    $cityRow = function_exists('infra_city_get') ? infra_city_get($city_id) : null;
-    $cityName = $cityRow['city'] ?? $city_id;
-    $stateAbbr = $cityRow['ss'] ?? '';
-    $query = strtr($queryTemplate, ['{city}' => $cityName, '{state}' => $stateAbbr]);
-
-    $creds = infra_kw_provider('dataforseo');
-    $candidates = infra_serp_find_sources($creds, $query, $cityName, 5);
-
-    // Confirmed live 2026-11-29: without an explicit city check, the writer
-    // prompt can be satisfied by a real, well-written page about the WRONG
-    // city (e.g. a nearby same-state city's own permit guidelines) and never
-    // notice, since nothing in the original claim_hint asked it to verify
-    // place. Naming the real city/state directly in the hint turns "does
-    // this page support a claim" into "does this page support a claim about
-    // THIS city" — same existing refusal path (pluscities_research_run()'s
-    // "found: false" handling), just given something concrete to check.
-    $placeCheckedHint = $claimHint . " This must specifically be about $cityName"
-        . ($stateAbbr !== '' ? ", $stateAbbr" : '') . " — if the page is actually about a different city or "
-        . "county, treat it as not supporting a claim here.";
-
-    foreach ($candidates as $candidate) {
-        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
-        if ($resolvedUrl === null) continue;
-        $res = pluscities_research_run('city', $city_id, $topic, $resolvedUrl, $placeCheckedHint, 'pending');
-        if ($res['ok']) return $res['card'];
-    }
-    return null; // every candidate failed to resolve or didn't support a clear claim — same as today's skip
-}

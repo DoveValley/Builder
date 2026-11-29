@@ -807,27 +807,21 @@ photos and diagram-choice review then promoted from a soft "never fails" tracker
 requirement in the Build Checklist (driver *adoption* itself stays optional) — `foundation-repair` is now
 9 of 9 pass; `hvac` correctly shows a hard fail on missing photos regardless of its own driver adoption.
 
-### 2.3k Automatic research-backed fact discovery, 2026-11-29
+### 2.3k Automatic research-backed fact discovery — BUILT, PRODUCTION-TESTED, REVERTED same day, 2026-11-29
 
-A real bulk build (all 10 `foundation-repair` services, Southlake, TX) skipped 7 of 10 pages for missing
-research topics — the real root cause was more severe than one city: `pluscities_research_run()` (fetch
-a real URL, extract one cited claim) had **zero callers anywhere**, so no research-type driver
-(`permits`/`hoa`/`seasons`/`hazards`/`neighborhoods`/`utilities`) could ever get real data for a city that
-hadn't had a fact card hand-written already. `pluscities_driver_has_real_data()` — the one function both
-the bulk wizard and single Add Page flow already resolve through — now auto-researches a missing
-research-type driver live instead of just reporting it missing: a new global search-recipe catalog
-(`pluscities_research_catalog()`), a SERP-backed source finder
-(`infra_serp_find_sources()`/`infra_serp_resolve_redirect()`, `admin/infra/lib/serp.php`), and an
-orchestrator (`pluscities_fact_card_ensure()`) that tries real candidate sources, fetches, and cites. A
-new `fact_cards.status = 'pending'` (vs. `active`) is used immediately so the page still builds, surfaced
-as a visible-never-blocking validator line on the page-approval screen that already gates publish —
-approving a page confirms its own pending facts in the same action, no new review screen. New admin
-screen `admin/pluscities_research_catalog.php` (`super_admin` only, "Build Tools" nav) — read-only on the
-6 search recipes themselves (direct instruction: skip a full edit UI for rarely-touched, syntax-heavy
-platform config) plus a manual "Run research now" trigger. New Niche Build Checklist item, "Research
-automation wired" (`warn`, never `fail` — niche authors can't fix shared catalog data themselves). Full
-design + 3 real bugs found via live testing (Google's click-tracking redirect wrapper, a wrong
-`.gov`-preferred domain heuristic, a wrong-city citation risk): `docs/pluscities-niche-to-page-
+Built to close a real gap (`pluscities_research_run()` had zero callers anywhere, so no research-type
+driver could ever get real data without a hand-written fact card) — then reverted the same day after a
+second real bulk build (`test6`, 10 pages) showed it averaging ~85 seconds/page, each missing topic
+blocking that page on a live web search + fetch + AI citation call. Ties page-build speed to live search
+reliability, which isn't acceptable. Fully removed: the SERP source finder, the auto-research
+orchestrator, the `pending` fact-card status and its validator/approval plumbing, the Research Catalog
+admin screen, the niche-checklist item. `pluscities_driver_has_real_data()`'s research branch is back to
+a plain `pluscities_fact_card_get_active()` check, same as before any of this existed. **What was kept,
+and is the actual fix**: dropping the `≥3 qualifying drivers` hard refusal in `pluscities_create_page()`
+— a page now builds with whatever real local-data drivers qualify instead of being thrown away outright,
+with the shortfall shown only as an informational note. Confirmed in production on two bulk builds after
+the revert (`test6`, `test7`) — back to ~20 sec/page, pages no longer vanish for falling short. Full
+account, including the 3 real bugs found along the way before reverting: `docs/pluscities-niche-to-page-
 architecture.md`'s research-automation addendum.
 
 ### 2.4 Block `content_json` shapes, by classification
@@ -1445,14 +1439,10 @@ Honest numbers, not aspirational ones:
   - `reviews_from_city` is spec'd to default-lock (protecting a real client review from accidental AI
     overwrite); shipped code does not lock it by default.
   - `fact_cards.status` values `stale`/`rejected` are schema- and spec-documented, but the only function
-    that can set them (`pluscities_fact_card_deactivate()`) still has zero call sites. **Update,
-    2026-11-29**: a real third status, `pending`, is now live — `pluscities_research_run()` itself had
-    **zero callers anywhere** (a more severe version of this same pattern: a real bulk build silently
-    skipped 7 of 10 pages for a new city because nothing had ever actually triggered research) until the
-    new auto-research trigger (`pluscities_fact_card_ensure()`, see `docs/pluscities-niche-to-page-
-    architecture.md`'s research-automation addendum) started calling it live. A `pending` card is used
-    immediately and confirmed to `active` the moment a page citing it gets approved — `stale`/`rejected`
-    remain genuinely unused.
+    that can set them (`pluscities_fact_card_deactivate()`) has zero call sites — every live row is
+    `active` in practice. (A real third status, `pending`, briefly existed 2026-11-29 as part of an
+    auto-research trigger — built, production-tested, and fully reverted the same day; see §2.3k. No
+    `pending` rows exist anymore.)
   - ~~No admin UI path exists to correct a single FAQ answer~~ (found 2026-11-23, UC9; **fixed
     2026-11-23**): `admin/pluscities_page.php` now renders a per-question editor for FAQ blocks (one
     question input + one answer textarea per entry) instead of a disabled generic Save button; a new

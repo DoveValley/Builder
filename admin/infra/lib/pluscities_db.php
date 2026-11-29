@@ -44,7 +44,7 @@ function pluscities_db(): PDO
         quote       TEXT DEFAULT "",
         checked_at  TEXT DEFAULT "",
         expires_at  TEXT DEFAULT "",
-        status      TEXT DEFAULT "active"   -- active | pending | stale | rejected
+        status      TEXT DEFAULT "active"   -- active | stale | rejected
     )');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_fact_cards_lookup
         ON fact_cards(scope, scope_key, topic, status)');

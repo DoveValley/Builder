@@ -96,21 +96,7 @@ function pluscities_driver_has_real_data(string $driver_key, string $city_id, st
         return (bool) pluscities_dataset_get($city_id, $provider);
     }
 
-    // Research-type driver: an active OR pending card already answers this
-    // (pending = auto-researched but not yet confirmed via page approval —
-    // still usable to build the page, see docs/pluscities-niche-to-page-
-    // architecture.md's research-automation addendum). If nothing exists yet
-    // at all, try to auto-research it live right now rather than skipping —
-    // the one change that fixes every page-build path at once, since both
-    // the bulk wizard and the single Add Page flow already resolve through
-    // this function. Every failure inside pluscities_fact_card_ensure()
-    // degrades to null, i.e. the exact same skip behavior as before this
-    // existed.
-    $topic = $row['source']['topic'];
-    if (pluscities_fact_card_get_any('city', $city_id, $topic)) return true;
-    $entry = pluscities_research_catalog()[$topic] ?? null;
-    if (empty($entry['query_template'])) return false; // not wired for automation yet — same as today
-    return pluscities_fact_card_ensure($city_id, $topic, $entry['query_template'], $entry['claim_hint'] ?? '') !== null;
+    return (bool) pluscities_fact_card_get_active('city', $city_id, $row['source']['topic']);
 }
 
 /**
