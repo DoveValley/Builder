@@ -1,11 +1,65 @@
 <?php
-/** admin/pluscities_clients_save.php — save handler for admin/pluscities_clients.php. */
+/**
+ * admin/pluscities_clients_save.php — save handler for admin/pluscities_clients.php.
+ *
+ *   - GET  action=search_cities: read-only city-picker lookup for the New Client
+ *     wizard's Step 3 (type-ahead search, or a blank query + a real state for
+ *     "add top N by population") — no CSRF needed, same reasoning the Sales
+ *     tool's own city-picker GETs already use (admin/sales_launch.php).
+ *   - GET  action=cities_near: the N nearest cities to a given lat/lng — the
+ *     "pick an anchor, see what's around it" round-trip, same pattern.
+ *   - GET  action=get_api_key: returns one client's real delivery-plugin API
+ *     key (PLUSCITIES_CLIENTS_SECRETS_DIR), for the Overview tab's "API Key"
+ *     popup — gated by pluscities_actor_can_access_client(), not just auth,
+ *     since this one actually returns a secret rather than reference data.
+ *   - POST (everything else below): the real save handler, unchanged.
+ *
+ * Both GET actions call the real shared city-lookup functions in
+ * admin/infra/lib/cities.php — the exact same ones the Sales tool's picker
+ * uses, not a second copy (see that file's own docblock, 2026-11-28).
+ */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 
 if (!lpc_actor_is_authenticated() || lpc_current_actor_role() === 'end_client') {
     header('Location: login.php'); exit;
 }
+
+if (($_GET['action'] ?? '') === 'search_cities') {
+    require_once __DIR__ . '/infra/lib/cities.php';
+    header('Content-Type: application/json');
+    $query = trim((string) ($_GET['q'] ?? ''));
+    $state = trim((string) ($_GET['state'] ?? ''));
+    $limit = max(1, min(50, (int) ($_GET['limit'] ?? 20)));
+    // A blank query + a real state is the "add top N by population" quick-add —
+    // same dual-purpose endpoint shape the Sales tool's own picker already uses.
+    echo json_encode($query === '' && strlen($state) === 2
+        ? infra_cities_top_by_population([$state], $limit)
+        : infra_cities_search($query, $state, $limit));
+    exit;
+}
+
+if (($_GET['action'] ?? '') === 'cities_near') {
+    require_once __DIR__ . '/infra/lib/cities.php';
+    header('Content-Type: application/json');
+    $lat = (float) ($_GET['lat'] ?? 0);
+    $lng = (float) ($_GET['lng'] ?? 0);
+    $limit = max(1, min(50, (int) ($_GET['limit'] ?? 10)));
+    if ($lat === 0.0 && $lng === 0.0) { echo json_encode(['error' => 'Missing anchor coordinates']); exit; }
+    echo json_encode(infra_cities_near($lat, $lng, $limit));
+    exit;
+}
+
+if (($_GET['action'] ?? '') === 'get_api_key') {
+    header('Content-Type: application/json');
+    $clientId = trim((string) ($_GET['client_id'] ?? ''));
+    if (!pluscities_actor_can_access_client($clientId)) { echo json_encode(['error' => 'Not authorized']); exit; }
+    $secretFile = PLUSCITIES_CLIENTS_SECRETS_DIR . $clientId . '.txt';
+    if (!is_file($secretFile)) { echo json_encode(['error' => 'No API key on file for this client yet']); exit; }
+    echo json_encode(['api_key' => trim((string) file_get_contents($secretFile))]);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: pluscities_clients.php'); exit; }
 
 $token = $_POST['csrf_token'] ?? '';
@@ -47,6 +101,19 @@ if ($action === 'create') {
     $niche = pluscities_niche_resolved($nicheId);
     if (!$niche) {
         header('Location: pluscities_clients.php?msg=error:Unknown+niche'); exit;
+    }
+
+    // Domain uniqueness — checked against every active client, not just this
+    // agency's, since two clients serving the same domain means whichever
+    // one's API key is configured in the WordPress plugin silently wins and
+    // the other's content never reaches it. Quarantined (deleted) clients
+    // don't count: their domain is free to reuse.
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') as $f) {
+        $existing = json_decode((string) file_get_contents($f), true);
+        if ($existing && strcasecmp(trim((string) ($existing['domain'] ?? '')), $domain) === 0) {
+            $name = $existing['identity']['business_name'] ?? $existing['client_id'];
+            header('Location: pluscities_clients.php?msg=error:' . urlencode('That domain is already used by "' . $name . '" — pick a different domain.')); exit;
+        }
     }
 
     $clientId = slugify($businessName) ?: 'client';
@@ -204,6 +271,19 @@ if ($action === 'delete') {
     $clientId = trim((string) ($_POST['client_id'] ?? ''));
     $confirmName = (string) ($_POST['confirm_name'] ?? '');
     $result = pluscities_delete_client($clientId, $confirmName, $actor);
+    header('Location: pluscities_clients.php?msg=' . ($result['ok'] ? 'success:' : 'error:') . urlencode($result['msg']));
+    exit;
+}
+
+if ($action === 'restore_client') {
+    // Platform Admin only — same reasoning as delete: undoing a removal is
+    // the mirror image of the same trust boundary.
+    if (lpc_current_actor_role() !== 'super_admin') {
+        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
+    }
+    $clientId = trim((string) ($_POST['client_id'] ?? ''));
+    $stamp    = trim((string) ($_POST['stamp'] ?? ''));
+    $result = pluscities_restore_client($clientId, $stamp, $actor);
     header('Location: pluscities_clients.php?msg=' . ($result['ok'] ? 'success:' : 'error:') . urlencode($result['msg']));
     exit;
 }

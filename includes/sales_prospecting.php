@@ -205,51 +205,30 @@ function sales_us_states(): array
     ];
 }
 
-/** "Metro area" = a city ranked by population within the state — no CBSA table exists here. */
+/**
+ * "Metro area" = a city ranked by population within the state — no CBSA table
+ * exists here. Thin wrapper, 2026-11-28 — the real query now lives in
+ * admin/infra/lib/cities.php's infra_cities_top_by_population() (same
+ * fleet.db `cities` table either way, sales_fleet_db()/infra_state_db() are
+ * two names for one file) so the PlusCities New Client wizard's city picker
+ * can share it instead of a third copy of this same query.
+ */
 function sales_resolve_cities(array $stateAbbrevs, int $perState): array
 {
-    $perState = max(1, min(50, $perState));
-    $out = [];
-    $stmt = sales_fleet_db()->prepare(
-        'SELECT city, state, ss, population, lat, lng FROM cities WHERE ss = ? ORDER BY population DESC LIMIT ?'
-    );
-    foreach ($stateAbbrevs as $ss) {
-        $ss = strtoupper(trim((string) $ss));
-        if ($ss === '' || !isset(sales_us_states()[$ss])) continue;
-        $stmt->bindValue(1, $ss, PDO::PARAM_STR);
-        $stmt->bindValue(2, $perState, PDO::PARAM_INT);
-        $stmt->execute();
-        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = $row;
-    }
-    return $out;
+    require_once __DIR__ . '/../admin/infra/lib/cities.php';
+    return infra_cities_top_by_population($stateAbbrevs, $perState);
 }
 
 /**
- * Prefix-match search over fleet.db's `cities` table, for the New Search form's
- * search-and-add city picker — Texas alone has 1,884 rows, far too many to ever
- * show as a checkbox grid, so cities are found by typing a few letters instead.
- * Always population DESC (exact-prefix matches first) so the biggest, most likely
- * match is always at the top. $state is an optional `ss` filter; '' searches
- * every state.
+ * Prefix-match search over the `cities` table, for the New Search form's
+ * search-and-add city picker — Texas alone has 1,884 rows, far too many to
+ * ever show as a checkbox grid, so cities are found by typing a few letters
+ * instead. Thin wrapper, 2026-11-28 — see sales_resolve_cities() above for why.
  */
 function sales_search_cities(string $query, string $state, int $limit = 20): array
 {
-    $query = trim($query);
-    if ($query === '') return [];
-    $limit = max(1, min(50, $limit));
-    $state = strtoupper(trim($state));
-
-    $where = ['city LIKE :prefix'];
-    $params = [':prefix' => $query . '%', ':exact' => $query];
-    if ($state !== '' && isset(sales_us_states()[$state])) {
-        $where[] = 'ss = :ss';
-        $params[':ss'] = $state;
-    }
-    $sql = 'SELECT city, state, ss, population, lat, lng FROM cities WHERE ' . implode(' AND ', $where)
-         . ' ORDER BY (LOWER(city) = LOWER(:exact)) DESC, population DESC LIMIT ' . $limit;
-    $stmt = sales_fleet_db()->prepare($sql);
-    $stmt->execute($params);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    require_once __DIR__ . '/../admin/infra/lib/cities.php';
+    return infra_cities_search($query, $state, $limit);
 }
 
 /**
@@ -269,59 +248,21 @@ function sales_city_search_history(string $city, string $state): array
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function sales_haversine_km(float $lat1, float $lng1, float $lat2, float $lng2): float
-{
-    $r = 6371;
-    $dLat = deg2rad($lat2 - $lat1);
-    $dLng = deg2rad($lng2 - $lng1);
-    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
-    return $r * 2 * atan2(sqrt($a), sqrt(1 - $a));
-}
-
 /**
  * The N cities nearest a given point, by real distance — the "pick an anchor city,
- * see what's around it, check some, repeat with a different anchor" workflow. Not
- * scoped to one state (a metro can straddle a state line — Texarkana, Kansas City).
- * Includes the anchor point's own city if it's in the results (distance ~0), so it
- * can be picked like any other result rather than being silently excluded.
- *
- * SQLite has no built-in trig functions to rank by real distance in SQL directly,
- * so this pre-filters with a cheap lat/lng bounding box (~1 degree latitude is
- * ~111km) then computes real Haversine distance in PHP only over that smaller
- * candidate set — full Haversine over all 43,901 rows every call would work too,
- * but the box avoids it. Widens the box and retries if too few candidates turn up
- * (a rural anchor needs a bigger box to find its nearest neighbors at all).
+ * see what's around it, check some, repeat with a different anchor" workflow.
+ * Thin wrapper, 2026-11-28 — see sales_resolve_cities() above for why; the real
+ * query (including the real CAST(lat AS REAL)/CAST(lng AS REAL) fix for a bug
+ * confirmed live here — cities.lat/lng are stored as TEXT, so an uncast BETWEEN
+ * silently does a STRING comparison and once returned Louisiana towns 380km away
+ * as Dallas's "nearest neighbors") now lives in admin/infra/lib/cities.php's
+ * infra_cities_near().
  * @return array<array{city,state,ss,population,lat,lng,distance_km}>
  */
 function sales_cities_near(float $lat, float $lng, int $limit = 10): array
 {
-    $limit = max(1, min(50, $limit));
-    $deltaDeg = 2.0; // ≈220km half-width box to start
-    $rows = [];
-    for ($attempt = 0; $attempt < 5; $attempt++) {
-        // `cities.lat`/`lng` are stored as TEXT — without the explicit CAST, SQLite's
-        // type-affinity rules make BETWEEN compare them as STRINGS against these
-        // numeric bind params ("9.5" > "32.79" lexicographically), silently returning
-        // nonsense results instead of an error. Confirmed live: an uncast version of
-        // this query returned Louisiana towns 380km away as Dallas's "nearest neighbors."
-        $stmt = sales_fleet_db()->prepare(
-            'SELECT city, state, ss, population, lat, lng FROM cities
-             WHERE CAST(lat AS REAL) BETWEEN :latMin AND :latMax AND CAST(lng AS REAL) BETWEEN :lngMin AND :lngMax'
-        );
-        $stmt->execute([
-            ':latMin' => $lat - $deltaDeg, ':latMax' => $lat + $deltaDeg,
-            ':lngMin' => $lng - $deltaDeg, ':lngMax' => $lng + $deltaDeg,
-        ]);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        if (count($rows) >= $limit * 3 || $deltaDeg >= 45) break; // enough candidates to rank confidently, or box already huge
-        $deltaDeg *= 2;
-    }
-    foreach ($rows as &$row) {
-        $row['distance_km'] = round(sales_haversine_km($lat, $lng, (float) $row['lat'], (float) $row['lng']), 1);
-    }
-    unset($row);
-    usort($rows, fn($a, $b) => $a['distance_km'] <=> $b['distance_km']);
-    return array_slice($rows, 0, $limit);
+    require_once __DIR__ . '/../admin/infra/lib/cities.php';
+    return infra_cities_near($lat, $lng, $limit);
 }
 
 /* ------------------------------------------------------- category taxonomy */

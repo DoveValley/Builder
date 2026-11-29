@@ -379,6 +379,107 @@ function infra_city_get(string $id): ?array
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+/**
+ * Top N cities by population per state — "add the biggest cities in this
+ * state" quick-add. Relocated here 2026-11-28 from includes/sales_prospecting.
+ * php's sales_resolve_cities() (same function, same fleet.db `cities` table —
+ * sales_fleet_db() and infra_state_db() were already two names for the same
+ * file) so the PlusCities New Client wizard's city picker can share it
+ * instead of re-querying the same table a third way; sales_resolve_cities()
+ * is now a thin wrapper over this.
+ */
+function infra_cities_top_by_population(array $stateAbbrevs, int $perState): array
+{
+    $perState = max(1, min(50, $perState));
+    $out = [];
+    $stmt = infra_cities_init()->prepare(
+        'SELECT id, city, state, ss, population, lat, lng FROM cities WHERE ss = ? ORDER BY population DESC LIMIT ?'
+    );
+    foreach ($stateAbbrevs as $ss) {
+        $ss = strtoupper(trim((string) $ss));
+        if ($ss === '' || strlen($ss) !== 2) continue;
+        $stmt->bindValue(1, $ss, PDO::PARAM_STR);
+        $stmt->bindValue(2, $perState, PDO::PARAM_INT);
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = $row;
+    }
+    return $out;
+}
+
+/**
+ * Prefix-match city search — the search-and-add picker's type-ahead. Always
+ * population DESC (exact-prefix matches first) so the biggest, most likely
+ * match is always at the top. $state is an optional `ss` filter; '' searches
+ * every state. Relocated here 2026-11-28, see infra_cities_top_by_population()'s
+ * docblock for why.
+ */
+function infra_cities_search(string $query, string $state = '', int $limit = 20): array
+{
+    $query = trim($query);
+    if ($query === '') return [];
+    $limit = max(1, min(50, $limit));
+    $state = strtoupper(trim($state));
+
+    $where = ['city LIKE :prefix'];
+    $params = [':prefix' => $query . '%', ':exact' => $query];
+    if ($state !== '' && strlen($state) === 2) {
+        $where[] = 'ss = :ss';
+        $params[':ss'] = $state;
+    }
+    $sql = 'SELECT id, city, state, ss, population, lat, lng FROM cities WHERE ' . implode(' AND ', $where)
+         . ' ORDER BY (LOWER(city) = LOWER(:exact)) DESC, population DESC LIMIT ' . $limit;
+    $stmt = infra_cities_init()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function infra_haversine_km(float $lat1, float $lng1, float $lat2, float $lng2): float
+{
+    $r = 6371;
+    $dLat = deg2rad($lat2 - $lat1);
+    $dLng = deg2rad($lng2 - $lng1);
+    $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+    return $r * 2 * atan2(sqrt($a), sqrt(1 - $a));
+}
+
+/**
+ * The N cities nearest a given point, by real distance — "pick an anchor
+ * city, see what's around it." Not scoped to one state (a metro can straddle
+ * a state line). Includes the anchor point's own city if it's in the results
+ * (distance ~0). Relocated here 2026-11-28, see infra_cities_top_by_population()'s
+ * docblock for why — including the real `CAST(lat AS REAL)`/`CAST(lng AS REAL)`
+ * fix: `cities.lat`/`lng` are stored as TEXT, so an uncast BETWEEN silently
+ * does a STRING comparison against these numeric bind params and returns
+ * nonsense (confirmed live: Louisiana towns 380km away as Dallas's "nearest
+ * neighbors" before this fix).
+ * @return array<array{id,city,state,ss,population,lat,lng,distance_km}>
+ */
+function infra_cities_near(float $lat, float $lng, int $limit = 10): array
+{
+    $limit = max(1, min(50, $limit));
+    $deltaDeg = 2.0; // ≈220km half-width box to start
+    $rows = [];
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $stmt = infra_cities_init()->prepare(
+            'SELECT id, city, state, ss, population, lat, lng FROM cities
+             WHERE CAST(lat AS REAL) BETWEEN :latMin AND :latMax AND CAST(lng AS REAL) BETWEEN :lngMin AND :lngMax'
+        );
+        $stmt->execute([
+            ':latMin' => $lat - $deltaDeg, ':latMax' => $lat + $deltaDeg,
+            ':lngMin' => $lng - $deltaDeg, ':lngMax' => $lng + $deltaDeg,
+        ]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (count($rows) >= $limit * 3 || $deltaDeg >= 45) break; // enough candidates to rank confidently, or box already huge
+        $deltaDeg *= 2;
+    }
+    foreach ($rows as &$row) {
+        $row['distance_km'] = round(infra_haversine_km($lat, $lng, (float) $row['lat'], (float) $row['lng']), 1);
+    }
+    unset($row);
+    usort($rows, fn($a, $b) => $a['distance_km'] <=> $b['distance_km']);
+    return array_slice($rows, 0, $limit);
+}
+
 /** Area codes for a city as a list, best suggestion first. */
 function infra_city_area_codes(array $city): array
 {

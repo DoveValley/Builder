@@ -1,29 +1,29 @@
 {
-    "client_id": "cornerstone-foundation-repair",
+    "client_id": "test-2",
     "agency_id": "coastal-marketing",
     "niche_id": "foundation-repair",
     "domain": "demo-foundationrepairco.q111.xyz",
-    "site_rev": 18,
+    "site_rev": 0,
     "plugin_rev": 0,
-    "plugin_version": "0.3.1",
-    "last_seen_at": "2026-11-28T21:14:45+00:00",
-    "class_prefix": "lpc-cornerstonefoundationrepair",
-    "radius_minutes": 45,
+    "plugin_version": "",
+    "last_seen_at": "",
+    "class_prefix": "lpc-test2",
+    "radius_minutes": 30,
     "identity": {
-        "business_name": "Cornerstone Foundation Repair",
+        "business_name": "test 2",
         "hubs": [
             {
-                "address": "2500 Justin Rd, Highland Village, TX 75077",
-                "phone": "(972) 555-0199"
+                "address": "1179 East Dove Rd",
+                "phone": "2146633693"
             }
         ]
     },
     "licenses": [],
-    "years_in_business": 12,
+    "years_in_business": null,
     "hours": {
-        "mon_fri": "7:00 AM - 6:00 PM",
-        "sat": "8:00 AM - 2:00 PM",
-        "sun": "Closed"
+        "mon_fri": "",
+        "sat": "",
+        "sun": ""
     },
     "banned_phrases": [],
     "photos_by_city": [],
@@ -33,7 +33,7 @@
         "tier": "50",
         "custom_override": null
     },
-    "requires_client_approval": false,
+    "requires_client_approval": true,
     "status": "active",
     "canceled_at": null,
     "services": [
@@ -50,18 +50,13 @@
     ],
     "target_cities": [
         {
-            "city_id": "highland-village-tx",
-            "drive_minutes": 20,
+            "city_id": "southlake-tx",
+            "drive_minutes": 15,
             "confirmed_by_client": false
         },
         {
-            "city_id": "flower-mound-tx",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "corinth-tx",
-            "drive_minutes": 20,
+            "city_id": "westlake-tx",
+            "drive_minutes": 15,
             "confirmed_by_client": false
         }
     ],
@@ -81,7 +76,5 @@
         "footer_text": "",
         "hub_city_format": "simple",
         "hub_city_format_custom": ""
-    },
-    "theme": "GeneratePress",
-    "seo_plugin": "none"
+    }
 }

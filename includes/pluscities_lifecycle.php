@@ -94,6 +94,78 @@ function pluscities_delete_client(string $client_id, string $confirm_name, strin
 }
 
 /**
+ * Every quarantined client record, newest first — backs the "Deleted
+ * Clients" list so a client can be found again without anyone needing file
+ * access to PLUSCITIES_CLIENTS_DELETED_DIR.
+ *
+ * @return array<array{client_id:string,stamp:string,business_name:string,domain:string,deleted_at:string}>
+ */
+function pluscities_deleted_clients(): array
+{
+    $out = [];
+    foreach (glob(PLUSCITIES_CLIENTS_DELETED_DIR . '*.json') as $f) {
+        if (!preg_match('/^(.+)\.(\d{8}-\d{6})\.json$/', basename($f), $m)) continue;
+        $record = json_decode((string) file_get_contents($f), true);
+        if (!is_array($record)) continue;
+        $out[] = [
+            'client_id'     => $m[1],
+            'stamp'         => $m[2],
+            'business_name' => $record['identity']['business_name'] ?? $m[1],
+            'domain'        => $record['domain'] ?? '',
+            'deleted_at'    => substr($m[2], 0, 4) . '-' . substr($m[2], 4, 2) . '-' . substr($m[2], 6, 2)
+                . ' ' . substr($m[2], 9, 2) . ':' . substr($m[2], 11, 2) . ' UTC',
+        ];
+    }
+    usort($out, fn($a, $b) => strcmp($b['stamp'], $a['stamp']));
+    return $out;
+}
+
+/**
+ * Reverses pluscities_delete_client() — moves a quarantined client's json
+ * (and secret, if present) back out of PLUSCITIES_CLIENTS_DELETED_DIR. Blocks
+ * on either collision a silent restore could cause: another client already
+ * holding that id, or another ACTIVE client already holding that domain
+ * (the exact two-clients-one-domain situation pluscities_clients_save.php's
+ * create action now also guards against).
+ *
+ * @return array{ok:bool,msg:string}
+ */
+function pluscities_restore_client(string $client_id, string $stamp, string $actor): array
+{
+    $srcFile = PLUSCITIES_CLIENTS_DELETED_DIR . $client_id . '.' . $stamp . '.json';
+    if (!is_file($srcFile)) return ['ok' => false, 'msg' => 'Quarantined record not found.'];
+
+    $destFile = PLUSCITIES_CLIENTS_DIR . $client_id . '.json';
+    if (file_exists($destFile)) {
+        return ['ok' => false, 'msg' => 'A client with this id already exists — remove or rename it before restoring.'];
+    }
+
+    $record = json_decode((string) file_get_contents($srcFile), true);
+    $domain = trim((string) ($record['domain'] ?? ''));
+    if ($domain !== '') {
+        foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') as $f) {
+            $existing = json_decode((string) file_get_contents($f), true);
+            if ($existing && strcasecmp(trim((string) ($existing['domain'] ?? '')), $domain) === 0) {
+                $name = $existing['identity']['business_name'] ?? $existing['client_id'];
+                return ['ok' => false, 'msg' => 'Domain "' . $domain . '" is already used by "' . $name . '" — resolve that first.'];
+            }
+        }
+    }
+
+    if (!rename($srcFile, $destFile)) {
+        return ['ok' => false, 'msg' => 'Could not move the client record — check file permissions.'];
+    }
+    $secretSrc = PLUSCITIES_CLIENTS_DELETED_DIR . $client_id . '.' . $stamp . '.secret.txt';
+    if (file_exists($secretSrc)) {
+        @rename($secretSrc, PLUSCITIES_CLIENTS_SECRETS_DIR . $client_id . '.txt');
+    }
+
+    $realName = trim((string) ($record['identity']['business_name'] ?? $client_id));
+    pluscities_log_event($actor, 'restore_client', 'client:' . $client_id, 'business_name=' . $realName);
+    return ['ok' => true, 'msg' => '"' . $realName . '" was restored.'];
+}
+
+/**
  * Which pluscities_clients/*.json ids the current actor may see — Platform
  * Owner sees all, Agency Admin/Editor see only their own agency's. Shared by
  * admin/pluscities_pages.php (listing) and admin/pluscities_pages_save.php
@@ -495,13 +567,16 @@ function pluscities_compute_draft_hash(string $page_id): string
     return hash('sha256', implode('', $st->fetchAll(PDO::FETCH_COLUMN)));
 }
 
-/** Recomputes and stores the page's draft_hash, and resets approval_stage —
- *  called by every mutation below, so the invalidation rule lives in one place. */
+/** Recomputes and stores the page's draft_hash, resets approval_stage, and
+ *  re-runs the validator against the new hash — called by every mutation
+ *  below, so a page's validation is never stale: "Approve" fails only for a
+ *  genuine content problem, never because nobody clicked Validate first. */
 function pluscities_touch_page(string $page_id): void
 {
     $hash = pluscities_compute_draft_hash($page_id);
     pluscities_db()->prepare('UPDATE pages SET draft_hash = ?, approval_stage = "none" WHERE page_id = ?')
         ->execute([$hash, $page_id]);
+    pluscities_run_validator($page_id);
 }
 
 /**

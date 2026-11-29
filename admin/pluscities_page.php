@@ -119,6 +119,7 @@ textarea.pc-edit{width:100%;min-height:70px;margin-top:8px;padding:8px;border:1p
     $pcBusinessName = $pcClient['identity']['business_name'] ?? '';
     $pcDefaultTitle = $pcServiceLabel . ' in ' . $pcCityLabel . ' | ' . $pcBusinessName;
     $pcDefaultDesc  = 'Professional ' . $pcServiceLabel . ' in ' . $pcCityLabel . ' from ' . $pcBusinessName . '.';
+    pluscities_client_subtabs($page['client_id'], 'pages');
 ?>
 <div class="pc-card">
     <h3 style="margin-top:0;">URL Slug</h3>

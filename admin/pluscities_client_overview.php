@@ -61,6 +61,8 @@ lpc_admin_open('pluscities_clients', 'Overview');
 .pc-site-badge-live{background:#dcfce7;color:#166534;}
 .pc-site-badge-warn{background:#fef3c7;color:#92400e;}
 .pc-site-badge-down{background:#fee2e2;color:#991b1b;}
+.pc-dialog{border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:20px 22px;max-width:420px;width:90%;box-shadow:0 10px 40px rgba(0,0,0,.15);}
+.pc-dialog::backdrop{background:rgba(15,23,42,.45);}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -133,7 +135,9 @@ lpc_admin_open('pluscities_clients', 'Overview');
 <div class="pc-card">
     <h3 style="margin-top:0;">Actions</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="pluscities_plugin_download.php?client_id=<?= h($clientId) ?>" class="btn-sm-outline">Download Plugin</a>
+        <button type="button" class="btn-sm-outline" id="pc-download-plugin-btn">Download Plugin</button>
+        <button type="button" class="btn-sm-outline" id="pc-api-key-btn">API Key</button>
+        <a href="pluscities_plugin_download.php?agency_id=<?= h($client['agency_id'] ?? '') ?>" id="pc-download-plugin-link" download style="display:none;"></a>
         <?php if ($canManage): ?>
         <form method="post" action="impersonate.php" style="margin:0;">
             <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
@@ -166,6 +170,32 @@ lpc_admin_open('pluscities_clients', 'Overview');
     </div>
 </div>
 
+<dialog id="pc-install-dialog" class="pc-dialog">
+    <h3 style="margin-top:0;">Install the Plugin</h3>
+    <ol style="font-size:.88rem;line-height:1.7;padding-left:20px;margin:0 0 16px;">
+        <li>Click <strong>Download Plugin</strong> below to get the plugin's zip file.</li>
+        <li>In your WordPress site's admin, go to <strong>Plugins &rarr; Add New &rarr; Upload Plugin</strong>.</li>
+        <li>Choose the zip file you downloaded, click <strong>Install Now</strong>, then <strong>Activate</strong>.</li>
+        <li>Open the plugin's settings page and paste in your <strong>API Key</strong> (use the <strong>API Key</strong> button on this page to get it).</li>
+    </ol>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn-sm-outline" id="pc-install-dialog-close">Close</button>
+        <button type="button" class="btn-open" id="pc-install-dialog-download">Download Plugin</button>
+    </div>
+</dialog>
+
+<dialog id="pc-api-key-dialog" class="pc-dialog">
+    <h3 style="margin-top:0;">API Key</h3>
+    <p id="pc-api-key-status" style="font-size:.84rem;color:var(--pc-muted,#52607a);">Loading&hellip;</p>
+    <div id="pc-api-key-body" style="display:none;">
+        <input type="text" id="pc-api-key-value" readonly style="width:100%;font-family:monospace;font-size:.84rem;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;box-sizing:border-box;margin-bottom:14px;" onclick="this.select();">
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn-sm-outline" id="pc-api-key-dialog-close">Close</button>
+            <button type="button" class="btn-open" id="pc-api-key-copy">Copy</button>
+        </div>
+    </div>
+</dialog>
+
 <?php if ($isSuperAdmin): ?>
 <div class="pc-card" style="border-color:#fecaca;">
     <h3 style="margin-top:0;color:#991b1b;">Danger Zone</h3>
@@ -193,5 +223,57 @@ function pcConfirmDeleteClient(form, expectedName) {
 }
 </script>
 <?php endif; ?>
+<script>
+(function () {
+    var installDialog = document.getElementById('pc-install-dialog');
+    var downloadBtn = document.getElementById('pc-download-plugin-btn');
+    var downloadLink = document.getElementById('pc-download-plugin-link');
+    if (downloadBtn && installDialog) {
+        downloadBtn.addEventListener('click', function () { installDialog.showModal(); });
+    }
+    var installClose = document.getElementById('pc-install-dialog-close');
+    if (installClose) installClose.addEventListener('click', function () { installDialog.close(); });
+    var installDownload = document.getElementById('pc-install-dialog-download');
+    if (installDownload && downloadLink) {
+        installDownload.addEventListener('click', function () { downloadLink.click(); });
+    }
+
+    var apiKeyDialog = document.getElementById('pc-api-key-dialog');
+    var apiKeyBtn = document.getElementById('pc-api-key-btn');
+    var apiKeyStatus = document.getElementById('pc-api-key-status');
+    var apiKeyBody = document.getElementById('pc-api-key-body');
+    var apiKeyValue = document.getElementById('pc-api-key-value');
+    if (apiKeyBtn && apiKeyDialog) {
+        apiKeyBtn.addEventListener('click', function () {
+            apiKeyStatus.style.display = '';
+            apiKeyStatus.textContent = 'Loading…';
+            apiKeyBody.style.display = 'none';
+            apiKeyDialog.showModal();
+            fetch('pluscities_clients_save.php?action=get_api_key&client_id=<?= rawurlencode($clientId) ?>')
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.error) {
+                        apiKeyStatus.textContent = data.error;
+                        return;
+                    }
+                    apiKeyStatus.style.display = 'none';
+                    apiKeyBody.style.display = '';
+                    apiKeyValue.value = data.api_key;
+                })
+                .catch(function () { apiKeyStatus.textContent = 'Could not load the API key.'; });
+        });
+    }
+    var apiKeyClose = document.getElementById('pc-api-key-dialog-close');
+    if (apiKeyClose) apiKeyClose.addEventListener('click', function () { apiKeyDialog.close(); });
+    var apiKeyCopy = document.getElementById('pc-api-key-copy');
+    if (apiKeyCopy) {
+        apiKeyCopy.addEventListener('click', function () {
+            navigator.clipboard.writeText(apiKeyValue.value).then(function () {
+                apiKeyDialog.close();
+            });
+        });
+    }
+})();
+</script>
 <?php endif; ?>
 <?php lpc_admin_close(); ?>

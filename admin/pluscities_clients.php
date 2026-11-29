@@ -150,6 +150,24 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 .pc-review-row:last-child{border-bottom:none;}
 .pc-review-row span:first-child{color:var(--pc-muted,#52607a);}
 .pc-review-row span:last-child{font-weight:600;text-align:right;}
+.pc-review-expandable{padding:0;display:block;}
+.pc-review-expandable summary{display:flex;justify-content:space-between;padding:8px 0;cursor:pointer;list-style:none;}
+.pc-review-expandable summary::-webkit-details-marker{display:none;}
+.pc-review-expandable summary span:first-child{color:var(--pc-muted,#52607a);}
+.pc-review-expandable summary span:last-child{font-weight:600;}
+.pc-review-expandable[open] summary span:last-child{color:var(--pc-lime-ink,#3d6b0e);}
+.pc-review-expand-list{padding:2px 0 10px 12px;font-size:.84rem;color:#334155;}
+.pc-review-expand-list div{padding:2px 0;}
+.pc-city-dropdown{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.08);max-height:220px;overflow-y:auto;display:none;}
+.pc-city-dropdown.is-open{display:block;}
+.pc-city-dropdown-row{padding:7px 10px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #f1f5f9;}
+.pc-city-dropdown-row:last-child{border-bottom:none;}
+.pc-city-dropdown-row:hover{background:var(--pc-mist,#f4f7fb);}
+.pc-city-dropdown-row small{color:var(--pc-muted,#52607a);}
+.pc-near-row{display:block;padding:4px 0;font-size:.82rem;}
+.pc-near-row small{color:var(--pc-muted,#52607a);}
+.pc-selected-chip{display:inline-flex;align-items:center;gap:6px;background:#eef2f7;border-radius:999px;padding:4px 6px 4px 12px;font-size:.82rem;margin:0 6px 6px 0;}
+.pc-selected-chip button{border:none;background:#d1d9e6;color:#334155;border-radius:50%;width:18px;height:18px;line-height:1;cursor:pointer;font-size:.74rem;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -207,12 +225,43 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
     <?php if (!$clients): ?><p style="color:var(--pc-muted,#52607a);font-size:.84rem;">No clients yet.</p><?php endif; ?>
 </div>
 
+<?php if (lpc_current_actor_role() === 'super_admin'):
+    $deletedClients = pluscities_deleted_clients();
+    if ($deletedClients): ?>
+<div class="pc-card">
+    <details>
+        <summary style="cursor:pointer;font-weight:700;">Deleted Clients (<?= count($deletedClients) ?>)</summary>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 10px;">Soft-deleted clients, newest first. Restoring puts the record (and its API key) back exactly as it was.</p>
+        <?php foreach ($deletedClients as $dc): ?>
+            <div class="pc-row">
+                <div>
+                    <strong><?= h($dc['business_name']) ?></strong>
+                    <div style="font-size:.78rem;color:var(--pc-muted,#52607a);">
+                        <?= h($dc['domain'] ?: 'no domain on file') ?> &middot; deleted <?= h($dc['deleted_at']) ?>
+                    </div>
+                </div>
+                <div>
+                    <form method="post" action="pluscities_clients_save.php" style="margin:0;" onsubmit="return confirm('Restore &quot;<?= h(addslashes($dc['business_name'])) ?>&quot;? It will reappear in the Clients list above exactly as it was when deleted.');">
+                        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                        <input type="hidden" name="action" value="restore_client">
+                        <input type="hidden" name="client_id" value="<?= h($dc['client_id']) ?>">
+                        <input type="hidden" name="stamp" value="<?= h($dc['stamp']) ?>">
+                        <button type="submit" class="btn-sm-outline">Restore</button>
+                    </form>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </details>
+</div>
+<?php endif; endif; ?>
+
 <div class="pc-card">
     <h3 style="margin-top:0;">+ New Client Wizard</h3>
+    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 10px;"><span style="color:#dc2626;">*</span> required</p>
     <div class="pc-steps">
         <div class="pc-step-pill is-active" data-step-pill="1">1. Business &amp; Niche</div>
         <div class="pc-step-pill" data-step-pill="2">2. Hub &amp; Hours</div>
-        <div class="pc-step-pill" data-step-pill="3">3. First Page &amp; Topics</div>
+        <div class="pc-step-pill" data-step-pill="3">3. Cities &amp; Services</div>
         <div class="pc-step-pill" data-step-pill="4">4. Review &amp; Create</div>
     </div>
     <form method="post" action="pluscities_clients_save.php" id="pc-new-client-form">
@@ -222,14 +271,14 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         <div class="pc-step-panel is-active" data-step-panel="1">
             <div class="pc-form-row">
                 <div class="pc-section-label" style="flex-basis:100%;">Identity</div>
-                <div class="fg"><label>Business name</label><input type="text" name="business_name" required></div>
-                <div class="fg"><label>Domain (their real site)</label><input type="text" name="domain" placeholder="example.com" required></div>
-                <div class="fg"><label>Agency</label>
+                <div class="fg"><label>Business name <span style="color:#dc2626;">*</span></label><input type="text" name="business_name" required></div>
+                <div class="fg"><label>Domain (their real site) <span style="color:#dc2626;">*</span></label><input type="text" name="domain" placeholder="example.com" required></div>
+                <div class="fg"><label>Agency <span style="color:#dc2626;">*</span></label>
                     <select name="agency_id" required>
                         <?php foreach ($agencies as $aid): ?><option value="<?= h($aid) ?>" <?= $agencyIdFilter === $aid ? 'selected' : '' ?>><?= h($aid) ?></option><?php endforeach; ?>
                     </select>
                 </div>
-                <div class="fg"><label>Niche</label>
+                <div class="fg"><label>Niche <span style="color:#dc2626;">*</span></label>
                     <select name="niche_id" required>
                         <option value="">— choose —</option>
                         <?php foreach ($niches as $nid): ?><option value="<?= h($nid) ?>"><?= h($nid) ?></option><?php endforeach; ?>
@@ -245,8 +294,8 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         <div class="pc-step-panel" data-step-panel="2">
             <div class="pc-form-row">
                 <div class="pc-section-label" style="flex-basis:100%;">Hub location</div>
-                <div class="fg"><label>Address</label><input type="text" name="hub_address" required placeholder="123 Main St, City, ST 00000"></div>
-                <div class="fg"><label>Phone</label><input type="text" name="hub_phone" required placeholder="(555) 555-0100"></div>
+                <div class="fg"><label>Address <span style="color:#dc2626;">*</span></label><input type="text" name="hub_address" required placeholder="123 Main St, City, ST 00000"></div>
+                <div class="fg"><label>Phone <span style="color:#dc2626;">*</span></label><input type="text" name="hub_phone" required placeholder="(555) 555-0100"></div>
 
                 <div class="pc-section-label" style="flex-basis:100%;">Credentials &amp; history</div>
                 <div class="fg"><label>License number</label><input type="text" name="license_number"></div>
@@ -271,11 +320,11 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 <div style="flex-basis:100%;margin-bottom:8px;">
                     <label style="display:block;margin-bottom:4px;font-size:.86rem;">
                         <input type="radio" name="page_mode" value="single" id="pc-mode-single-radio" checked>
-                        <strong>Single page</strong> — pick one city and one service now, review its blocks before creating
+                        <strong>Single city</strong> — pick one city and one service now, review its blocks before creating
                     </label>
                     <label style="display:block;font-size:.86rem;">
                         <input type="radio" name="page_mode" value="bulk" id="pc-mode-bulk-radio">
-                        <strong>Multiple pages</strong> — pick several cities and services at once; every page uses its
+                        <strong>Multiple cities</strong> — pick several cities and services at once; every page uses its
                         service's recommended default blocks automatically (runs as a background job)
                     </label>
                 </div>
@@ -283,9 +332,42 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 <div class="fg"><label>Service radius (minutes)</label><input type="number" name="radius_minutes" min="0" value="30"></div>
                 <div class="fg"><label>URL base path</label><input type="text" name="url_base_path" value="service-area"></div>
 
+                <div class="pc-section-label" style="flex-basis:100%;">Pick cities <span style="color:#dc2626;">*</span></div>
+                <div style="flex-basis:100%;background:#f8fafc;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;padding:14px 16px;margin-bottom:4px;">
+                    <div class="fg" style="max-width:320px;position:relative;">
+                        <label>Search for a city</label>
+                        <input type="text" id="pc-city-search" placeholder="Start typing a city name…" autocomplete="off">
+                        <div id="pc-city-search-results" class="pc-city-dropdown"></div>
+                    </div>
+
+                    <details style="margin-top:12px;">
+                        <summary style="cursor:pointer;font-size:.84rem;font-weight:600;">Find cities near an anchor</summary>
+                        <div style="margin-top:8px;">
+                            <div class="fg" style="max-width:320px;position:relative;">
+                                <label>Anchor city</label>
+                                <input type="text" id="pc-anchor-search" placeholder="Start typing a city name…" autocomplete="off">
+                                <div id="pc-anchor-search-results" class="pc-city-dropdown"></div>
+                            </div>
+                            <div id="pc-anchor-selected" style="font-size:.84rem;margin:6px 0;color:var(--pc-muted,#52607a);"></div>
+                            <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+                                <div class="fg" style="max-width:140px;"><label>Within (miles)</label>
+                                    <input type="number" id="pc-anchor-radius" value="25" min="1" max="200"></div>
+                                <button type="button" class="btn-sm-outline" id="pc-anchor-find-btn" disabled>Find nearby cities</button>
+                            </div>
+                            <div id="pc-anchor-results" style="margin-top:10px;max-height:260px;overflow-y:auto;"></div>
+                            <button type="button" class="btn-sm-outline" id="pc-anchor-add-btn" style="margin-top:8px;display:none;">Add checked cities</button>
+                        </div>
+                    </details>
+
+                    <div style="font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:#52607a;margin:14px 0 4px;">Selected cities</div>
+                    <div id="pc-selected-cities"></div>
+                    <p id="pc-no-cities" style="color:var(--pc-muted,#52607a);font-size:.82rem;margin:4px 0 0;">No cities added yet.</p>
+                    <p style="color:var(--pc-muted,#52607a);font-size:.76rem;margin:6px 0 0;">Single city mode uses only your first pick; Multiple cities mode uses every city picked here.</p>
+                </div>
+
                 <div id="pc-mode-single-wrap" style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:12px;">
-                    <div class="fg"><label>City ID (from the cities table, e.g. "dallas-tx")</label><input type="text" name="first_city_id"></div>
-                    <div class="fg"><label>Page / Service (which real keyword this first page targets)</label>
+                    <input type="hidden" name="first_city_id" id="pc-first-city-id">
+                    <div class="fg"><label>Page / Service (which real keyword this first page targets) <span style="color:#dc2626;">*</span></label>
                         <select name="service_key" id="pc-service-select"></select>
                     </div>
 
@@ -314,13 +396,12 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 </div>
 
                 <div id="pc-mode-bulk-wrap" style="flex-basis:100%;display:none;">
-                    <div class="fg" style="flex-basis:100%;"><label>Cities (one per line, e.g. "dallas-tx")</label>
-                        <textarea name="bulk_cities" rows="4" style="width:100%;" placeholder="dallas-tx&#10;frisco-tx&#10;plano-tx"></textarea>
-                    </div>
+                    <textarea name="bulk_cities" id="pc-bulk-cities" style="display:none;"></textarea>
                     <p style="flex-basis:100%;font-size:.78rem;color:#6b7280;margin:0 0 8px;">
-                        A page is created for every city above x every service checked below. Each one uses its
-                        service's recommended default blocks automatically — swap blocks on an individual page
-                        afterward if one needs to differ. You'll see live progress after creating the client.
+                        A page is created for every city picked above x every service checked below (check at least
+                        one <span style="color:#dc2626;">*</span>). Each one uses its service's recommended default
+                        blocks automatically — swap blocks on an individual page afterward if one needs to differ.
+                        You'll see live progress after creating the client.
                     </p>
                     <?php foreach ($niches as $pcNicheId): $pcSvcList = $pcNicheServices[$pcNicheId] ?? []; ?>
                         <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;flex-basis:100%;">
@@ -442,7 +523,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 
         onNicheChange();
 
-        // Single page / Multiple pages mode toggle — purely a show/hide of
+        // Single city / Multiple cities mode toggle — purely a show/hide of
         // which sub-form is relevant; both share the drive-minutes/radius/
         // url-base-path fields above since those apply the same way either
         // mode. See validateStep() below for the mode-aware "did they
@@ -462,9 +543,150 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             form.querySelector('[name="first_city_id"]').required = !bulk;
             serviceSelect.required = !bulk;
             form.querySelector('[name="bulk_cities"]').required = bulk;
+            syncHiddenFields();
         }
         modeSingleRadio.addEventListener('change', refreshMode);
         modeBulkRadio.addEventListener('change', refreshMode);
+
+        // ---- City picker: search-and-add, or "find cities near an anchor" ----
+        // Fills the same hidden first_city_id / bulk_cities fields the save
+        // handler already reads — nothing about the backend had to change for
+        // this. Reuses admin/infra/lib/cities.php's real city-lookup functions
+        // via the 2 read-only GET actions on this page's own save handler
+        // (pluscities_clients_save.php?action=search_cities / cities_near) —
+        // the exact same functions the Sales tool's own picker already uses,
+        // not a second implementation (see cities.php's docblock, 2026-11-28).
+        var selectedCities = []; // [{id, city, ss}]
+        var firstCityIdField = document.getElementById('pc-first-city-id');
+        var bulkCitiesField  = document.getElementById('pc-bulk-cities');
+        var selectedCitiesEl = document.getElementById('pc-selected-cities');
+        var noCitiesEl       = document.getElementById('pc-no-cities');
+
+        function syncHiddenFields() {
+            if (modeBulkRadio.checked) {
+                bulkCitiesField.value = selectedCities.map(function(c) { return c.id; }).join('\n');
+            } else {
+                firstCityIdField.value = selectedCities.length ? selectedCities[0].id : '';
+            }
+        }
+        function renderSelected() {
+            selectedCitiesEl.innerHTML = '';
+            selectedCities.forEach(function(c) {
+                var chip = document.createElement('span');
+                chip.className = 'pc-selected-chip';
+                chip.textContent = c.city + ', ' + c.ss + ' ';
+                var rm = document.createElement('button');
+                rm.type = 'button'; rm.textContent = '×'; rm.title = 'Remove';
+                rm.addEventListener('click', function() { removeCity(c.id); });
+                chip.appendChild(rm);
+                selectedCitiesEl.appendChild(chip);
+            });
+            noCitiesEl.style.display = selectedCities.length ? 'none' : 'block';
+            syncHiddenFields();
+        }
+        function addCity(c) {
+            if (selectedCities.some(function(s) { return s.id === c.id; })) return;
+            selectedCities.push({id: c.id, city: c.city, ss: c.ss});
+            renderSelected();
+        }
+        function removeCity(id) {
+            selectedCities = selectedCities.filter(function(c) { return c.id !== id; });
+            renderSelected();
+        }
+
+        function citySearchDropdown(inputEl, dropdownEl, onPick) {
+            var timer = null;
+            inputEl.addEventListener('input', function() {
+                clearTimeout(timer);
+                var q = inputEl.value.trim();
+                if (q.length < 2) { dropdownEl.classList.remove('is-open'); dropdownEl.innerHTML = ''; return; }
+                timer = setTimeout(function() {
+                    fetch('pluscities_clients_save.php?action=search_cities&q=' + encodeURIComponent(q) + '&limit=10')
+                        .then(function(r) { return r.json(); })
+                        .then(function(rows) {
+                            dropdownEl.innerHTML = '';
+                            if (!rows || !rows.length) { dropdownEl.classList.remove('is-open'); return; }
+                            rows.forEach(function(row) {
+                                var rowEl = document.createElement('div');
+                                rowEl.className = 'pc-city-dropdown-row';
+                                rowEl.innerHTML = row.city + ', ' + row.ss + ' <small>pop. ' + Number(row.population).toLocaleString() + '</small>';
+                                rowEl.addEventListener('click', function() {
+                                    onPick(row);
+                                    dropdownEl.classList.remove('is-open');
+                                    dropdownEl.innerHTML = '';
+                                });
+                                dropdownEl.appendChild(rowEl);
+                            });
+                            dropdownEl.classList.add('is-open');
+                        }).catch(function() {});
+                }, 250);
+            });
+            document.addEventListener('click', function(e) {
+                if (e.target !== inputEl) { dropdownEl.classList.remove('is-open'); }
+            });
+        }
+
+        // Plain search-and-add — already know which city you want.
+        citySearchDropdown(
+            document.getElementById('pc-city-search'),
+            document.getElementById('pc-city-search-results'),
+            function(row) {
+                addCity(row);
+                document.getElementById('pc-city-search').value = '';
+            }
+        );
+
+        // "Find cities near an anchor" — pick an anchor, see what's nearby, check some, add.
+        var anchor = null; // {id, city, ss, lat, lng}
+        var anchorFindBtn = document.getElementById('pc-anchor-find-btn');
+        var anchorAddBtn  = document.getElementById('pc-anchor-add-btn');
+        var anchorResults = document.getElementById('pc-anchor-results');
+        citySearchDropdown(
+            document.getElementById('pc-anchor-search'),
+            document.getElementById('pc-anchor-search-results'),
+            function(row) {
+                anchor = row;
+                document.getElementById('pc-anchor-search').value = '';
+                document.getElementById('pc-anchor-selected').textContent = 'Anchor: ' + row.city + ', ' + row.ss;
+                anchorFindBtn.disabled = false;
+            }
+        );
+        anchorFindBtn.addEventListener('click', function() {
+            if (!anchor) return;
+            anchorFindBtn.disabled = true; anchorFindBtn.textContent = 'Finding…';
+            fetch('pluscities_clients_save.php?action=cities_near&lat=' + encodeURIComponent(anchor.lat)
+                + '&lng=' + encodeURIComponent(anchor.lng) + '&limit=50')
+                .then(function(r) { return r.json(); })
+                .then(function(rows) {
+                    anchorFindBtn.disabled = false; anchorFindBtn.textContent = 'Find nearby cities';
+                    var miles = parseFloat(document.getElementById('pc-anchor-radius').value) || 25;
+                    var within = (rows || []).filter(function(row) { return row.distance_km <= miles * 1.60934; });
+                    anchorResults.innerHTML = '';
+                    if (!within.length) {
+                        anchorResults.innerHTML = '<p style="font-size:.82rem;color:var(--pc-muted,#52607a);">No cities found within ' + miles + ' miles.</p>';
+                        anchorAddBtn.style.display = 'none';
+                        return;
+                    }
+                    within.forEach(function(row) {
+                        var label = document.createElement('label');
+                        label.className = 'pc-near-row';
+                        var alreadyIn = selectedCities.some(function(s) { return s.id === row.id; });
+                        label.innerHTML = '<input type="checkbox" class="pc-near-cb" ' + (alreadyIn ? 'checked disabled' : '') + '> '
+                            + row.city + ', ' + row.ss + ' <small>' + (Math.round(row.distance_km * 0.621371 * 10) / 10) + ' mi, pop. ' + Number(row.population).toLocaleString() + '</small>';
+                        label.querySelector('input').dataset.cityJson = JSON.stringify(row);
+                        anchorResults.appendChild(label);
+                    });
+                    anchorAddBtn.style.display = 'inline-block';
+                }).catch(function() {
+                    anchorFindBtn.disabled = false; anchorFindBtn.textContent = 'Find nearby cities';
+                });
+        });
+        anchorAddBtn.addEventListener('click', function() {
+            anchorResults.querySelectorAll('.pc-near-cb:checked:not(:disabled)').forEach(function(cb) {
+                addCity(JSON.parse(cb.dataset.cityJson));
+            });
+        });
+
         refreshMode();
 
         // Step UI — purely client-side, one plain form submitted once (same
@@ -502,6 +724,17 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             for (var i = 0; i < fields.length; i++) {
                 if (!fields[i].reportValidity()) return false;
             }
+            // "At least one city picked" has no native HTML constraint either,
+            // now that first_city_id/bulk_cities are hidden fields the picker
+            // fills in (type=hidden is explicitly barred from constraint
+            // validation per spec, so their own `required` attribute is a
+            // no-op) — same anchor-on-a-real-visible-field pattern as the
+            // service checkbox check right below.
+            if (n === 3) {
+                var citySearchInput = document.getElementById('pc-city-search');
+                citySearchInput.setCustomValidity(selectedCities.length ? '' : 'Pick at least one city.');
+                if (!citySearchInput.reportValidity()) return false;
+            }
             // "At least one service checked" has no native HTML constraint —
             // anchor a custom validity message on one real checkbox in the
             // active niche's group rather than a hand-rolled alert(), so this
@@ -517,29 +750,41 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             }
             return true;
         }
+        function reviewRow(label, value) {
+            return '<div class="pc-review-row"><span>' + escapeHtml(label) + '</span><span>' + escapeHtml(value || '—') + '</span></div>';
+        }
+        // Click-to-expand review row — the count alone ("Cities: 3") doesn't say
+        // WHICH 3, so this lets you check before actually creating the client
+        // without having to step back to step 3. Falls back to a plain row
+        // (no expand arrow) when there's nothing to list yet.
+        function reviewExpandableRow(label, items) {
+            if (!items.length) return reviewRow(label, '0');
+            return '<details class="pc-review-row pc-review-expandable">'
+                + '<summary><span>' + escapeHtml(label) + '</span><span>' + items.length + ' &#8250;</span></summary>'
+                + '<div class="pc-review-expand-list">' + items.map(function(i) { return '<div>' + escapeHtml(i) + '</div>'; }).join('') + '</div>'
+                + '</details>';
+        }
         function buildReview() {
-            var rows = [
-                ['Business name', form.querySelector('[name="business_name"]').value],
-                ['Domain', form.querySelector('[name="domain"]').value],
-                ['Agency', form.querySelector('[name="agency_id"]').value],
-                ['Niche', form.querySelector('[name="niche_id"]').value],
-                ['Mode', modeBulkRadio.checked ? 'Multiple pages (background job)' : 'Single page'],
-            ];
+            var html = reviewRow('Business name', form.querySelector('[name="business_name"]').value)
+                + reviewRow('Domain', form.querySelector('[name="domain"]').value)
+                + reviewRow('Agency', form.querySelector('[name="agency_id"]').value)
+                + reviewRow('Niche', form.querySelector('[name="niche_id"]').value)
+                + reviewRow('Mode', modeBulkRadio.checked ? 'Multiple cities (background job)' : 'Single city');
             if (modeBulkRadio.checked) {
-                var cityLines = form.querySelector('[name="bulk_cities"]').value.split('\n').map(function(s) { return s.trim(); }).filter(Boolean);
-                var svcChecked = document.querySelectorAll('.pc-bulk-service-cb:checked').length;
-                rows.push(['Cities', String(cityLines.length)]);
-                rows.push(['Services', String(svcChecked)]);
-                rows.push(['Pages to create', String(cityLines.length * svcChecked)]);
+                var cityLabels = selectedCities.map(function(c) { return c.city + ', ' + c.ss; });
+                var checkedServiceLabels = Array.prototype.slice.call(
+                    document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]:checked')
+                ).map(function(cb) { return cb.parentElement.textContent.trim(); });
+                html += reviewExpandableRow('Cities', cityLabels);
+                html += reviewExpandableRow('Services', checkedServiceLabels);
+                html += reviewRow('Pages to create', String(cityLabels.length * checkedServiceLabels.length));
             } else {
-                rows.push(['First city', form.querySelector('[name="first_city_id"]').value]);
-                rows.push(['Page / Service', serviceSelect.options[serviceSelect.selectedIndex] ? serviceSelect.options[serviceSelect.selectedIndex].text : '']);
-                rows.push(['City topics picked', String(document.querySelectorAll('.pc-city-cb:checked').length)]);
-                rows.push(['Service topics picked', String(document.querySelectorAll('.pc-service-cb:checked').length)]);
+                html += reviewRow('First city', selectedCities.length ? (selectedCities[0].city + ', ' + selectedCities[0].ss) : '');
+                html += reviewRow('Page / Service', serviceSelect.options[serviceSelect.selectedIndex] ? serviceSelect.options[serviceSelect.selectedIndex].text : '');
+                html += reviewRow('City topics picked', String(document.querySelectorAll('.pc-city-cb:checked').length));
+                html += reviewRow('Service topics picked', String(document.querySelectorAll('.pc-service-cb:checked').length));
             }
-            document.getElementById('pc-review-body').innerHTML = rows.map(function(r) {
-                return '<div class="pc-review-row"><span>' + escapeHtml(r[0]) + '</span><span>' + escapeHtml(r[1] || '—') + '</span></div>';
-            }).join('');
+            document.getElementById('pc-review-body').innerHTML = html;
         }
         document.querySelectorAll('[data-step-next]').forEach(function(btn) {
             btn.addEventListener('click', function() {
