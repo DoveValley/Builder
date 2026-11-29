@@ -784,6 +784,28 @@ Verified live: re-ran `touch_page()` against a real draft page and confirmed `ha
 now matches `draft_hash` immediately; then pushed 4 real pages through
 approve→client-approve→publish with zero validation errors (previously would have failed on step 1).
 
+### 3.2c Bulk job progress visibility — Client/Agency Overview banners (added 2026-11-29)
+
+The bulk job's own progress screen (`admin/pluscities_bulk_progress.php`) was only ever reachable via
+the one-time redirect right after submitting the wizard — leaving that screen before bookmarking its
+URL left no way back in anywhere in the panel, even though the detached job itself (§3.2a) kept
+running fine regardless.
+
+`pluscities_active_bulk_run(string $client_id): ?array` (`includes/pluscities_lifecycle.php`) finds a
+client's own currently-running job by scanning its runs dir directly — no `run_id` needed in advance,
+unlike `pluscities_bulk_job_status()`. `admin/pluscities_client_overview.php` shows a
+"Building pages in background — {business_name}: X of Y done" banner with a link to the real progress
+screen whenever one is active, no banner otherwise.
+
+`pluscities_active_bulk_runs_for_agency(string $agency_id): array` extends this agency-wide — more
+than one of an agency's clients really can have a bulk job running at once (nothing serializes
+different clients' jobs against each other, only same-client runs are locked one-at-a-time via
+`ms_with_launch_lock()`), so `admin/agency_overview.php` renders one banner per active run, not just
+one. Built against the real `PLUSCITIES_CLIENTS_DIR` data model — found along the way that
+`agency_overview.php`'s pre-existing `$clientCount` still reads `lpc_list_clients()`/`lpc_load_client()`
+(the OLD retired LPC client tree, `CLIENTS_DIR`), not PlusCities clients at all — a real, pre-existing
+staleness, **not fixed in this pass** (out of scope for what was asked; noted in §5.5).
+
 ### 3.3 The validator — `includes/pluscities_validator.php`
 
 Entry point `pluscities_run_validator($page_id)` runs all built checks every time, writes the combined
@@ -1001,6 +1023,27 @@ the live site, not by reading the code — see Use Cases UC30 for the full narra
    advances — a Phase 1 guarantee, see §3.5) and purging any cached mapping whose hash isn't in that set,
    independent of whether its page_id is still live.
 
+### 3.5f A site_rev-zero edge case in the plugin's own resync gate, found swapping an API key live, 2026-11-29
+
+The plugin's admin settings handler already resets `pluscities_site_rev_seen` to `0` whenever the API
+key changes (line ~232, "force a full re-sync after a key change") — but that reset only actually
+forces anything if the NEW client's real `site_rev` is higher than `0`. A client that has never had a
+page published yet (`site_rev` genuinely `0`, e.g. right after creation) never clears that bar, so
+`pluscities_delivery_sync_if_needed()`'s own gate (`if ((int) $manifest['site_rev'] <= $seenRev) return;`
+— §3.5's sync contract) silently no-ops: the hub/page content caches never refresh, and the site keeps
+serving whichever client was configured *before* the key swap, indefinitely, with no error anywhere.
+
+Found live, not hypothetically: swapped a real demo site's key to a brand-new client, confirmed via
+`wp option get`/`wp transient get` that the key itself updated correctly, but the hub content transient
+still showed the PREVIOUS client's cities. Worked around (not a code fix — this is the plugin's real
+designed behavior, just an edge case its "reset to 0" strategy didn't anticipate) by bumping the new
+client's own `site_rev` by 1 directly, the same bump every other data-changing action in this codebase
+already does — confirmed live afterward that the hub content correctly refreshed. **Recurs on every
+key swap into a client that's never published a page** — the panel's own "API Key" popup (§3.8) does
+not currently warn about or auto-handle this; a future fix could have the `get_api_key` action (or a
+dedicated "repoint this site" action) bump the target client's `site_rev` itself when it's `0`, rather
+than relying on whoever changes the key to know to do this by hand.
+
 ### 3.6 Client cancellation — added 2026-11-24
 
 Before this date, **no cancellation mechanism of any kind existed for a PlusCities client** — not even a
@@ -1122,6 +1165,23 @@ for this pass.
 
 **Still deferred, by explicit decision**: bulk-adding pages to an *already-existing* client (§3.2a's
 "known gap" — the wizard's bulk mode is still creation-only).
+
+**Addendum, 2026-11-29 — the "Single city"/"Multiple cities" mode toggle removed entirely.** Explicit
+design request: you shouldn't have to declare a mode up front — just pick cities (one or several) and
+services (one or several); the toggle only ever existed because the two resulting code paths run
+differently under the hood (§3.2/§3.2a), an implementation detail, not a decision the agency should
+make. `admin/pluscities_clients_save.php`'s create action now reads one `cities` list + one
+`services[]` list, computes `$isSinglePage = count($cities)===1 && count($validServices)===1` right
+after niche resolution, and uses that single flag everywhere the old `$isBulk` flag was — same two
+code paths (`pluscities_create_page()` vs `pluscities_bulk_create_pages_launch()`), same
+`target_cities` seeding, just driven by the real count instead of a posted mode value. The wizard's
+Block Topics picker (described above) still only shows for the exactly-one-page case, per explicit
+scope instruction ("leave blocks like it is") — now gated on the live combo count instead of which
+radio was checked, with a one-line hint showing how many pages the current picks will create. Real
+side-benefit: service-list validation now happens before the client record is written for every case
+— previously only the bulk path checked this upfront; single-page mode silently fell back to the
+niche's first service instead — so a request with nothing real selected now fails cleanly with no
+orphan client, for either case.
 
 ## 4. Functional scope — what's real vs. scaffolding, today
 
@@ -1253,7 +1313,7 @@ clients. One hop only, no stacking.
 | File | Screen | Role gate |
 |---|---|---|
 | `pluscities_clients.php` / `_save.php` | Client list + **"+ New Client Wizard"** (4 steps: identity, hub, Cities & Services via the real city-picker, Review & Create — §3.8), plus (super_admin only) the **Deleted Clients** list with one-click Restore (§3.8, §5.5 item 10). Row-level "Open" link goes to `pluscities_client_overview.php`, the per-client workspace home | Auth + role ≠ end_client; Deleted Clients / Restore is super_admin only |
-| `pluscities_client_overview.php` | Client workspace home (clicked into from the list above) — status summary (site live/down badge, plugin/theme/SEO/last-synced line), Download Plugin + API Key popups (§3.8), "Log in as" (impersonate), per-client approval toggle, Cancel/Reactivate (§3.6), platform-level Suspend/Un-suspend Site kill switch (super_admin only, §3.2/§3.7), Danger Zone delete (§5.5 item 8) | Auth + role ≠ end_client; Suspend/Un-suspend and Danger Zone are super_admin only, the other action buttons are super_admin/agency_admin only |
+| `pluscities_client_overview.php` | Client workspace home (clicked into from the list above) — status summary (site live/down badge, plugin/theme/SEO/last-synced line), a "Building pages in background — {name}: X of Y done" banner when a bulk job is active (§3.2c), Download Plugin + API Key popups (§3.8), "Log in as" (impersonate), per-client approval toggle, Cancel/Reactivate (§3.6), platform-level Suspend/Un-suspend Site kill switch (super_admin only, §3.2/§3.7), Danger Zone delete (§5.5 item 8) | Auth + role ≠ end_client; Suspend/Un-suspend and Danger Zone are super_admin only, the other action buttons are super_admin/agency_admin only |
 | `pluscities_business_info.php` / `_save.php` | Edit a client's facts after creation — identity/hub/hours, Service Radius (§3.8), licenses, banned phrases, Price Ranges (one per line, §3.3), reviews by city | + access check (§5.5 item 5) |
 | `pluscities_page_styling.php` | Admin preview of a client's rendered page styling/furniture — shares the same render functions as the real public sync endpoint (§2.3g) | + access check |
 | `client_portal.php` / `client_portal_page.php` | End Client's own screens — page list (all statuses) + single-page read-only content view with a conditional Approve button | `end_client` only (reached via impersonation, not direct login — §5.4) |
@@ -1261,7 +1321,7 @@ clients. One hop only, no stacking.
 | `pluscities_page_diff.php` | Read-only revision compare view, added 2026-11-24 — shows unchanged/changed/added/removed per block between an old revision's snapshot and the page's current content | + `pluscities_actor_can_access_client()` on the page's client; not in the nav, reached only from `pluscities_page.php` |
 | `pluscities_page_add.php` / `_save.php` | Add a city/service page to an existing client | + access check |
 | `pluscities_bulk_progress.php` / `_status.php` | Polling progress screen for a "Multiple pages" wizard job (§3.2a) — state, X of Y done, per-combo results | + access check (`pluscities_actor_can_access_client()`) |
-| `pluscities_pages.php` / `_save.php` | Table of all pages — stage-dot matrix, bulk approve/publish/unpublish (unpublish added 2026-11-24)/regenerate, plus City/Service filter dropdowns (added 2026-11-24, server-side via GET params). Bulk Approve had a real gate-bypass bug until 2026-11-24 — it never passed the actor's role into `pluscities_approve_page()`, so it silently skipped the `agency_editor` approval gate (§3.2) that the single-page Approve button already enforced; now passes `lpc_current_actor_role()` the same way | **Fixed 2026-11-24** — now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5) |
+| `pluscities_pages.php` / `_save.php` | Table of all pages — stage-dot matrix, bulk **validate** (added 2026-11-29)/approve/publish/unpublish (unpublish added 2026-11-24)/regenerate, plus City/Service filter dropdowns (added 2026-11-24, server-side via GET params). Bulk Approve had a real gate-bypass bug until 2026-11-24 — it never passed the actor's role into `pluscities_approve_page()`, so it silently skipped the `agency_editor` approval gate (§3.2) that the single-page Approve button already enforced; now passes `lpc_current_actor_role()` the same way. **Fixed 2026-11-29**: every bulk action's redirect previously dropped the client/city/service filter you were viewing, bouncing you to the unfiltered every-client list — found from a direct report ("I work on some pages, press enter, and it takes me to all the pages"); the bulk form now carries the same 3 hidden fields the filter form already did, and the save handler rebuilds the redirect from exactly what was submitted. Approve/Publish also warn (client-side, before submitting) if a selected row is already showing a failing-validation dot | **Fixed 2026-11-24** — now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5) |
 | `pluscities_photos.php` / `_save.php` | Logo + brand color + per-slot photo upload | **Fixed 2026-11-24** — list view now filters through `pluscities_actor_can_access_client()` per client, not just agency-level scoping (see §5.5); save handler already checked per-client access |
 | `pluscities_hub_edit.php` / `_save.php` | Edit a client's hub/listing page text | + access check |
 | `pluscities_plugin_download.php` | Zips the delivery plugin, text-substitutes agency branding | Auth only, no role exclusion |
@@ -1463,6 +1523,27 @@ land on a PlusCities-native screen — a real, already-present inconsistency wor
     Both closed together (§3.8): client creation now rejects a duplicate domain by name; a "Deleted
     Clients" list + one-click Restore now lives on `pluscities_clients.php` (super_admin only),
     blocking the restore itself on a fresh id/domain collision with an active client.
+11. **WP Builder's own site chrome isn't kept in sync when a site gets repointed to a different
+    PlusCities client — real, recurring, confirmed NOT a PlusCities bug.** A WP Builder-created site's
+    business name/tagline/city (`wpb_business_name`/`wpb_tagline`/`wpb_city`, plain WP options set once
+    at site-creation time, `wp-plugin/wp-builder-site/wp-builder-site.php`) are completely independent
+    of the PlusCities delivery plugin's own data. The demo domain `demo-foundationrepairco.q111.xyz` has
+    been manually repointed across 4 different PlusCities clients this session (Cornerstone→test-2→
+    test-a→test3, each via an API-key swap) — the plugin's own content (hub page, service pages) was
+    confirmed correct every time, but the site's static header/footer kept showing "Cornerstone
+    Foundation Repair / Serving Highland Village" regardless of which client actually owned the domain,
+    since nothing ever re-runs `wpb_apply_site_options()` on a repoint. Same root-cause class as the
+    pre-existing Astra-footer leftover-branding pending item on `demo-lawyer.q111.xyz`/
+    `demo-insurance-agency.q111.xyz`. **Not fixed** — a real "repoint this site to a client" action
+    (updating `wpb_business_name`/`wpb_tagline`/`wpb_city` alongside the API key, not just the key alone)
+    would close this for good; today it's a fully manual `wp option update` per repoint.
+12. **`admin/agency_overview.php`'s client count reads the wrong data model.** `$clientCount` still
+    calls `lpc_list_clients()`/`lpc_load_client()` — the OLD retired LPC client tree (`CLIENTS_DIR`,
+    `clients/{id}/data/client.json`), not `PLUSCITIES_CLIENTS_DIR`. Found 2026-11-29 while adding the
+    agency-wide bulk-job banner (§3.2c), which was written against the real PlusCities data model from
+    the start — the existing count is a separate, pre-existing bug, **not fixed in this pass** (out of
+    scope for what was asked). Likely shows 0 (or a stale number) for any agency whose clients were all
+    created after Stage 3's retirement (2026-11-23), i.e. every real agency today.
 
 ## 6. Relationship to the old LPC system — RETIRED 2026-11-23 (historical section)
 

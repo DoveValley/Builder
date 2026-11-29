@@ -30,7 +30,8 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
   quarantine — added 2026-11-26) and **Restore** one from that quarantine (added 2026-11-29 — a
   "Deleted Clients" list on the Clients screen; previously the only way back was moving files by hand).
 - Manage Agencies, Settings, and the platform-only Build Tools (WP Builder, Site Factory) — screens no
-  other role can even reach.
+  other role can even reach. Agency Overview (super_admin only) shows a live "Building pages…" banner
+  per client with an active bulk job — the only screen with that agency-wide view (added 2026-11-29).
 - **Cannot** open `pluscities_team.php` (Agency Editor account management) directly — that screen is
   `agency_admin`-only, even for the Platform Admin, except by impersonating that agency first.
 

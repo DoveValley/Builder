@@ -238,3 +238,13 @@ the Claude tab's §2.3a/§5.5 for the full detail behind each row.
 a brand-new page can be built, published, and (if needed) the whole client deleted and restored — all
 without touching a JSON file by hand. Verified for real, not just asserted: Session 5 built and published
 one complete real client this way, with all 12 validator checks passing on the first try.
+
+**Client-creation flow, updated 2026-11-29**: step 4 above used to branch on a manual "Single city"/
+"Multiple cities" mode choice before you ever picked a city. That branch is gone — one city picker, one
+service checklist, and the save handler itself now computes whether the result is one page (built
+inline, same request) or several (handed to the detached bulk job) from the real combo count. Nothing
+about steps 6-9's eventual block-pick/approve/publish flow changed — only how you get there is simpler.
+Visibility into a running bulk job also improved: Client Overview and (new) Agency Overview now show a
+live "Building pages…" banner with a link to the real progress screen whenever one is active — see the
+Claude tab's §3.2c for the full mechanism (and a real caveat: Agency Overview's own separate client
+*count* still reads stale data from the old retired engine, unrelated to this banner, not yet fixed).

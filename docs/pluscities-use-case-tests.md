@@ -1991,3 +1991,82 @@ checked — no role, nav, or diagram-worthy new flow beyond what UC39/UC40 alrea
 niche-family tabs confirmed genuinely unaffected (same as UC40).
 
 **Artifacts**: `b01c24e7`, `5a8fa06f`, `000ba07a`. Claude tab §3.2b/§3.8/§5.2/§5.5 updated same pass.
+
+## UC42, 2026-11-29 — bulk job progress visibility shipped; a real scope-loss bug and a real plugin
+resync edge case both found live swapping a real client's API key — ✅ PASS
+
+Scott asked whether leaving the wizard's bulk-build progress screen stops the job — it doesn't (traced
+the real detach mechanism, `systemd-run --user --scope`, confirmed it survives even an Apache restart)
+— but there was genuinely no way back to that screen once you left it. New
+`pluscities_active_bulk_run($client_id)` finds a client's own active job by scanning its runs dir
+directly; Client Overview now shows a live "Building pages… X of Y done" banner + link whenever one is
+running.
+
+Pushing a real client (`test-a`, then `test3`) through approve→publish and swapping its key into the
+live WordPress plugin surfaced two more real bugs: (1) resetting the plugin's `site_rev_seen` to 0 only
+forces a resync if the client's real `site_rev` is already higher than 0 — a never-published client
+stays stuck at 0 on both sides, so the site kept serving the PREVIOUS client's cached content even
+after the key visibly updated correctly (`wp option get` confirmed it); worked around by bumping the
+real `site_rev` past 0, same bump every other data-changing action already does. (2) Separately, Scott
+reported bulk Approve/Publish/Unpublish/Regenerate on the Pages list bouncing him out of the client he
+was viewing into the unfiltered every-client list — the bulk form posted no client/city/service scope
+at all, and the save handler's redirect never carried it; fixed by giving the bulk form the same 3
+hidden fields the filter form already had.
+
+Other 8 tabs: checked, genuinely unaffected by this entry specifically — see UC44 for the full sync
+covering this and the following 2 entries together.
+
+**Artifacts**: `32df25d7`, `a438b0bf`.
+
+## UC43, 2026-11-29 — Pages list gets "Validate selected"; wizard's mode toggle removed by explicit
+design request — ✅ PASS
+
+Scott pointed out a page showing a red failing-validation dot had no bulk re-check path — only the
+single-page screen's Validate button existed. New `validate` bulk action loops the same
+`pluscities_run_validator()` the single-page button calls; always counts as "succeeded" (ran), a
+failing check is real content state the dots show afterward, not an action error.
+
+Then a real design conversation, talked through before building (Scott: "let's just talk about this…
+I don't wanna create something complicated"): the wizard's "Single city"/"Multiple cities" radio forced
+a mode choice before you ever picked a city, when the only reason it existed was that the two resulting
+paths run differently under the hood (inline vs. detached bulk job). Scope explicitly bounded twice —
+first a fuller redesign proposal (per-service block overrides) was offered and Scott said "let's don't
+change the overall scope… leave [blocks] like it is" — so the shipped version removed only the mode
+toggle itself: one city picker, one service checklist, and the save handler computes
+`$isSinglePage = count($cities)===1 && count($validServices)===1` automatically. The Block Topics
+picker still only shows for that exact case, unchanged, now gated on a live combo count with a one-line
+hint instead of a radio. One real ordering bug caught while refactoring: the niche-change handler calls
+the new `updateCombo()`, which reads `selectedCities` — but that variable is declared further down the
+script, so the one-time bootstrap call had to move after it, not before.
+
+Other 8 tabs: see UC44.
+
+**Artifacts**: `ac9ef5a5`, `e464e1ec`.
+
+## UC44, 2026-11-29 — "Building pages…" banner extended agency-wide; a real WP Builder footer issue
+diagnosed and confirmed NOT a PlusCities bug; docs synced for UC42-44 together — ✅ PASS
+
+Scott: "arguably there could be two of these [running] at one time" — correct, nothing serializes
+different clients' bulk jobs against each other, only same-client runs. New
+`pluscities_active_bulk_runs_for_agency($agency_id)` scans every client under an agency; Agency
+Overview now renders one banner per active run, each naming its client and linking to its own progress
+screen. Client Overview's own banner also gained the client's name in the message text. Found along the
+way, not fixed (out of scope): `agency_overview.php`'s pre-existing client *count* still reads the OLD
+retired LPC client tree, not PlusCities data — the new banner code was written against the real data
+model from the start, so this is a separate, still-open staleness.
+
+Swapping a real client's (`test3`) key into the shared demo WordPress site, Scott noticed the site's
+own footer still said "Cornerstone Foundation Repair / Serving Highland Village" — traced to two plain
+WP options (`wpb_business_name`, `wpb_tagline`) set once by the WP Builder tool at site-creation time,
+completely independent of the PlusCities plugin (confirmed the plugin's own content — hub page, service
+pages — was 100% correct throughout). Scott asked directly "is this a bug" — answered precisely: not
+broken code, a real gap (WP Builder site chrome was never designed to stay in sync with repeated
+client repoints), same root cause as the already-tracked Astra-footer item on other demo domains.
+Diagnosed and documented, not fixed, by explicit choice.
+
+Docs sync for this entry plus UC42/UC43 done together here: Claude tab §3.2c (new), §3.5f (new), §3.8
+addendum, §5.2 Pages/Client-Overview rows updated, §5.5 items 11-12 (new). Flow Diagrams' client-
+creation-flow paragraph updated. Users: Platform Admin section notes the agency-wide banner. All 4
+niche-family tabs checked, genuinely unaffected (zero keyword hits for anything in UC42-44's changes).
+
+**Artifacts**: `819084a0` (code), this commit (docs).
