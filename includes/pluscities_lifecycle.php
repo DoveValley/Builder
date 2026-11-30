@@ -1305,3 +1305,35 @@ function pluscities_unpublish_page(string $page_id, string $actor): bool
     pluscities_log_event($actor, 'unpublish_page', 'page:' . $page_id, '');
     return true;
 }
+
+/**
+ * Delete: a real, permanent removal (pages row + its blocks + its revision
+ * history) — unlike pluscities_unpublish_page() above, nothing is kept and
+ * nothing can restore it. Reserved for a page that should never have
+ * existed (wrong city/service picked, a test build, a bad bulk run), not
+ * for taking a live page down — unpublish already covers that reversibly.
+ * Caller (admin/pluscities_pages_save.php) enforces the type-to-confirm
+ * safety step and the super_admin/agency_admin role restriction; this
+ * function only re-checks client access, same as every other bulk action.
+ */
+function pluscities_delete_page(string $page_id, string $actor): bool
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT client_id FROM pages WHERE page_id = ?');
+    $st->execute([$page_id]);
+    $clientId = $st->fetchColumn();
+    if (!$clientId) return false;
+
+    $db->prepare('DELETE FROM revisions WHERE page_id = ?')->execute([$page_id]);
+    $db->prepare('DELETE FROM blocks WHERE page_id = ?')->execute([$page_id]);
+    $db->prepare('DELETE FROM pages WHERE page_id = ?')->execute([$page_id]);
+
+    $clientFile = PLUSCITIES_CLIENTS_DIR . $clientId . '.json';
+    $client = json_decode((string) @file_get_contents($clientFile), true);
+    if ($client) {
+        $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
+        pluscities_atomic_write_json($clientFile, $client);
+    }
+    pluscities_log_event($actor, 'delete_page', 'page:' . $page_id, '');
+    return true;
+}

@@ -76,6 +76,17 @@ foreach ($pageIds as $pageId) {
     } elseif ($action === 'unpublish') {
         $ok = pluscities_unpublish_page($pageId, $actor);
         if ($ok) $okCount++; else $failMsgs[] = "$pageId: not found";
+    } elseif ($action === 'delete') {
+        // Permanent — gated to super_admin/agency_admin here (an Agency
+        // Editor can unpublish but not permanently delete), and the page
+        // itself only submits this action after the type-to-confirm input
+        // matched, so a stray click can't trigger it either.
+        if (!in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)) {
+            $failMsgs[] = "$pageId: only an Agency Admin or Platform Admin can delete pages";
+            continue;
+        }
+        $ok = pluscities_delete_page($pageId, $actor);
+        if ($ok) $okCount++; else $failMsgs[] = "$pageId: not found";
     } elseif ($action === 'regenerate_unlocked') {
         $blocksStmt = $db->prepare('SELECT id FROM blocks WHERE page_id = ? AND locked = 0');
         $blocksStmt->execute([$pageId]);

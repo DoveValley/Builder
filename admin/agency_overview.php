@@ -53,6 +53,11 @@ if ($agency) {
 // running at the same time — nothing serializes different clients' jobs
 // against each other — so this is a list of banners, not just one.
 $activeBulkRuns = $agency ? pluscities_active_bulk_runs_for_agency($agencyId) : [];
+// Same reasoning, for research jobs — city research isn't client-owned, but
+// each job is still attributed to whichever client's Pages tab launched it
+// (see pluscities_research_launch()'s own doc comment), so it fits the same
+// per-client banner list.
+$activeResearchRuns = $agency ? pluscities_active_research_runs_for_agency($agencyId) : [];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -85,6 +90,13 @@ $activeBulkRuns = $agency ? pluscities_active_bulk_runs_for_agency($agencyId) : 
     Building pages in background — <?= h($abr['business_name']) ?>: <?= (int) ($abr['run']['done'] ?? 0) ?> of
     <?= (int) ($abr['run']['total'] ?? 0) ?> done.
     <a href="pluscities_bulk_progress.php?client_id=<?= h($abr['client_id']) ?>&run_id=<?= h($abr['run']['run_id']) ?>">Watch progress &rarr;</a>
+</div>
+<?php endforeach; ?>
+<?php foreach ($activeResearchRuns as $arr): ?>
+<div class="alert alert-warning">
+    Researching cities in background — <?= h($arr['business_name']) ?>: <?= (int) ($arr['run']['done'] ?? 0) ?> of
+    <?= (int) ($arr['run']['total'] ?? 0) ?> done.
+    <a href="pluscities_research_progress.php?client_id=<?= h($arr['client_id']) ?>&run_id=<?= h($arr['run']['run_id']) ?>">Watch progress &rarr;</a>
 </div>
 <?php endforeach; ?>
 

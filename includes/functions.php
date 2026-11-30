@@ -25,6 +25,10 @@ require_once __DIR__ . '/pluscities_niche_library.php';
 require_once __DIR__ . '/../admin/infra/lib/pluscities_db.php';
 require_once __DIR__ . '/../admin/infra/lib/http.php';
 require_once __DIR__ . '/../admin/infra/lib/census.php';
+// keywords.php (DataForSEO creds/client) + serp.php (SERP search) — needed by
+// pluscities_research_city_topic()'s source-finder (pluscities_research.php).
+require_once __DIR__ . '/../admin/infra/lib/keywords.php';
+require_once __DIR__ . '/../admin/infra/lib/serp.php';
 require_once __DIR__ . '/anthropic.php';
 require_once __DIR__ . '/pluscities_color_detect.php';
 require_once __DIR__ . '/pluscities_research.php';

@@ -103,6 +103,52 @@ const PLUSCITIES_TOPIC_EXPIRY_MONTHS = [
 ];
 
 /**
+ * Per-topic search query template + claim hint — the knowledge that used to
+ * live only in an admin's head when filling out the old 4-field manual
+ * research form (city/topic/source URL/claim hint) by hand. Restored
+ * 2026-11-30 from the 2026-11-29 auto-research feature (commit 1602bc8f)
+ * after it was fully reverted the same day (c0802bb7) for a different
+ * reason — see pluscities_research_city_all_topics()'s own doc comment.
+ * {city}/{state} are substituted from the real cities table at call time.
+ */
+function pluscities_research_catalog(): array
+{
+    // Quoted city name, no `site:` operator — confirmed live 2026-11-29 that
+    // `site:*.gov` is not valid Google syntax (Google's `site:` only matches
+    // an exact domain, not a TLD wildcard) and measurably hurt relevance,
+    // surfacing unrelated same-state cities' .gov pages over the real city's
+    // own site. A quoted exact-phrase city name ranks the real city's own
+    // page far more reliably; infra_serp_official_domain_score() handles
+    // preferring official-looking domains among what comes back.
+    return [
+        'permits' => [
+            'query_template' => '"{city}, {state}" building permit requirements',
+            'claim_hint' => 'What permits or inspections are required for home repair/construction work in this city?',
+        ],
+        'hoa' => [
+            'query_template' => '"{city}, {state}" homeowners association rules',
+            'claim_hint' => 'How common are HOAs in this city, and what do they typically require of homeowners?',
+        ],
+        'seasons' => [
+            'query_template' => '"{city}, {state}" seasonal weather patterns',
+            'claim_hint' => 'What seasonal weather patterns affect homes in this city throughout the year?',
+        ],
+        'hazards' => [
+            'query_template' => '"{city}, {state}" natural hazards flood wildfire risk',
+            'claim_hint' => 'What natural hazards (flooding, wildfire, severe storms, etc.) affect this city?',
+        ],
+        'neighborhoods' => [
+            'query_template' => '"{city}, {state}" neighborhoods list',
+            'claim_hint' => 'What are the named neighborhoods or districts within this city?',
+        ],
+        'utilities' => [
+            'query_template' => '"{city}, {state}" water electric utility provider',
+            'claim_hint' => 'Who provides water, electric, or other utilities in this city?',
+        ],
+    ];
+}
+
+/**
  * Checks for an active card first (shared across every client — spec's
  * "research once, reuse everywhere"); only calls out for new research if
  * missing/stale/flagged/rejected. Never runs speculatively.
@@ -201,7 +247,17 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
     $prompt = "You are extracting ONE factual claim from the page text below, for the topic \"$topic\" "
         . "about \"$scope_key\". What we're looking for: $claimHint\n\n"
         . "Rules: use ONLY what's actually in the page text — never add anything from your own general "
-        . "knowledge. If the page text doesn't actually support a clear claim about this, say so. "
+        . "knowledge. If the page text doesn't actually support a clear claim about this, say so.\n\n"
+        . "Relevance rule — this is the part that's easy to get wrong: a real, verbatim, right-city fact "
+        . "is NOT enough on its own. The claim must also be a GENERAL, COMMONLY-APPLICABLE answer to what "
+        . "we're looking for above, not a narrow specialty case. Municipal permit/rule pages often list "
+        . "dozens of sub-categories (e.g. \"permits for pools,\" \"permits for electronic access control "
+        . "systems,\" \"permits for signage\") — picking one of those just because it's the first clear "
+        . "real claim on the page produces a technically-true but misleading answer when it isn't actually "
+        . "representative of the broad topic asked about. If the page only supports a narrow/unusual sub-"
+        . "case rather than something broadly true of the general topic, treat this as NOT a clear claim: "
+        . "set found to false, so a different source can be tried instead of citing a misleading narrow "
+        . "match.\n\n"
         . "Reply as JSON only: {\"found\": true|false, \"claim\": \"one plain sentence\", "
         . "\"quote\": \"a verbatim substring from the page text, under 15 words, or empty string\", "
         . "\"value\": {}}\n\nPAGE TEXT:\n" . $text;
@@ -253,5 +309,213 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
 function pluscities_fact_card_deactivate(string $card_id, string $reason): void
 {
     pluscities_db()->prepare('UPDATE fact_cards SET status = ? WHERE id = ?')->execute([$reason, $card_id]);
+}
+
+/**
+ * Researches ONE topic for ONE city with no manual input beyond city_id/
+ * topic — auto-discovers a real official source via SERP (admin/infra/lib/
+ * serp.php's infra_serp_find_sources(), restored 2026-11-30 alongside this
+ * function) and uses the catalog's pre-written claim hint, trying candidates
+ * in ranked order until one actually supports a clear claim. Writes straight
+ * to 'active' (today's pluscities_research_run() default) — no 'pending'
+ * status or approval-confirmation step, unlike the 2026-11-29 version this
+ * was restored from, since that whole mechanism was reverted together with
+ * the automatic build-time trigger and isn't needed for an explicit,
+ * synchronous admin action.
+ *
+ * Deliberately only ever called from an explicit "Research" admin action
+ * (admin/pluscities_research_save.php) — NEVER from page creation or any
+ * build path. That distinction is the entire reason this is safe to restore:
+ * the 2026-11-29 revert was about tying page-build speed to live search
+ * reliability (~85 sec/page), not about this search/ranking logic being
+ * wrong. An explicit click-and-wait action has no such constraint.
+ *
+ * $force re-runs even when an active card already exists for this city/
+ * topic — on success, the OLD card(s) are deactivated with reason
+ * 'superseded' so there's never more than one active card per city+topic at
+ * once. Without $force, an existing active card is returned as-is with no
+ * new search/fetch/AI call spent.
+ *
+ * @return array{ok:bool,msg:string,card:?array}
+ */
+function pluscities_research_city_topic(string $city_id, string $topic, bool $force = false): array
+{
+    $catalog = pluscities_research_catalog();
+    $entry = $catalog[$topic] ?? null;
+    if ($entry === null) return ['ok' => false, 'msg' => "Unknown topic \"$topic\".", 'card' => null];
+
+    $existing = pluscities_fact_card_get_active('city', $city_id, $topic);
+    if ($existing && !$force) {
+        return ['ok' => true, 'msg' => 'Already researched — use force re-research to redo it.', 'card' => $existing[0]];
+    }
+    if (!function_exists('infra_kw_has_creds') || !infra_kw_has_creds('dataforseo')) {
+        return ['ok' => false, 'msg' => 'DataForSEO isn\'t configured — can\'t search for a source.', 'card' => null];
+    }
+
+    $cityRow = function_exists('infra_city_get') ? infra_city_get($city_id) : null;
+    $cityName = $cityRow['city'] ?? $city_id;
+    $stateAbbr = $cityRow['ss'] ?? '';
+    $query = strtr($entry['query_template'], ['{city}' => $cityName, '{state}' => $stateAbbr]);
+
+    $creds = infra_kw_provider('dataforseo');
+    $candidates = infra_serp_find_sources($creds, $query, $cityName, 5);
+    if (!$candidates) return ['ok' => false, 'msg' => 'No official-looking source found for this topic/city.', 'card' => null];
+
+    // Confirmed live 2026-11-29: without an explicit city check, the writer
+    // prompt can be satisfied by a real, well-written page about the WRONG
+    // city (e.g. a nearby same-state city's own permit guidelines) and never
+    // notice. Naming the real city/state directly in the hint turns "does
+    // this page support a claim" into "does this page support a claim about
+    // THIS city" — same existing refusal path (pluscities_research_run()'s
+    // "found: false" handling), just given something concrete to check.
+    $placeCheckedHint = $entry['claim_hint'] . " This must specifically be about $cityName"
+        . ($stateAbbr !== '' ? ", $stateAbbr" : '') . " — if the page is actually about a different city or "
+        . "county, treat it as not supporting a claim here.";
+
+    $lastMsg = 'No candidate source actually supported a clear claim.';
+    foreach ($candidates as $candidate) {
+        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolvedUrl === null) continue;
+        $res = pluscities_research_run('city', $city_id, $topic, $resolvedUrl, $placeCheckedHint);
+        if ($res['ok']) {
+            foreach ($existing as $old) pluscities_fact_card_deactivate($old['id'], 'superseded');
+            return $res;
+        }
+        $lastMsg = $res['msg'];
+    }
+    return ['ok' => false, 'msg' => $lastMsg, 'card' => null];
+}
+
+/**
+ * The "grab it all" entry point — every catalog topic for one city. Without
+ * $force, a topic that already has an active fact card is skipped outright
+ * (research is "once, reuse everywhere," not "redo every time someone clicks
+ * the button") — spends nothing on it. With $force, every topic re-runs
+ * regardless, superseding whatever was already active (see
+ * pluscities_research_city_topic()'s own $force doc comment). Several real
+ * SERP+fetch+AI calls in sequence, so this genuinely takes tens of seconds
+ * per city — acceptable for an explicit action with its own progress
+ * feedback, which is exactly why this is never called from a build path.
+ *
+ * @return array<string, array{ok:bool,msg:string,skipped:bool}> keyed by topic
+ */
+function pluscities_research_city_all_topics(string $city_id, bool $force = false): array
+{
+    $results = [];
+    foreach (array_keys(pluscities_research_catalog()) as $topic) {
+        if (!$force && pluscities_fact_card_get_active('city', $city_id, $topic)) {
+            $results[$topic] = ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true];
+            continue;
+        }
+        $r = pluscities_research_city_topic($city_id, $topic, $force);
+        $results[$topic] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
+    }
+    return $results;
+}
+
+// ── Background job (same shape as pluscities_bulk_create_pages_launch()) ───
+
+/**
+ * Launches a detached "research these cities" job — same background-job
+ * mechanism as pluscities_bulk_create_pages_launch() (includes/pluscities_
+ * lifecycle.php, page creation): ms_launch_job_now()/ms_with_launch_lock()
+ * (includes/multisite/batch.php), reused as-is rather than rebuilt.
+ *
+ * Research itself is city-scoped, not client-scoped (see this file's own
+ * "research once, reuse everywhere" note) — but the job/lock/progress
+ * mechanism needs SOME owner to nest its runs dir under and attribute a
+ * "Researching in background" banner to, so this attributes the job to
+ * whichever client's Pages tab it was launched from, in its own `research/`
+ * subfolder — separate from that same client's page-build job dir
+ * (`PLUSCITIES_BULK_RUNS_DIR/{client_id}/runs/`), so a research job and a
+ * page-build job for the same client never fight over one lock.
+ *
+ * The actual work (looping cities, calling pluscities_research_city_all_
+ * topics() or the manual override, writing structured progress) happens in
+ * the detached script, includes/pluscities_research_cli.php.
+ *
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function pluscities_research_launch(
+    string $client_id, array $city_ids, string $mode, bool $force, string $actor,
+    string $topic = '', string $source_url = '', string $claim_hint = ''
+): array {
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/research';
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $client_id, $city_ids, $mode, $force, $actor, $topic, $source_url, $claim_hint) {
+        // One research job at a time per client — same "is one already
+        // running" guard every other detached job in this codebase uses.
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A research job is already running for this client.'];
+        }
+        $runId = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/pluscities_research_cli.php';
+        $args = [
+            $client_id,
+            '--run-id=' . $runId,
+            '--city-ids=' . implode(',', $city_ids),
+            '--mode=' . $mode,
+            '--actor=' . $actor,
+        ];
+        if ($force) $args[] = '--force';
+        if ($mode === 'manual') {
+            $args[] = '--topic=' . $topic;
+            $args[] = '--source-url=' . $source_url;
+            $args[] = '--claim-hint=' . $claim_hint;
+        }
+        ms_launch_job_now($dir, '__PC_RESEARCH_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * One research job's current status, liveness-corrected — same contract as
+ * pluscities_bulk_job_status() (includes/pluscities_lifecycle.php).
+ */
+function pluscities_research_job_status(string $client_id, string $run_id): ?array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    if (!preg_match('/^[A-Za-z0-9._-]{1,64}$/', $run_id)) return null;
+    $file = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/research/runs/' . $run_id . '.json';
+    return ms_read_run($file);
+}
+
+/**
+ * The client's own currently-running research job, if any — same shape as
+ * pluscities_active_bulk_run(), backs a "Researching cities…" banner on the
+ * client's own Overview screen.
+ */
+function pluscities_active_research_run(string $client_id): ?array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    $runsDir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/research/runs';
+    return ms_active_run($runsDir);
+}
+
+/**
+ * Every currently-active research job across one agency's clients — same
+ * shape as pluscities_active_bulk_runs_for_agency(), backs the same banner
+ * on Agency Overview.
+ *
+ * @return array<array{client_id:string,business_name:string,run:array}>
+ */
+function pluscities_active_research_runs_for_agency(string $agency_id): array
+{
+    $out = [];
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') as $f) {
+        $c = json_decode((string) file_get_contents($f), true);
+        if (!$c || ($c['agency_id'] ?? '') !== $agency_id) continue;
+        $run = pluscities_active_research_run($c['client_id']);
+        if ($run) {
+            $out[] = ['client_id' => $c['client_id'], 'business_name' => $c['identity']['business_name'] ?? $c['client_id'], 'run' => $run];
+        }
+    }
+    return $out;
 }
 

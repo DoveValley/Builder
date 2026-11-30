@@ -94,6 +94,9 @@ lpc_admin_open('pluscities_blocks', 'Block Library');
 table.pcb-table{width:100%;border-collapse:collapse;font-size:.84rem;}
 table.pcb-table th,table.pcb-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--pc-line,#e2e8f2);vertical-align:top;}
 table.pcb-table th{font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:#52607a;}
+table.pcb-table thead th{text-align:center;vertical-align:bottom;padding:8px 4px;}
+table.pcb-table thead th .pcb-vert{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;white-space:nowrap;}
+table.pcb-table th.pcb-fam,table.pcb-table td.pcb-fam{width:30px;min-width:30px;}
 table.pcb-table td.pcb-fam{text-align:center;}
 .pcb-what{color:#6b7280;font-size:.78rem;margin-top:2px;}
 .pcb-class{display:inline-block;font-size:.68rem;background:#f1f5f9;color:#52607a;border-radius:4px;padding:2px 6px;margin-top:4px;}
@@ -116,7 +119,6 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
 .pcb-niche-panel.active{display:block;}
 .pcb-scroll{overflow-x:auto;}
 .pcb-scroll table.pcb-table{min-width:max-content;}
-.pcb-scroll table.pcb-table td.pcb-fam,.pcb-scroll table.pcb-table th.pcb-fam{min-width:90px;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -129,7 +131,7 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
         toggle.
     </p>
     <table class="pcb-table">
-        <thead><tr><th style="width:22%;">Block</th><th>What it is</th></tr></thead>
+        <thead><tr><th style="width:96px;"><span class="pcb-vert">Block</span></th><th style="width:192px;"><span class="pcb-vert">What it is</span></th></tr></thead>
         <tbody>
         <?php foreach ($spineRows as $r): ?>
             <tr>
@@ -161,8 +163,8 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     </p>
     <table class="pcb-table">
         <thead><tr>
-            <th style="width:22%;">Block</th><th>What it is</th>
-            <?php foreach ($families as $f): ?><th class="pcb-fam"><?= h(pcb_family_label($f)) ?></th><?php endforeach; ?>
+            <th style="width:96px;"><span class="pcb-vert">Block</span></th><th style="width:192px;"><span class="pcb-vert">What it is</span></th>
+            <?php foreach ($families as $f): ?><th class="pcb-fam"><span class="pcb-vert"><?= h(pcb_family_label($f)) ?></span></th><?php endforeach; ?>
         </tr></thead>
         <tbody>
         <?php foreach ($cityPoolRows as $r): ?>
@@ -197,8 +199,8 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     </p>
     <table class="pcb-table">
         <thead><tr>
-            <th style="width:22%;">Block</th><th>What it is</th>
-            <?php foreach ($families as $f): ?><th class="pcb-fam"><?= h(pcb_family_label($f)) ?></th><?php endforeach; ?>
+            <th style="width:96px;"><span class="pcb-vert">Block</span></th><th style="width:192px;"><span class="pcb-vert">What it is</span></th>
+            <?php foreach ($families as $f): ?><th class="pcb-fam"><span class="pcb-vert"><?= h(pcb_family_label($f)) ?></span></th><?php endforeach; ?>
         </tr></thead>
         <tbody>
         <?php foreach ($servicePoolRows as $r): ?>
@@ -308,18 +310,28 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
             <div class="pcb-scroll">
                 <table class="pcb-table">
                     <thead><tr>
-                        <th style="width:22%;">Block</th><th>What it is</th>
-                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><?= h($n['label'] ?: $n['niche_id']) ?></th><?php endforeach; ?>
+                        <th style="width:96px;"><span class="pcb-vert">Block</span></th><th style="width:192px;"><span class="pcb-vert">What it is</span></th>
+                        <th class="pcb-fam"><span class="pcb-vert"><?= h(pcb_family_label($f)) ?></span></th>
+                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><span class="pcb-vert"><?= h($n['label'] ?: $n['niche_id']) ?></span></th><?php endforeach; ?>
                     </tr></thead>
                     <tbody>
                     <?php foreach ($cityPoolRows as $r):
                         $isAlways = in_array($r['slug'], $f['always_city_blocks'] ?? [], true);
                         $inPool   = in_array($r['slug'], $f['default_city_blocks'] ?? [], true);
                         $isHappy  = in_array($r['slug'], $f['happy_path_city_blocks'] ?? [], true);
+                        $famChecked = $isAlways || $inPool;
                     ?>
                         <tr>
                             <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                             <td class="pcb-what"><?= h($r['what']) ?></td>
+                            <td class="pcb-fam<?= $famChecked ? ' pcb-checked' : '' ?>">
+                                <input type="checkbox" disabled <?= $famChecked ? 'checked' : '' ?> title="Family-level pool state — edited on the Block Library tables above">
+                                <?php if ($isAlways): ?>
+                                    <span class="pcb-badge pcb-badge-always">Always</span>
+                                <?php elseif ($isHappy): ?>
+                                    <span class="pcb-badge pcb-badge-default">Default</span>
+                                <?php endif; ?>
+                            </td>
                             <?php foreach ($niches as $n):
                                 $isOff = $inPool && in_array($r['slug'], $n['blocks_off'] ?? [], true);
                                 $pcbChecked = $isAlways || ($inPool && !$isOff);
@@ -348,18 +360,28 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
             <div class="pcb-scroll">
                 <table class="pcb-table">
                     <thead><tr>
-                        <th style="width:22%;">Block</th><th>What it is</th>
-                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><?= h($n['label'] ?: $n['niche_id']) ?></th><?php endforeach; ?>
+                        <th style="width:96px;"><span class="pcb-vert">Block</span></th><th style="width:192px;"><span class="pcb-vert">What it is</span></th>
+                        <th class="pcb-fam"><span class="pcb-vert"><?= h(pcb_family_label($f)) ?></span></th>
+                        <?php foreach ($niches as $n): ?><th class="pcb-fam"><span class="pcb-vert"><?= h($n['label'] ?: $n['niche_id']) ?></span></th><?php endforeach; ?>
                     </tr></thead>
                     <tbody>
                     <?php foreach ($servicePoolRows as $r):
                         $isAlways = in_array($r['slug'], $f['always_service_blocks'] ?? [], true);
                         $inPool   = in_array($r['slug'], $f['default_service_blocks'] ?? [], true);
                         $isHappy  = in_array($r['slug'], $f['happy_path_service_blocks'] ?? [], true);
+                        $famChecked = $isAlways || $inPool;
                     ?>
                         <tr>
                             <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                             <td class="pcb-what"><?= h($r['what']) ?></td>
+                            <td class="pcb-fam<?= $famChecked ? ' pcb-checked' : '' ?>">
+                                <input type="checkbox" disabled <?= $famChecked ? 'checked' : '' ?> title="Family-level pool state — edited on the Block Library tables above">
+                                <?php if ($isAlways): ?>
+                                    <span class="pcb-badge pcb-badge-always">Always</span>
+                                <?php elseif ($isHappy): ?>
+                                    <span class="pcb-badge pcb-badge-default">Default</span>
+                                <?php endif; ?>
+                            </td>
                             <?php foreach ($niches as $n):
                                 $isOff = $inPool && in_array($r['slug'], $n['service_blocks_off'] ?? [], true);
                                 $pcbChecked = $isAlways || ($inPool && !$isOff);
@@ -467,11 +489,76 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
             <tr><td><strong>Housing Snapshot</strong></td>
                 <td>Census ACS owner/renter occupancy chart.</td>
                 <td>Not independently toggled — it piggybacks on whether the <code>housing_stock</code> pool block above is in the family's pool, so it's already covered indirectly.</td></tr>
+            <tr><td><strong>Soil &amp; Foundation Snapshot</strong></td>
+                <td>Real USDA soil/shrink-swell data card.</td>
+                <td>Gated purely per niche via <code>wants_soil_snapshot</code> — not shared by family, not a pool checkbox (added 2026-11-28, <code>foundation-repair</code> only so far).</td></tr>
             <tr><td><strong>Climate Chart(s)</strong></td>
                 <td>Real NOAA-backed charts (rainfall, temperature, freeze days, etc).</td>
                 <td>Two layers: tied to the <code>climate_data</code> pool block above, THEN further filtered by a per-niche <code>climate_chart_ids[]</code> list (which specific chart types) — a second mechanism this screen doesn't manage yet.</td></tr>
         </tbody>
     </table>
+</div>
+
+<div class="pc-card">
+    <h3 style="margin-top:0;">Furniture — in or not in, by niche</h3>
+    <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
+        Area Map, City Info, and Housing Snapshot aren't listed below — the first two render
+        unconditionally for every niche (nothing varies), and Housing Snapshot just follows the
+        <code>housing_stock</code> pool block already shown above. These 3 pieces are the ones that
+        actually differ niche to niche.
+    </p>
+    <div class="pcb-scroll">
+    <table class="pcb-table">
+        <thead><tr>
+            <th style="width:96px;"><span class="pcb-vert">Piece</span></th>
+            <th style="width:192px;"><span class="pcb-vert">What it is</span></th>
+            <?php foreach ($allNiches as $n): ?><th class="pcb-fam"><span class="pcb-vert"><?= h($n['label'] ?: $n['niche_id']) ?></span></th><?php endforeach; ?>
+        </tr></thead>
+        <tbody>
+            <tr>
+                <td><strong>Safety Toolkit</strong></td>
+                <td class="pcb-what">3-of-5 deterministic trust/verification org cards, hand-curated per niche.</td>
+                <?php foreach ($allNiches as $n):
+                    $hasSafety = !empty($n['safety_toolkit_items']);
+                ?>
+                    <td class="pcb-fam<?= $hasSafety ? ' pcb-checked' : '' ?>">
+                        <input type="checkbox" disabled <?= $hasSafety ? 'checked' : '' ?>>
+                        <?php if ($hasSafety): ?><span class="pcb-badge pcb-badge-default"><?= count($n['safety_toolkit_items']) ?> items</span><?php endif; ?>
+                    </td>
+                <?php endforeach; ?>
+            </tr>
+            <tr>
+                <td><strong>Soil &amp; Foundation Snapshot</strong></td>
+                <td class="pcb-what">Real USDA soil/shrink-swell data card.</td>
+                <?php foreach ($allNiches as $n):
+                    $hasSoil = !empty($n['wants_soil_snapshot']);
+                ?>
+                    <td class="pcb-fam<?= $hasSoil ? ' pcb-checked' : '' ?>">
+                        <input type="checkbox" disabled <?= $hasSoil ? 'checked' : '' ?>>
+                    </td>
+                <?php endforeach; ?>
+            </tr>
+            <tr>
+                <td><strong>Climate chart types</strong></td>
+                <td class="pcb-what">Real NOAA-backed charts (rainfall, temperature, freeze days, etc), gated by a per-niche <code>climate_chart_ids[]</code> list.</td>
+                <?php foreach ($allNiches as $n):
+                    $chartIds = $n['climate_chart_ids'] ?? [];
+                    $hasChart = !empty($chartIds);
+                    $chartList = implode(', ', array_map(fn($id) => str_replace('_', ' ', $id), $chartIds));
+                ?>
+                    <td class="pcb-fam<?= $hasChart ? ' pcb-checked' : '' ?>">
+                        <input type="checkbox" disabled <?= $hasChart ? 'checked' : '' ?>
+                            title="<?= $hasChart ? h($chartList) : 'No climate_chart_ids set' ?>">
+                        <?php if ($hasChart): ?><span class="pcb-badge pcb-badge-default"><?= count($chartIds) ?> types</span><?php endif; ?>
+                    </td>
+                <?php endforeach; ?>
+            </tr>
+        </tbody>
+    </table>
+    </div>
+    <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin-top:8px;">
+        Hover a checked Climate chart cell to see which chart types are configured for that niche.
+    </p>
 </div>
 
 <?php lpc_admin_close(); ?>

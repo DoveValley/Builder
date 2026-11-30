@@ -362,6 +362,10 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 
                 <div class="pc-section-label" style="flex-basis:100%;">Pick services <span style="color:#dc2626;">*</span></div>
                 <div style="flex-basis:100%;margin-bottom:4px;">
+                    <label style="display:block;padding:3px 0 6px;font-size:.84rem;font-weight:600;border-bottom:1px solid #f1f5f9;margin-bottom:4px;">
+                        <input type="checkbox" id="pc-service-select-all">
+                        Select all
+                    </label>
                     <?php foreach ($niches as $pcNicheId): $pcSvcList = $pcNicheServices[$pcNicheId] ?? []; ?>
                         <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;">
                             <?php foreach ($pcSvcList as $pcSvc): ?>
@@ -479,12 +483,31 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             });
             refreshCityEnforcement();
             refreshServiceEnforcement();
+            syncSelectAll();
             updateCombo();
         }
         nicheSelect.addEventListener('change', onNicheChange);
         document.querySelectorAll('.pc-city-cb').forEach(function(b) { b.addEventListener('change', refreshCityEnforcement); });
         document.querySelectorAll('.pc-service-cb').forEach(function(b) { b.addEventListener('change', refreshServiceEnforcement); });
         document.querySelectorAll('.pc-bulk-service-cb').forEach(function(b) { b.addEventListener('change', updateCombo); });
+
+        // "Select all" only ever acts on the currently active niche's visible
+        // service checkboxes — a hidden niche's boxes staying unchecked is
+        // the same "no stale picks ride along" rule onNicheChange() already
+        // enforces above.
+        var selectAllEl = document.getElementById('pc-service-select-all');
+        function activeServiceBoxes() {
+            return document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]');
+        }
+        function syncSelectAll() {
+            var boxes = Array.prototype.slice.call(activeServiceBoxes());
+            selectAllEl.checked = boxes.length > 0 && boxes.every(function(b) { return b.checked; });
+        }
+        selectAllEl.addEventListener('change', function() {
+            activeServiceBoxes().forEach(function(b) { b.checked = selectAllEl.checked; });
+            updateCombo();
+        });
+        document.querySelectorAll('.pc-bulk-service-cb').forEach(function(b) { b.addEventListener('change', syncSelectAll); });
 
         // No more "Single city"/"Multiple cities" mode to pick — one city
         // list, one service checklist. Whether this becomes one inline page
