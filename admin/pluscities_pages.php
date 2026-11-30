@@ -211,35 +211,6 @@ if ($downloadAgencyId): ?>
     <div class="lpc-empty"><h2>No pages yet</h2><p>Pages appear here once a client has cities and services added.</p></div>
 <?php else: ?>
 
-<div class="pc-bulk-bar" style="margin-bottom:6px;">
-    <strong style="font-size:.82rem;">Select all:</strong>
-    <label style="font-size:.84rem;"><input type="checkbox" id="pc-select-all-pages"> Pages</label>
-    <label style="font-size:.84rem;"><input type="checkbox" id="pc-select-all-cities"> Cities</label>
-</div>
-
-<form method="get" action="pluscities_pages.php" class="pc-bulk-bar" style="margin-bottom:10px;">
-    <input type="hidden" name="client_id" value="<?= h($clientIdFilter) ?>">
-    <label style="font-size:.8rem;">City
-        <select name="city" onchange="this.form.submit()">
-            <option value="">All cities</option>
-            <?php foreach (array_keys($cityOptions) as $cid): ?>
-                <option value="<?= h($cid) ?>" <?= $filterCity === $cid ? 'selected' : '' ?>><?= h($cid) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label style="font-size:.8rem;">Service
-        <select name="service" onchange="this.form.submit()">
-            <option value="">All services</option>
-            <?php foreach (array_keys($serviceOptions) as $svc): ?>
-                <option value="<?= h($svc) ?>" <?= $filterService === $svc ? 'selected' : '' ?>><?= h($svc) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <?php if ($filterCity !== '' || $filterService !== ''): ?>
-        <a href="pluscities_pages.php<?= $clientIdFilter !== '' ? '?client_id=' . h($clientIdFilter) : '' ?>" style="font-size:.8rem;">Clear filter</a>
-    <?php endif; ?>
-</form>
-
 <?php if (!$rows): ?>
     <div class="lpc-empty"><h2>No pages match this filter</h2><p><a href="pluscities_pages.php<?= $clientIdFilter !== '' ? '?client_id=' . h($clientIdFilter) : '' ?>">Clear the filter</a> to see all pages.</p></div>
 <?php else: ?>
@@ -296,7 +267,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <input type="hidden" name="city" value="<?= h($filterCity) ?>">
     <input type="hidden" name="service" value="<?= h($filterService) ?>">
     <input type="hidden" name="mode" id="pc-research-mode" value="auto">
-    <div class="pc-bulk-bar" style="flex-wrap:wrap;background:#f8fafc;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;padding:10px 12px;margin-bottom:4px;">
+    <div class="pc-bulk-bar" style="flex-wrap:wrap;margin-bottom:4px;">
         <strong style="font-size:.82rem;">Cities:</strong>
         <button type="submit" class="btn-sm-outline pc-cities-action-btn" id="pc-research-submit-btn" disabled>Research (<span id="pc-research-count">0</span>)</button>
         <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;">
@@ -326,10 +297,39 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     </details>
 </form>
 
+<div class="pc-bulk-bar" style="margin-bottom:6px;">
+    <strong style="font-size:.82rem;">Select all:</strong>
+    <label style="font-size:.84rem;"><input type="checkbox" id="pc-select-all-pages"> Pages</label>
+    <label style="font-size:.84rem;"><input type="checkbox" id="pc-select-all-cities"> Cities</label>
+</div>
+
+<form method="get" action="pluscities_pages.php" class="pc-bulk-bar" style="margin-bottom:10px;">
+    <input type="hidden" name="client_id" value="<?= h($clientIdFilter) ?>">
+    <label style="font-size:.8rem;">City
+        <select name="city" onchange="this.form.submit()">
+            <option value="">All cities</option>
+            <?php foreach (array_keys($cityOptions) as $cid): ?>
+                <option value="<?= h($cid) ?>" <?= $filterCity === $cid ? 'selected' : '' ?>><?= h($cid) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <label style="font-size:.8rem;">Service
+        <select name="service" onchange="this.form.submit()">
+            <option value="">All services</option>
+            <?php foreach (array_keys($serviceOptions) as $svc): ?>
+                <option value="<?= h($svc) ?>" <?= $filterService === $svc ? 'selected' : '' ?>><?= h($svc) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <?php if ($filterCity !== '' || $filterService !== ''): ?>
+        <a href="pluscities_pages.php<?= $clientIdFilter !== '' ? '?client_id=' . h($clientIdFilter) : '' ?>" style="font-size:.8rem;">Clear filter</a>
+    <?php endif; ?>
+</form>
+
 <table class="pc-pages-table">
 <thead><tr>
     <th style="width:28px;"></th>
-    <th class="pc-th-left">Page</th>
+    <th class="pc-th-left">City/Page</th>
     <th>Researched</th><th>Written</th><th>Validated</th><th>Approved</th><th>Published</th><th>Live</th>
 </tr></thead>
 <tbody>

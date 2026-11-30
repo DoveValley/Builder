@@ -361,3 +361,24 @@ from 2026-11-21 (Phase 2, spine blocks), not a regression. The one real local di
 the single chart (`visual_plan`); the actual written prose is grounded only in client-profile facts
 (business name, phone), never in research or dataset facts. Worth its own look — separate decision,
 separate session.
+
+---
+
+## UPDATE 2026-11-30 — the reverted SERP finder + catalog are back, but NOT wired to page-build
+
+The paragraph above says "Fully reverted: the SERP finder... are all gone." That's now only half true.
+`infra_serp_find_sources()`/`infra_serp_resolve_redirect()`/`infra_serp_official_domain_score()`
+(`admin/infra/lib/serp.php`) and `pluscities_research_catalog()` (`includes/pluscities_research.php`)
+were restored byte-for-byte from this same reverted commit (`1602bc8f`) — because the actual problem
+UC53 diagnosed was never the finder/scoring logic itself, it was tying page-build speed to a live search
+call. Restored this time behind an explicit "Research selected cities" button on
+`admin/pluscities_pages.php` **only** — `pluscities_driver_has_real_data()`'s research branch, the
+`pending` fact-card status, the automatic trigger during `pluscities_create_page()`, and the old Research
+Catalog admin screen are all still gone, exactly as this addendum originally described. Nothing about
+this file's own driver-authoritative page model (STEP 6's drivers[]/qualifying-count logic, the visual
+rendering funnel) changed — this update is scoped entirely to where a fact card can come from, not to
+how a page decides to use one. See the Platform Info panel's new "Research" tab for the restored
+mechanism's full writeup, including a real content-quality fix (a relevance-tightening rule added to
+`pluscities_research_run()`'s extraction prompt after a keller-tx/permits run cited a real but
+irrelevant narrow permit sub-category) verified via direct CLI calls as `www-data` and DB queries — not
+yet verified via a real browser click-through.

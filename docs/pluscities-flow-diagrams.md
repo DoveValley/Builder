@@ -175,6 +175,12 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
   — then fully reverted after a real bulk build showed it averaging ~85 sec/page. pluscities_driver_
   has_real_data()'s research branch is back to the plain DB read described above; see docs/pluscities-
   niche-to-page-architecture.md's research-automation addendum for the full account.)
+
+  (UPDATE 2026-11-30: the SERP finder and research catalog this paragraph describes as reverted were
+  restored — but NOT back into this step. They're wired to a new explicit "Research selected cities"
+  button on admin/pluscities_pages.php only; pluscities_driver_has_real_data()'s research branch here is
+  still the plain, instant DB read, unchanged. See the Platform Info "Research" tab and
+  docs/pluscities-niche-to-page-architecture.md's addendum for the restored mechanism's own flow.)
                               │
                               ▼
 STEP 7 — CONTENT GENERATION, per block
@@ -262,7 +268,7 @@ the Claude tab's §2.3a/§5.5 for the full detail behind each row.
 | 1. Niche Family | Default/always-on city+service pools, compliance preset, approved sources, research topics, radius | — (nothing left) |
 | 2. Niche Blueprint | Denylists, services+keywords (incl. real keyword validation), **trust bar items, blog topics, custom research fields, extra approved sources, the shared reference table** (all 5 added this pass) | `climate_chart_ids` (tied to a hardcoded old-system slug mapping), `safety_toolkit_items` (raw SVG icon markup), `radius_minutes_override`, `compliance_preset_override`, `match_keywords` |
 | 4. Client | Identity/niche/domain at creation (domain now checked for uniqueness, 2026-11-29); licenses, hours, banned phrases, price ranges, reviews-by-city, **service radius** (`radius_minutes`, added 2026-11-29 — the last of these facts with no edit home) | Multi-hub support (the writer only ever reads `hubs[0]`, by design — not a gap) |
-| 6-9. Page/Block | Block pick/swap/lock/regenerate/edit, FAQ per-question editing, per-page SEO title/meta description. **Validation can no longer go stale** (2026-11-29) — every mutation re-runs it automatically | A per-service version of the shared reference table (one table is shared across every service in a niche — a deliberate cheap-fix choice, not an oversight) |
+| 6-9. Page/Block | Block pick/swap/lock/regenerate/edit, FAQ per-question editing, per-page SEO title/meta description. **Validation can no longer go stale** (2026-11-29) — every mutation re-runs it automatically. **Permanent page delete** (bulk, type-DELETE-to-confirm, super_admin/agency_admin only — added 2026-11-30, closing a gap this doc's own "Client lifecycle" row's delete/restore work didn't originally cover at the page level) | A per-service version of the shared reference table (one table is shared across every service in a niche — a deliberate cheap-fix choice, not an oversight) |
 | Client lifecycle | Create, cancel/reactivate, suspend/unsuspend, permanently delete with type-to-confirm + quarantine, **and Restore from quarantine** (added 2026-11-29 — delete had no way back before this) | — (nothing left at the client level) |
 
 **Net result:** a brand-new niche can be fully authored, a brand-new client can be fully onboarded, and
@@ -279,3 +285,23 @@ Visibility into a running bulk job also improved: Client Overview and (new) Agen
 live "Building pages…" banner with a link to the real progress screen whenever one is active — see the
 Claude tab's §3.2c for the full mechanism (and a real caveat: Agency Overview's own separate client
 *count* still reads stale data from the old retired engine, unrelated to this banner, not yet fixed).
+
+**Add Page, updated 2026-11-30**: an EXISTING client's own Add Page screen now works exactly the same
+way step 4's client-creation picker does — a city search/radius picker, a service checklist (with
+"Select all," same as the wizard gained), and no block-topic picker anywhere — the niche's happy-path
+blocks decide a page's content the same way for both a brand-new client and an existing one. The same
+combo-count rule from the paragraph above applies: one city × one service builds inline through
+`pluscities_create_page()`, more hands off to the same `pluscities_bulk_create_pages_launch()` job the
+wizard uses. This closes a gap this document didn't have before: there was no bulk-build entry point for
+a client that already existed, only for a brand-new one.
+
+**Research, new 2026-11-30**: a parallel, city-scoped background job alongside the page-build job
+described above — not a page-build step at all, a separate action reachable from the Pages list. Select
+one or more cities, click "Research selected cities," and every one of 6 catalog topics
+(permits/hoa/seasons/hazards/neighborhoods/utilities) without an already-active fact card gets a source
+auto-discovered via SERP and cited, running as its own detached job with its own progress screen and its
+own "Researching cities in background…" banner on Client/Agency Overview (same shape as the "Building
+pages…" banner above, separate run). See the Platform Info "Research" tab and the research-automation
+addendum below for the full mechanism, including why it's safe this time (never wired to page creation,
+unlike the reverted 2026-11-29 version) and an honest note that it hasn't been through a real browser
+click-through yet.

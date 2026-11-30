@@ -29,6 +29,9 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
 - Permanently **delete a client** (Danger Zone, type-to-confirm, soft-delete to a recoverable
   quarantine — added 2026-11-26) and **Restore** one from that quarantine (added 2026-11-29 — a
   "Deleted Clients" list on the Clients screen; previously the only way back was moving files by hand).
+- Permanently **delete a page** in bulk from the Pages list (type-DELETE-to-confirm, added 2026-11-30 —
+  previously the only way to remove a page at all was direct database cleanup). Shared with Agency
+  Admin, below; **not** available to Agency Editor.
 - Manage Agencies, Settings, and the platform-only Build Tools (WP Builder, Site Factory) — screens no
   other role can even reach. Agency Overview (super_admin only) shows a live "Building pages…" banner
   per client with an active bulk job — the only screen with that agency-wide view (added 2026-11-29).
@@ -53,6 +56,19 @@ Who can do what, today — verified against the real code (`lpc_current_actor_ro
   them to specific clients, and toggle whether editors can publish at all.
 - **Cancel a client** (reversible, 301-redirects to the client's own homepage after a grace period) and
   toggle the **per-client approval gate** (requires the client's own sign-off before a page can publish).
+- Permanently **delete a page** in bulk from the Pages list (type-DELETE-to-confirm, added 2026-11-30) —
+  same tier as Platform Admin for this one action; Agency Editor cannot.
+- **Add pages to an existing client in bulk** (added 2026-11-30) — the rebuilt Add Page screen now uses
+  the same city/service picker as the New Client wizard, with no block-topic picker; a multi-city ×
+  multi-service combo hands off to the same detached bulk job the wizard already used for brand-new
+  clients. Previously this bulk path only had a UI entry point for a client being created, not one that
+  already existed.
+- **Launch Research** for one or more cities from a client's own Pages tab (added 2026-11-30) —
+  auto-discovers and cites a real source for whichever of 6 catalog topics (permits/hoa/seasons/hazards/
+  neighborhoods/utilities) a city doesn't already have an active fact card for. Runs as its own
+  background job with a progress screen and banner, same shape as bulk page-building. A fact card
+  produced this way is city-scoped, not client-owned — it benefits every client/page touching that city,
+  not just the one whose Pages tab launched the job.
 - Toggle their agency's own **approval gate** (whether an Agency Editor can approve a page at all, or
   only an Agency Admin can).
 - Sees their **own agency's branding** (name/logo) in the shared sidebar, not "PlusCities."
@@ -79,7 +95,13 @@ means they see every client in the agency, a real list means only those specific
 - **Cannot override a failed validator check** — unlike Approve/Publish, this isn't agency-configurable;
   only Agency Admin and Platform Admin can override, full stop (`admin/pluscities_page.php`'s own role
   check, not just the UI hiding the button).
-- **Cannot** manage the team roster, cancel/suspend clients, or touch anything platform-only.
+- **Can launch Research** (added 2026-11-30) and **add pages in bulk via the rebuilt Add Page screen**
+  (added 2026-11-30) on whichever clients they're assigned to — neither is restricted beyond the normal
+  `assigned_client_ids` scoping (`admin/pluscities_research_save.php` only blocks `end_client`, same as
+  every other Pages-tab action this role already had).
+- **Cannot** manage the team roster, cancel/suspend clients, permanently delete a page (Delete is
+  `super_admin`/`agency_admin` only — enforced server-side, not just hidden), or touch anything
+  platform-only.
 
 ### End Client (`end_client`)
 
@@ -121,6 +143,8 @@ real self-service login for either of them — remains unbuilt.
 │  Sees every agency, every client, every page. Only role that can        │
 │  impersonate. Only role with Niche Library + Block Library +            │
 │  client-delete + site-suspend + Agencies/Settings/Build Tools.          │
+│  Shares bulk page-delete + bulk Add Page + Research with Agency Admin,  │
+│  below (added 2026-11-30 — not Platform-Admin-exclusive).              │
 └──────────────┬───────────────────────────────────────┬──────────────────┘
                │ "Log in as" → becomes that agency's     │ manages directly
                │ own Agency Admin, one hop, no stacking   ▼
@@ -131,7 +155,9 @@ real self-service login for either of them — remains unbuilt.
 │                                  │                │ Settings · WP Builder ·  │
 │  Manages: clients, pages,       │                │ Site Factory             │
 │  Business Info, SEO fields,     │                └─────────────────────────┘
-│  branding, cancel/approval-gate │
+│  branding, cancel/approval-gate,│
+│  bulk page-delete, bulk Add     │
+│  Page, Research (all 2026-11-30)│
 └──────────────┬───────────────────┘
                │ adds/assigns via Team roster
                ▼
@@ -150,6 +176,9 @@ real self-service login for either of them — remains unbuilt.
 │  override is NOT agency-          │
 │  configurable — Admin/Platform    │
 │  Admin only, always.              │
+│  Can launch Research + bulk Add   │
+│  Page (2026-11-30); cannot        │
+│  permanently delete a page.       │
 └───────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────────────┐

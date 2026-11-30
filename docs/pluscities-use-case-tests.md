@@ -2431,3 +2431,179 @@ same session: this file, `docs/pluscities-niche-to-page-architecture.md` (addend
 Catalog mentions removed), `docs/pluscities-building-a-niche-blueprint.md` (10th-checklist-item note
 removed), `docs/pluscities-flow-diagrams.md` (auto-research step note removed), and the Roadmap tab's
 "Known gaps" row reverted to its pre-UC52 wording.
+
+## UC54, 2026-11-30 — Block Library visual rework: rotated headers, Niche Overrides family column, Furniture promoted to a 4th area — ⚠️ CODE-VERIFIED ONLY, no browser click-through
+
+`admin/pluscities_blocks.php` got a visual/layout pass: Block/What-it-is/family/niche column headers
+rotated 90° with narrower columns (room was running out as more niches get built), a read-only family
+column added to the front of the Niche Overrides panel (so a niche's denylist is visible alongside its
+family's own pool without switching screens), and Furniture — previously one static explainer table —
+promoted to a real 4th visible area: the existing table's missing Soil & Foundation Snapshot row (gone
+since that furniture piece shipped 2026-11-28) was found and fixed, and a new per-niche breakdown table
+added (Safety Toolkit / Soil & Foundation Snapshot / Climate chart types, one column per real niche,
+reading `niche.safety_toolkit_items` / `niche.wants_soil_snapshot` / `niche.climate_chart_ids[]`
+directly — same source data the static table already describes, just rendered per-niche instead of
+once).
+
+**Verification performed**: `php -l admin/pluscities_blocks.php` (clean), direct read of the new
+markup/PHP against the real niche data it reads. **Not performed this session**: logging into the admin
+panel and actually viewing the rendered screen in a browser. Treat the visual claims (headers genuinely
+readable rotated, the new table's columns actually fitting on screen) as unverified until someone opens
+the real screen.
+
+## UC55, 2026-11-30 — Add Page rebuilt around the wizard's city/service picker, no block-topic picker — ⚠️ CODE-VERIFIED ONLY, no browser click-through
+
+`admin/pluscities_page_add.php` + `admin/pluscities_page_add_save.php` replaced the old single-city/
+single-service form (with its own manual block-topic picker) with the same shape the New Client wizard
+(`admin/pluscities_clients.php`) already uses: search-or-radius city picker, a service checklist (now
+with a "Select all" checkbox, added to both this screen and the wizard's own service list), and the
+niche's happy-path blocks decide every page's content automatically — no block-picker screen exists
+anywhere in the product anymore. Exactly one city × one service still creates inline, same request;
+anything larger now hands off to `pluscities_bulk_create_pages_launch()` (`includes/pluscities_
+lifecycle.php`), the exact same detached job function the wizard's own multi-combo mode already calls —
+no second bulk-job implementation. This closes the gap the 2026-11-26 roadmap entry ("Bulk page creation
++ Milestone 1 proof-of-pipeline") logged in its own text: *"this mode only has a UI entry point in the
+New Client wizard (new clients only) — there's no bulk-add-pages button for a client that already
+exists."* An existing client's Pages tab can now do the same multi-city × multi-service build a brand-
+new client's wizard already could.
+
+**Verification performed**: `php -l` on both files (clean), direct read confirming the save handler
+calls the real shared bulk-launch function rather than a new one, and confirming the service-search
+endpoint it reuses (`pluscities_clients_save.php?action=search_cities`) is the same one the wizard
+already calls. **Not performed this session**: an actual browser session adding a real page (single or
+bulk) through this rebuilt screen. No new page was created live to confirm the full flow end-to-end.
+
+## UC56, 2026-11-30 — Pages list grouped by city, Researched-dot bug found and fixed (DB-verified), bulk Delete added — ✅ DB/CLI-VERIFIED, no browser click-through
+
+`admin/pluscities_pages.php` rows are now grouped under one header per city (its own checkbox, its own
+Researched dot) instead of one flat table. While rebuilding that grouping, a real bug was found in the
+Researched dot's own definition: it used to mean `(active fact_cards > 0) OR (datasets > 0)` —
+datasets (Census/USDA/NOAA) are fetched automatically and unconditionally during page creation and are
+**not** research, so the dot was lighting up green even for a city where zero live-search topics had
+ever actually been researched. **Confirmed via a direct DB query** against the real `fact_cards` and
+`datasets` tables for `keller-tx`: 0 active `fact_cards`, 3 `datasets` rows, dot rendering green
+pre-fix. Fixed to mean only "has an active fact card," applied at both the city-group level and the
+per-page level.
+
+Bulk Delete was also added: a type-DELETE-to-confirm action, restricted to `super_admin`/`agency_admin`
+(an Agency Editor can unpublish but not permanently delete — enforced both by the button not rendering
+for that role and server-side in `admin/pluscities_pages_save.php`'s own role check, confirmed by direct
+code read, not just reading the UI). Backed by a new `pluscities_delete_page()`
+(`includes/pluscities_lifecycle.php`) that removes the page's `blocks`/`revisions`/`pages` rows and
+bumps the owning client's `site_rev`. This closes the gap the 2026-11-26 Milestone-1 roadmap row logged
+in its own text: *"there's still no real 'delete a page' feature in this system, a known gap"* — that
+same row had to delete a real client's pages via direct database cleanup for lack of this feature. Bulk
+bars were also reorganized into explicit "Pages:"/"Cities:" rows with a mutual-exclusion "Select all"
+toggle (checking one group disables the other's checkboxes/buttons), with a City/Service filter row
+above the table.
+
+**Verification performed**: the Researched-dot fix was confirmed via a real SQL query against live data
+(`keller-tx`), not just read in source — a genuine before/after check, not assumed correct. The role gate
+on Delete was confirmed by direct code read of both the UI condition and the save handler's own check.
+`php -l` clean on both files. **Not performed this session**: logging in as each role in a real browser
+session and clicking through group/filter/select-all/bulk-Delete end to end. No page was actually deleted
+live to confirm the full round trip (button → confirm → DB rows gone → `site_rev` bumped → list
+re-renders without it).
+
+## UC57, 2026-11-30 — Research action built from zero callers: SERP auto-discovery, background job, and a real relevance-tightening fix (CLI/DB-verified) — ✅ PASS, no browser click-through performed
+
+The real gap: `pluscities_research_run()` (fetch a real URL, extract one cited claim) had **zero callers
+anywhere in the live codebase** — the old LPC `client.php`'s "Research Selected" button this was modeled
+on was deleted in the Stage 3 retirement (2026-11-23), and UC52/UC53's 2026-11-29 auto-research trigger
+(the only thing that ever called it) was fully reverted the same day it was built, for tying page-build
+speed to live search (~85 sec/page). There was, genuinely, no way to produce a new fact card anywhere in
+the product before today.
+
+**Built**: an explicit "Research selected cities" button on `admin/pluscities_pages.php`. Restores
+`infra_serp_find_sources()`/`infra_serp_resolve_redirect()`/`infra_serp_official_domain_score()`
+(`admin/infra/lib/serp.php`) and `pluscities_research_catalog()` (`includes/pluscities_research.php`)
+byte-for-byte from the reverted 2026-11-29 feature — the finder/scoring logic itself was never the
+problem, only where it was called from. This time it's wired **only** to the explicit button, never to
+`pluscities_create_page()` or any build path — the distinction that makes restoring it safe. New:
+`pluscities_research_city_topic($city_id, $topic, $force)` (force properly supersedes an old active card
+instead of duplicating it) and `pluscities_research_city_all_topics()` (loops the catalog's 6 topics,
+skipping already-researched ones unless forced); a real detached background job mirroring the page-build
+wizard's own mechanism (`includes/pluscities_research_cli.php`, `pluscities_research_launch()`/
+`pluscities_research_job_status()`/`pluscities_active_research_run()`/
+`pluscities_active_research_runs_for_agency()`), its own progress screen + poller
+(`admin/pluscities_research_progress.php`/`_status.php`), new "Researching cities in background…"
+banners on Client Overview and Agency Overview (same shape as the existing "Building pages…" banners);
+and a save handler (`admin/pluscities_research_save.php`) defaulting to "auto" mode with a "manual"
+one-topic/one-URL override tucked behind an Advanced section.
+
+**A real content-quality bug, found and fixed via direct CLI/DB verification, not a browser test**:
+running research for `keller-tx`/`permits` found and cited a real source in the FAQ block, but the claim
+extracted was a real, right-city, but irrelevant permit sub-category ("construction permits for
+electronic access control systems") — a technically-true but misleading FAQ answer. **Confirmed via a
+direct SQL query** against the real `fact_cards` and `blocks` tables (not by viewing the page in a
+browser). Fixed by tightening `pluscities_research_run()`'s extraction prompt with an explicit relevance
+rule: a real, right-city claim isn't sufficient on its own — it must also be a general, broadly-
+representative answer to the topic, not a narrow sub-case. **Re-verified via a real CLI call**
+(`sudo -u www-data php -r '...pluscities_research_city_topic("keller-tx","permits",true)...'`, run as
+`www-data` per standing practice, not as root) that the tightened prompt correctly rejects bad
+candidates: this run found zero replacement — one candidate too narrow (a specific city-council-meeting
+document, correctly rejected by the new relevance rule) and one too generic (a statewide permit resource
+page, correctly rejected by the pre-existing place-check). The old bad card is still active, since
+supersede only fires on a successful replacement — this specific city/topic still needs either a better
+automated candidate or a hand-supplied manual-mode source.
+
+**Honest verification summary**: every check above is `php -l`, a direct CLI function call as
+`www-data`, or a direct SQL query against real rows — genuinely real evidence that the mechanism works
+end-to-end at the code/data level. **Nobody clicked the actual "Research selected cities" button in a
+real browser session this session** — the progress screen, the status poller's live updates, and the
+Client Overview/Agency Overview banners are all code-reviewed and `php -l`-clean, not watched rendering
+in a live admin session. That click-through is still owed.
+
+**Separately surfaced, not yet decided**: the research catalog covers only 6 of the 14 real topics
+named in `PLUSCITIES_TOPIC_EXPIRY_MONTHS` (`permits`/`hoa`/`seasons`/`hazards`/`neighborhoods`/
+`utilities` have an entry; `climate_data`/`authority`/`problems`/`cost-drivers`/`options`/`maintenance`/
+`urgent-steps`/`niche-table` do not). Concretely: `cited_expert_guidance`'s whole reason to exist
+("advice attributed to a real, citable expert source") has zero citation capability today, since its
+topic (`authority`) isn't in the catalog. Whether/which of the remaining 8 to add is open, not decided
+this session.
+
+**Artifacts**: `admin/infra/lib/serp.php` (restored), `includes/pluscities_research.php`
+(`pluscities_research_catalog()` restored, `pluscities_research_city_topic()`/
+`pluscities_research_city_all_topics()`/`pluscities_research_launch()`/
+`pluscities_research_job_status()`/`pluscities_active_research_run()`/
+`pluscities_active_research_runs_for_agency()` new, `pluscities_research_run()`'s extraction prompt
+tightened), `includes/pluscities_research_cli.php` (new), `admin/pluscities_research_save.php` (new),
+`admin/pluscities_research_progress.php` + `admin/pluscities_research_status.php` (new),
+`admin/pluscities_client_overview.php` + `admin/agency_overview.php` (new banners),
+`admin/pluscities_pages.php` (the button + city-checkbox selection it reads).
+
+## UC58, 2026-11-30 — Competitor comparison: real live demo page vs. a real competitor's page (real web fetches, findings filed as open gaps, nothing fixed) — ✅ REAL FETCHES PERFORMED, findings are PENDING not PASS
+
+Fetched two real, live pages via `curl` (not fabricated, not guessed from memory) and compared them
+directly: `avenuefoundationrepair.com/service-areas/highland-village` (a real competitor's foundation-
+repair service-area page) and our own `demo-foundationrepairco.q111.xyz/service-area/keller-tx/
+foundation-repair` (a real live demo page, self-signed cert, same kind of page for a comparable city).
+**Verdict: the competitor's page is clearly better today.** This UC records real findings from a real
+comparison — none of them are fixed yet, they're filed as pending work.
+
+Findings, each confirmed directly in the fetched HTML/response, not assumed:
+1. **A real, live, confirmed bug** — the footer's Services list literally prints the word "Array" six
+   times instead of real service names, found in the raw page HTML: a PHP array echoed without looping
+   or imploding it.
+2. Real nearby-city distance data already exists — confirmed in the Area Map image's own `alt`
+   attribute ("Westlake 3.8 miles away, Watauga 4.5 miles away…") — but it's invisible to a human
+   reader, never rendered as visible page text.
+3. The FAQ's `permits` citation is still the known-bad narrow-claim one from UC57 — force re-research
+   didn't find a replacement this round (see UC57's own note that the old card stays active until a
+   replacement succeeds).
+4. No real visual (chart/diagram) renders on this specific page despite the codebase having climate/
+   housing/soil chart capability — not yet investigated why this particular service+city combo's driver
+   plan isn't filling that visual slot. Open, not root-caused.
+5. The biggest/deepest gap: no neighborhood-/sub-area-level specificity in the soil/geology write-up —
+   the competitor splits named neighborhoods (Highland Shores vs. Doubletree Ranch) with genuinely
+   distinct soil behavior; our page writes one generic paragraph for the whole city.
+
+What we already match or beat them on — confirmed, not re-litigated as a gap: real cited Census ACS +
+USDA soil data (comparable citation rigor to their own Census citation), and third-party trust links
+(NAHB/NSPE/BBB) that their page doesn't have.
+
+**Verification performed**: real `curl` fetches of both live URLs, direct inspection of the returned
+HTML for each specific claim above (the "Array" bug and the alt-text distances are both verbatim
+findings in the actual response body, not inferred). **Not performed**: a real browser render of either
+page (so CSS-only rendering differences, if any, weren't checked) — the comparison is against the raw
+HTML/text content, which is where every finding above actually lives regardless.

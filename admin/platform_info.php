@@ -38,6 +38,7 @@ $TABS = [
     'family_default_blocks' => 'Family to Default Blocks',
     'building_niche_blueprint' => 'Building a Niche Blueprint',
     'niche_to_page_architecture' => 'Niche to Page Architecture',
+    'research'             => 'Research',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -48,7 +49,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -312,6 +313,26 @@ function platform_info_roadmap_data(): array {
                 ['cap' => 'A broader audit for the same failure shape across the rest of the codebase', 'roles' => 'Platform Admin', 'status' => 'complete',
                  'simple' => 'Since one hardcoded per-niche table silently broke a whole niche\'s charts, a read-only sweep looked for other tables with the same shape — a few real findings, none needing immediate code changes.',
                  'detail' => "4 findings: (1) the real underlying risk isn't one table, it's pluscities_niche_resolved()'s own hand-maintained whitelist of which blueprint fields get passed through at all — already bit once before (wants_soil_snapshot) and will bite again on the next new field someone adds, unless remembered; logged as a standing caution, not a bug today. (2) dental-practice has the identical climate-chart-table gap, but it's currently harmless (its climate_chart_ids is empty) — asked directly whether to pre-emptively fix it anyway, explicit answer was no, \"dental is not a focus right now.\" (3) PlusCities' own marketing site has no foundation-repair example and its \"dental\" entry's slug has drifted from the real niche_id — lower priority, not yet actioned. (4) one more hit turned out to be confirmed dead code from the old retired Site Factory/LPC system, zero callers — noted so nobody re-investigates it later."],
+            ],
+        ],
+        [
+            'title' => 'Block Library visual rework, Add Page rebuild, Pages research action (2026-11-30)',
+            'rows' => [
+                ['cap' => 'Block Library: rotated column headers, read-only family column on Niche Overrides, Furniture promoted to a real 4th visible area', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'The Block Library\'s big grid of blocks x families/niches was running out of horizontal room as more niches got built. Column headers now run vertically (90°) with narrower columns so more fits on screen at once, and the per-niche override panel now shows which family a niche belongs to right alongside its own denylist, instead of that only being visible on a different screen. The separate "Furniture" section (map/photo/charts, the pieces that were never checkboxes) also got a real fix: a missing Soil & Foundation Snapshot row in its static table, and a new table showing which niches actually have Safety Toolkit / Soil Snapshot / Climate chart types turned on, side by side.',
+                 'detail' => "admin/pluscities_blocks.php. Column-header rotation + narrower columns is pure CSS/markup, no data model change. The Niche Overrides panel's family column is read-only — it's informational context for the niche-level denylist editor, not a second edit surface. The new per-niche Furniture breakdown table (Safety Toolkit via niche.safety_toolkit_items, Soil Snapshot via niche.wants_soil_snapshot, Climate chart types via niche.climate_chart_ids[], one column per niche, all read-only) sits below the existing static Furniture-explainer table, which itself had been missing a row for Soil & Foundation Snapshot since that furniture piece shipped 2026-11-28 — found and fixed in the same pass."],
+                ['cap' => 'Add Page rebuilt: same city/service picker as the New Client wizard, no block-topic picker, closes the "no bulk-add-pages for an existing client" gap', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => 'Adding pages to a client that already exists used to mean one city, one service, at a time, with its own manual block-topic picker. It now works exactly like building a new client: pick cities (search, or find every city within a radius of an anchor), pick services (with the same new "Select all" checkbox the wizard also gained), and the niche\'s happy-path blocks decide the rest automatically — no block-picker screen anywhere anymore. One combo still creates inline; more hands off to the same detached bulk job the wizard already uses.',
+                 'detail' => "admin/pluscities_page_add.php + admin/pluscities_page_add_save.php, reusing pluscities_bulk_create_pages_launch() (includes/pluscities_lifecycle.php) for the multi-combo case — no second bulk-job implementation. This closes the gap this roadmap itself logged on 2026-11-26 (\"Bulk page creation + Milestone 1 proof-of-pipeline\" section): \"this mode only has a UI entry point in the New Client wizard (new clients only) — there's no bulk-add-pages button for a client that already exists.\" An existing client can now build out several cities x several services at once the same way a brand-new one can. The separate, still-open \"Add service retroactively expands across every existing city\" question (Pages & content roadmap section, Platform Admin audit) is unrelated and still untested."],
+                ['cap' => 'Pages list grouped by city, bulk Delete added, and a real Researched-dot bug fixed', 'roles' => 'Platform Admin, Agency Admin, Agency Editor (Delete: Platform Admin/Agency Admin only)', 'status' => 'complete',
+                 'simple' => 'The Pages list now groups rows under one header per city, each with its own checkbox and its own Researched indicator, instead of one long flat table. A real bug in that indicator was found and fixed: it used to also light up green just because a city had Census/USDA/NOAA data on file — data that\'s fetched automatically for every city regardless of whether anyone has ever actually researched anything — so it was claiming "researched" for cities nobody had researched at all. It now only means a real, active fact card exists. Pages can also now be permanently deleted in bulk, with a type-DELETE-to-confirm safety step, closing a gap this system has had since before client/niche delete existed.',
+                 'detail' => "admin/pluscities_pages.php. Researched-dot fix: previously (active fact_cards > 0) OR (datasets > 0) at both city-group and per-row level; now only an active fact_cards row counts, confirmed wrong-before via a direct DB query on keller-tx (0 fact_cards, 3 datasets, dot showing green pre-fix). Bulk Delete: new pluscities_delete_page() (includes/pluscities_lifecycle.php) removes a page's blocks/revisions/page row and bumps the owning client's site_rev; gated to super_admin/agency_admin both in the UI (the button simply doesn't render for agency_editor) and server-side in admin/pluscities_pages_save.php's own role check — not just hidden. Closes the gap logged in the 2026-11-26 Milestone-1 roadmap row (\"there's still no real 'delete a page' feature in this system, a known gap\") and the one example audits before this used direct DB cleanup to work around. Bulk bars reorganized into explicit \"Pages:\"/\"Cities:\" rows with a mutual-exclusion \"Select all\" toggle (checking one disables the other group), with a City/Service filter row above the table."],
+                ['cap' => 'Research action built from zero callers: SERP auto-discovery + background job, restored behind an explicit button only', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => 'There has never been any working "go research this city" button anywhere in the current codebase — the old LPC button this is modeled on was deleted in the Stage 3 retirement, and nothing replaced it. There now is one: select cities on the Pages list, click Research, and the system automatically finds and cites a real source for whichever of 6 topics (permits, HOA, seasons, hazards, neighborhoods, utilities) that city doesn\'t already have, running in the background with its own progress screen and "Researching…" banners.',
+                 'detail' => "Restores the SERP-based source-finder (infra_serp_find_sources()/infra_serp_resolve_redirect()/infra_serp_official_domain_score(), admin/infra/lib/serp.php) and research catalog (pluscities_research_catalog(), includes/pluscities_research.php) from the 2026-11-29 auto-research feature (commit 1602bc8f) that was fully reverted the same day (c0802bb7) after real production testing showed it averaging ~85 sec/page — that version called the finder automatically during page creation whenever a driver's fact was missing. This restoration wires the exact same finder to an explicit \"Research selected cities\" button ONLY, never to page creation or any build path — the distinction that makes it safe to bring back. New: pluscities_research_city_topic()/pluscities_research_city_all_topics() (force param properly supersedes an old active card instead of duplicating it), a real detached background job mirroring the page-build wizard's own mechanism (includes/pluscities_research_cli.php, pluscities_research_launch()/pluscities_research_job_status()/pluscities_active_research_run()/pluscities_active_research_runs_for_agency()), a progress screen + poller (admin/pluscities_research_progress.php/_status.php), new banners on Client Overview and Agency Overview, and a save handler (admin/pluscities_research_save.php) with an auto mode (default) and a manual one-topic/one-URL override tucked behind Advanced. A real content-quality bug was found and fixed along the way: a keller-tx/permits run cited a real, right-city, but irrelevant permit sub-category (\"construction permits for electronic access control systems\"); fixed by tightening pluscities_research_run()'s extraction prompt with an explicit relevance rule, then re-verified the tightened prompt correctly rejects bad candidates. Important honesty note: every verification this session was a php -l check, a direct CLI function call as www-data, or a direct SQL query against fact_cards/blocks — real evidence, but nobody has clicked the actual Research button in a browser yet, watched the progress screen, or confirmed the banners render live. See the new Research tab for the full writeup, including the still-open gap that only 6 of 14 real research topics have a catalog entry (cited_expert_guidance's topic, authority, is among the 8 missing)."],
+                ['cap' => 'Competitor comparison: our own live demo page vs. a real competitor\'s page — several real, unfixed gaps found', 'roles' => 'n/a', 'status' => 'todo', 'gate' => 'retain', 'effort' => 'moderate',
+                 'simple' => 'Fetched a real competitor\'s foundation-repair service-area page and our own live demo page for the same kind of page (Keller, TX) side by side. Verdict: the competitor\'s page is clearly better today. None of the findings below are fixed yet — this is a punch list, not a changelog of work done.',
+                 'detail' => "Compared avenuefoundationrepair.com/service-areas/highland-village (real competitor) against demo-foundationrepairco.q111.xyz/service-area/keller-tx/foundation-repair (our own live demo, fetched via curl). Findings, none fixed: (1) a real, live, confirmed bug — the footer's Services list literally prints the word \"Array\" six times instead of real service names, a PHP array echoed without looping/imploding, found in the raw page HTML. (2) real nearby-city distance data already exists (confirmed in the Area Map image's own alt attribute — \"Westlake 3.8 miles away, Watauga 4.5 miles away…\") but is invisible to a human reader, never rendered as visible page text. (3) the FAQ's permits citation is still the known-bad one from the Research row above — force re-research didn't find a replacement this round. (4) no real visual (chart/diagram) renders on this specific page despite the codebase having climate/housing/soil chart capability — not yet investigated why this service+city combo's driver plan isn't filling that visual slot. (5) the biggest/deepest gap: no neighborhood-/sub-area-level specificity in the soil/geology write-up — the competitor splits named neighborhoods (Highland Shores vs. Doubletree Ranch) with distinct soil behavior; our page writes one generic paragraph for the whole city. What we already match/beat them on, not a gap: real cited Census ACS + USDA soil data (comparable rigor to their Census citation), and third-party trust links (NAHB/NSPE/BBB) that they don't have."],
             ],
         ],
         [
@@ -2135,6 +2156,126 @@ function platform_info_content_flow_data(): array {
                     font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
                     max-height:none;color:#1C2B45;"><?= h($ntpaText) ?></div>
     <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($tab === 'research'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Research — real-world facts behind a page, now with a button (2026-11-30)</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>A "fact card" is one claim, one real citation, scoped to a city, shared across every
+        client/page touching that city</strong> &mdash; "research once, reuse everywhere," never
+        per-client, never re-done just because a different client's page also needs a permits fact for
+        the same city. Until today, the mechanism that produces one (<code>pluscities_research_run()</code>,
+        includes/pluscities_research.php) was real code with <strong>zero callers anywhere in the live
+        codebase</strong> &mdash; the old LPC <code>client.php</code>'s "Research Selected" button this
+        was modeled on was deleted in the Stage 3 retirement (2026-11-23), and nothing replaced it. This
+        session built that replacement: an explicit "Research selected cities" button on
+        <code>admin/pluscities_pages.php</code>.
+    </p>
+
+    <h4 style="margin-bottom:4px;">What it does, by default</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Pick one or more cities, click Research: for each city, every catalog topic without an already-
+        active fact card gets auto-discovered and cited &mdash; no source URL to find or paste by hand.
+        A topic that's already researched is skipped (not re-spent) unless "force re-research" is
+        checked, in which case a successful new find deactivates the old card with reason
+        <code>superseded</code> instead of leaving two active cards for the same city+topic.
+    </p>
+
+    <h4 style="margin-bottom:4px;">The research catalog &mdash; 6 of 14 real topics</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 6px;">
+        <code>pluscities_research_catalog()</code> defines a search-query template + claim hint per
+        topic. Today it covers exactly 6:
+    </p>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><code>permits</code> &mdash; building permit requirements</li>
+        <li><code>hoa</code> &mdash; homeowners association rules</li>
+        <li><code>seasons</code> &mdash; seasonal weather patterns</li>
+        <li><code>hazards</code> &mdash; natural hazards (flood/wildfire/storm)</li>
+        <li><code>neighborhoods</code> &mdash; named neighborhoods/districts</li>
+        <li><code>utilities</code> &mdash; water/electric/other utility providers</li>
+    </ul>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <strong>Open gap, not yet decided:</strong> <code>PLUSCITIES_TOPIC_EXPIRY_MONTHS</code> (the
+        expiry-window table) names 14 topics total &mdash; the 6 above plus <code>climate_data</code>,
+        <code>authority</code>, <code>problems</code>, <code>cost-drivers</code>, <code>options</code>,
+        <code>maintenance</code>, <code>urgent-steps</code>, <code>niche-table</code>. The other 8 have
+        no catalog entry and therefore no auto-discovery path at all. This matters concretely for the
+        <code>cited_expert_guidance</code> block &mdash; its entire reason to exist is "advice attributed
+        to a real, citable expert source," and its topic (<code>authority</code>) isn't in the catalog,
+        so today it has zero citation capability. Whether/which of the remaining 8 to add is still open.
+    </p>
+
+    <h4 style="margin-bottom:4px;">How a source is actually found</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Restored, not reinvented: <code>infra_serp_find_sources()</code> /
+        <code>infra_serp_resolve_redirect()</code> / <code>infra_serp_official_domain_score()</code>
+        (<code>admin/infra/lib/serp.php</code>) are the exact SERP-based source-finder built 2026-11-29
+        (commit <code>1602bc8f</code>) and then fully reverted the same day (<code>c0802bb7</code>) after
+        real production testing showed it averaging ~85 sec/page &mdash; that version called this finder
+        automatically during page <em>creation</em> whenever a driver's fact was missing, tying page-build
+        speed to whatever Google happened to have indexed for a small city right now. The finder/scoring
+        logic itself was never the problem; where it was wired in was. This time it's wired to the
+        explicit Research button only, <strong>never</strong> to page creation or any build path &mdash;
+        that distinction is the entire reason it was safe to restore.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Runs as a real background job, with its own banners</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Several cities &times; several topics means several real SERP+fetch+AI calls in sequence &mdash;
+        genuinely tens of seconds per city, so this is a detached job, same mechanism as the page-build
+        wizard (<code>ms_launch_job_now()</code>/<code>ms_with_launch_lock()</code>, reused as-is):
+        <code>includes/pluscities_research_cli.php</code> (new CLI worker, mirrors
+        <code>pluscities_bulk_pages_cli.php</code>), <code>pluscities_research_launch()</code> /
+        <code>pluscities_research_job_status()</code> / <code>pluscities_active_research_run()</code> /
+        <code>pluscities_active_research_runs_for_agency()</code> (new, mirror the page-build equivalents
+        in <code>includes/pluscities_lifecycle.php</code>), a new progress screen
+        (<code>admin/pluscities_research_progress.php</code>) and poller
+        (<code>admin/pluscities_research_status.php</code>), and new "Researching cities in
+        background&hellip;" banners on both Client Overview and Agency Overview, the same shape as the
+        existing "Building pages&hellip;" banners. Research itself is city-scoped, not client-owned, but
+        the job/lock/banner mechanism needs an owner &mdash; each run is attributed to whichever client's
+        Pages tab launched it, which is also why Research (like Add Page) can only be launched from
+        inside a specific client's Pages tab, never from a page-less context.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Manual override, for when auto-discovery picks a bad source</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        New save handler <code>admin/pluscities_research_save.php</code> defaults to "auto" mode (pick
+        cities, click Research, it does everything). A collapsed "Advanced" section exposes "manual"
+        mode &mdash; one topic, one hand-supplied source URL, one claim hint, applied to every selected
+        city &mdash; the old 4-field manual form's shape, kept as a narrow escape hatch rather than the
+        only option.
+    </p>
+
+    <h4 style="margin-bottom:4px;">A real content-quality finding, and how it was verified</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Running research for <code>keller-tx</code>/<code>permits</code> found and cited a real source in
+        the FAQ block &mdash; but the actual claim extracted was a real, right-city, but
+        <strong>irrelevant</strong> permit sub-category ("construction permits for electronic access
+        control systems"), producing a stilted FAQ answer. Confirmed via a direct SQL query against the
+        <code>fact_cards</code> and <code>blocks</code> tables &mdash; not a browser click-through. Fixed
+        by tightening <code>pluscities_research_run()</code>'s extraction prompt with an explicit
+        relevance rule: a real, right-city claim isn't enough on its own &mdash; it must also be
+        generally representative of the broad topic, not a narrow edge case. Re-verified afterward
+        <strong>via a real CLI call</strong>
+        (<code>sudo -u www-data php -r '...pluscities_research_city_topic("keller-tx","permits",true)...'</code>)
+        that the tightened prompt correctly rejects bad candidates: that run found zero replacement &mdash;
+        one candidate too narrow (a specific city-council-meeting document, correctly rejected by the new
+        relevance rule) and one too generic (a statewide permit resource page, correctly rejected by the
+        pre-existing place-check). The old bad card is still active, since supersede only fires on
+        success &mdash; this specific city/topic still needs a real source found by hand or a later
+        auto-run getting lucky.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Honest status: nothing here has been through a real browser yet</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        Everything above is verified by <code>php -l</code>, direct CLI function calls as
+        <code>www-data</code>, and direct DB queries against real rows &mdash; genuinely real evidence,
+        but not the same thing as clicking the actual button in a browser, watching the progress screen
+        update, and confirming the banners render. That click-through hasn't happened yet. Treat this
+        tab as "built and code/DB-verified," not "walked through live," until someone actually does that
+        and a Use Case entry says so.
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
