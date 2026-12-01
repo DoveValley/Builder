@@ -19,7 +19,8 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:30+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "main": true
         },
         {
             "slug": "dui",
@@ -103,7 +104,13 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:33+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [
+                {
+                    "key": "house-age",
+                    "angle": "home value and ownership mix in this market, the baseline context for a real estate transaction, title question, or property dispute"
+                }
+            ]
         },
         {
             "slug": "estate-planning",
@@ -131,7 +138,13 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:34+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "drivers": [
+                {
+                    "key": "house-age",
+                    "angle": "income and home-value levels in this market, relevant context for exemption and means-test questions"
+                }
+            ]
         },
         {
             "slug": "immigration",
