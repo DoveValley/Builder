@@ -25,6 +25,37 @@ is gated per NICHE, not per family, so it doesn't change any family's generic co
 applies to exactly one real niche, `foundation-repair` (home-trades), which would show 8 furniture
 pieces, not home-trades' documented 7 — `hvac`/`water-damage-restoration`, the family's other real
 niches, are still accurately 7.
+
+**Update, 2026-12-01**: Legal's own numbers below (and the matrix further down) are now out of date —
+reviewed and fixed live today, not just ranked on paper. `niche_families/legal.json`'s
+`always_city_blocks` dropped `housing_stock`/`climate_data`, mirroring professional-services' already-
+correct demotion (both are now in the pickable pool, not forced); `legal`'s `happy_path_city_blocks`
+changed from `[reviews_from_city, seasonal_guide, hazards]` to `[reviews_from_city, housing_stock]` —
+`housing_stock` moved from always-on straight into the happy-path default pick instead, so it still ships
+on most pages, just as a swappable pick rather than a forced block. Legal's new real totals: always-on
+down from 5 to 3 (`neighborhoods`, `common_problems`, `process`); DEFAULT picks now `reviews_from_city`,
+`housing_stock` (city) + `why_choose_us`, `cited_expert_guidance`, `cost_factors` (service) — 5 picks, not
+6; total blocks 4 spine + 3 always + 5 picks = 12 (was 15). Climate Chart furniture no longer renders by
+default (`climate_data` isn't always-on or a default pick anymore, only available if manually picked from
+the pool) — Housing Snapshot still renders, since furniture keys off an actual pick, not family
+membership, and `housing_stock` is still a default pick. `lawyer` — the niche this section's own
+"no real niche to check against" caveat was written about — also adopted `drivers[]` for the first time
+this same day (`real-estate-law`/`bankruptcy` each got a `house-age`/`census_acs` driver) and got a real
+`main` service (`personal-injury`), closing the exact gap that caveat called out. `professional-services`'
+blocks/happy-path were unchanged today (only its family-level default `compliance_preset` moved from
+`contractor` to `insurance`, a trap-closing fix with no live behavior change since `insurance-agency`
+already had its own correct override) — `legal`'s default `compliance_preset` got the identical fix,
+`contractor` → `legal`, also with no live behavior change (lawyer already overrides it). A 3rd content-fit
+category was also established this session, worth recording here since it bears directly on any future
+happy-path ranking: `med-spa`'s 10 elective/comparison-shopping treatments don't fit either `legal`'s
+crisis-resolution framing or `insurance-agency`'s risk-assessment framing — no driver was added to any
+`med-spa` service on purpose, rather than forcing a bad-fit reuse of `housing_stock`/Census data the same
+mistake already caught once this session for `lawyer`. See `docs/pluscities-family-niche-blocks.md` and
+`docs/pluscities-niche-to-page-architecture.md` for the full mechanics, and the Roadmap tab's 2026-12-01
+entry for the complete session writeup, including two real platform bugs found live (a SQLite concurrency
+crash, since fixed in code; the `invented_prices` validator still wrongly flagging generic pricing
+phrases, still open).
+
 second source of truth. "Default" means ships on every new page automatically (spine + always-on +
 the pre-selected happy-path picks); "Optional" means still in the family's pool and swappable in, just
 not pre-checked. Word targets are prose only (spine + always-on + default picks) and exclude furniture
@@ -42,6 +73,14 @@ exists" below).
   `maintenance`, `niche_data_table`, `before_the_tech_arrives` (service)
 
 ### Legal
+- **Superseded 2026-12-01 — see the "Update, 2026-12-01" note near the top of this doc.** The numbers
+  immediately below are what shipped 2026-11-26; real as of today's fix: **Total blocks:** 12 (4 spine +
+  3 always-on + 5 default picks) + 6 furniture pieces (Climate Chart no longer fires by default).
+  **DEFAULT** picks — city: `reviews_from_city`, `housing_stock` · service: `why_choose_us`,
+  `cited_expert_guidance`, `cost_factors`. **Always-on** down to `neighborhoods`, `common_problems`,
+  `process` (`housing_stock`/`climate_data` demoted out). `seasonal_guide`/`hazards` dropped from the
+  happy path into plain pool status (still pickable, just not pre-checked).
+- **Original 2026-11-26 numbers, kept for history:**
 - **Target word count:** ~1,200–1,800 words
 - **Total blocks:** 15 (4 spine + 5 always-on + 6 default picks) + 7 furniture pieces
 - **DEFAULT** — spine: `hero`, `overview`, `faq`, `service_area` · always-on: `housing_stock`,
@@ -50,10 +89,10 @@ exists" below).
   (service)
 - **OPTIONAL** (pool, not pre-selected): `permits`, `utilities`, `hoa_rules` (city, flagged `pool⚠` —
   no real fit against any of the 4 niches actually on the roadmap) + `niche_data_table` (service)
-- **Confidence note, updated 2026-11-27:** `lawyer` is now a real, built niche (added 2026-11-26) —
-  this family's picks haven't been re-checked against it yet, unlike `professional-services` below,
-  whose equivalent check (2026-11-27) found and fixed a real mismatch. Worth the same review once
-  there's a reason to; nothing has forced it yet.
+- **Confidence note, updated 2026-11-27, now resolved 2026-12-01:** `lawyer` is now a real, built niche
+  with `drivers[]` adopted (`real-estate-law`/`bankruptcy` → `house-age`/`census_acs`) and a real `main`
+  service (`personal-injury`) — this family's picks HAVE now been checked against a real niche, the gap
+  this note originally flagged.
 
 ### Professional-services
 - **Target word count:** ~900–1,400 words — down from the original ~1,200–1,800 estimate now that
@@ -116,13 +155,13 @@ apply to this kind of business.
 
 | CITY BLOCKS | Home-Trades | Legal | Prof-Services | Medical-Wellness |
 |---|---|---|---|---|
-| `climate_data` | ALWAYS | ALWAYS | ALWAYS | — |
-| `housing_stock` | ALWAYS | ALWAYS | ALWAYS | pool (demoted — see Medical-wellness section) |
+| `climate_data` | ALWAYS | pool (demoted, 2026-12-01 — see the Update above) | pool (demoted, 2026-11-27 — see the family-niche-blocks.md update) | — |
+| `housing_stock` | ALWAYS | PICK (happy-path default, 2026-12-01 — was ALWAYS) | pool (demoted, 2026-11-27 — see the family-niche-blocks.md update) | pool (demoted — see Medical-wellness section) |
 | `soils_geology` | pool (new, 2026-11-29 — see below) | — | — | — |
 | `neighborhoods` | ALWAYS | ALWAYS | ALWAYS | ALWAYS |
 | `reviews_from_city` | PICK | PICK | PICK | PICK |
-| `seasonal_guide` | PICK | PICK | PICK | — |
-| `hazards` | PICK | PICK | PICK | — |
+| `seasonal_guide` | PICK | pool (2026-12-01 — dropped from legal's happy path, still in the pool) | PICK | — |
+| `hazards` | PICK | pool (2026-12-01 — dropped from legal's happy path, still in the pool) | PICK | — |
 | `permits` | pool | pool⚠ | pool⚠ | — |
 | `hoa_rules` | pool | pool⚠ | pool⚠ | — |
 | `utilities` | pool | pool⚠ | pool⚠ | — |
@@ -237,6 +276,13 @@ deterministic-variance picker mechanism described above hasn't been built. This 
 when that work happens.
 
 ## Legal — ✅ reviewed, 2026-11-26
+
+**Superseded in part, 2026-11-27 and 2026-12-01 — see the "Update, 2026-12-01" note near the top of this
+doc.** `lawyer` is now a real, built niche with `drivers[]` adopted, and the family's always-on/happy-path
+sets below are no longer what's live (`housing_stock`/`climate_data` are out of always-on; the happy path
+is now `reviews_from_city`+`housing_stock`, not `reviews_from_city`+`seasonal_guide`+`hazards`). The
+detailed pool rankings immediately below are still accurate as *pool* commentary (what's available and
+why) — only the DEFAULT/ALWAYS labeling has changed.
 
 **Caveat up front, unlike home-trades:** home-trades' ranking was grounded in 21 real live pages'
 pick-frequency data. `legal` has **no live niche built yet** (per `docs/pluscities-family-niche-

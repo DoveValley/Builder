@@ -27,6 +27,72 @@ Full history of the LPC→PlusCities discovery and rehoming work is in memory
 (`project_lpc_to_pluscities_migration`), not repeated here — this doc is the current-state reference, that
 memory is the narrative of how we got here.
 
+**Update, 2026-12-01** (not yet folded into the sections below — read this first, then the per-topic docs
+named for full detail; everything here was verified by direct PHP/CLI function calls and SQL queries
+against the live system, **not** a real browser session):
+- **The `dual_visual`/`chosen_visual_drivers` visual-cap mechanism was deleted outright.**
+  `pluscities_resolve_page_drivers()` (`includes/pluscities_lifecycle.php`) no longer ranks/caps a
+  service's qualifying drivers into 1-2 "favorite" charts — every driver with real data for a city now
+  gets its own visual, full stop. Root cause of a real finding: `foundation-repair`'s own pages were
+  showing only a text-based soil card on cities where real housing-age and climate chart data both
+  existed and simply never got a turn. New `includes/pluscities_visual_registry.php` (modeled on the old
+  Site Factory's `register_plugin()` pattern) replaces the old hand-written switch statements;
+  `pluscities_render_page_visuals()` is now a generic loop over it. Verified byte-identical dispatch
+  before/after for both legacy and drivers-equipped niches. See
+  `docs/pluscities-niche-to-page-architecture.md`'s own 2026-12-01 addendum for the full writeup.
+- **`lawyer` and `insurance-agency` adopted `drivers[]` for the first time** — `real-estate-law`/
+  `bankruptcy` (lawyer) got the `house-age`/`census_acs` driver, `home-insurance` (insurance-agency) got
+  `hazards`; each niche also got a real `main` service for the first time. A content-fit principle came
+  out of deciding which services should NOT get a driver (crisis-resolution vs. risk-assessment vs.
+  elective/comparison-shopping framing — `med-spa` deliberately got none) — see
+  `docs/pluscities-building-a-niche-blueprint.md`'s 2026-12-01 update.
+- **All 4 real niche families had a dead `"civic"` research topic removed** from `research_topics`
+  (`legal`, `professional-services`, `medical-wellness`, `home-trades` — confirmed never present in
+  `pluscities_research_catalog()`'s real 6-topic list, so it could never produce a fact card; almost
+  certainly traces back to `home-trades` being the family every other one was copy-pasted from). `legal`
+  and `professional-services` also each got their family-level default `compliance_preset` corrected
+  (`contractor` → `legal`/`insurance` respectively) — a trap-closing fix with no live behavior change,
+  since both families' one real niche already carries its own correct override. `legal`'s
+  `always_city_blocks` also dropped `housing_stock`/`climate_data` (demoted to the pickable pool,
+  mirroring `professional-services`' already-correct pattern). See
+  `docs/pluscities-family-niche-blocks.md` and `docs/pluscities-family-default-blocks.md`'s own
+  2026-12-01 updates.
+- **A project-wide gap found and backfilled**: `pluscities_niche_validate_drivers()` has required exactly
+  one service marked `main` the moment a niche has any services, since 2026-11-29 — never backfilled onto
+  niches that predate that rule. `med-spa`, `water-damage-restoration`, `hvac`, and `dental-practice` all
+  had zero services marked `main`, meaning any further admin edit to any of those 4 niches would hard-fail
+  outright. Fixed as pure metadata (one `main: true` flag each) — zero content/page impact.
+  `dental-practice` was also confirmed to have zero real clients.
+- **A real SQLite concurrency bug, root-caused and fixed in code**: running the 2026-11-30 "Research
+  selected cities" job (restored after §2.3k's revert — see the Platform Info panel's "Research" tab,
+  not yet its own numbered section here) concurrently with a bulk page-build job against the same client
+  crashed the whole batch with an
+  uncaught `PDOException` ("database is locked"), zero result recorded, one real page left with silently
+  empty blocks. Fixed in `includes/pluscities_bulk_pages_cli.php` and `includes/pluscities_research_cli.php`
+  (per-item try/catch, so one collision now fails only that combo) plus a `busy_timeout` bump (5s→15s,
+  `admin/infra/lib/pluscities_db.php`) — root-caused first with a controlled reproduction confirming the
+  pragma itself already worked, the window was just too short for real contention.
+- **5 real client sites built out to full page coverage** (all via `pluscities_bulk_create_pages_launch()`,
+  0 failures across every run): `lufkin-lawyers` (30 of 30 pages, up from 4), `lufkin-insurance` (12 of
+  12, up from 4), `lumina-med-spa` (20 of 20, up from 4), `test7`/`demo-foundationrepairco.q111.xyz`
+  (20 of 20, up from 2 — the same physical WP Builder demo box previously used for the now-removed
+  `cornerstone-foundation-repair` client; its stale "Cornerstone Foundation Repair" footer branding is
+  the exact footer bug fixed above), and `meade-restoration` (8 of 8
+  across 4 services, up from 4 — this one also had a real services-list/published-pages mismatch
+  reconciled: `mold-remediation` was live but not in the configured list at all, `fire-damage-restoration`/
+  `smoke-damage-cleaning` were configured but never built).
+- **A real WP Builder bug fixed** (footer echoing the literal word "Array" instead of service names,
+  after an earlier commit changed `services_list`'s shape without updating this consumer) plus a new
+  "Sync from PlusCities client" button for refreshing a WP Builder site's branding after a client
+  repoint. Two furniture pieces also gained real copy that previously existed but was invisible: the soil
+  narrative now weaves in an active `neighborhoods` fact-card claim when one exists; the Area Map's
+  nearby-town distances (already computed, previously alt-text-only) are now visible caption text.
+- **Still open, not fixed**: the `invented_prices` validator wrongly flags generic industry-standard
+  pricing phrases ("$1 million", "$10-20 per month") as fabricated — worked around by hand on the 2
+  affected FAQ answers, not fixed in code. The `cited_expert_guidance`/`authority` research-topic gap
+  (documented 2026-11-30) is still open. `clearwater-restoration-pros`/`lonestar-restoration` (confirmed
+  real page gaps) and `hvac`'s 4 real clients were not reviewed for page-completeness this session.
+
 ## 1. What PlusCities is, in one paragraph
 
 PlusCities is a multi-tenant local-SEO landing-page platform: **Platform → Agency → Client → Page →

@@ -114,6 +114,48 @@ refusal was dropped from page creation — a niche's services still need real dr
 to get real local differentiation, but a page no longer gets thrown away outright for falling short of
 the count; the shortfall just shows as an informational note instead.
 
+**Update, 2026-12-01**: `lawyer` — this doc's own worked example, written back when it was still only
+planned — is now the real case study it was always meant to become. Step 1a (assign drivers + angles +
+mark a main service) was actually applied to it for the first time: `real-estate-law` and `bankruptcy`
+each got the existing `house-age`/`census_acs` driver (home value + homeownership rate — genuinely
+relevant *resolution-context* for those two practice areas specifically, achievable with zero new fetch
+code since the data is already pulled for every city), and `personal-injury` was marked the niche's
+required `main` service (none was set before — `pluscities_niche_validate_drivers()` requires exactly
+one the moment a niche has any services at all, step 1a's own save-time check). A real content-fit
+principle came out of deciding which of lawyer's other 13 services should NOT get a driver: real local
+data splits into "prevalence data" (how common is this problem here — good for home-trades, where the
+visitor is still assessing their own risk) vs. "resolution-context data" (facts that are literally part
+of the matter being handled — good when the visitor already knows their problem and is evaluating a
+provider). Prevalence-style drivers (local crash/DUI-arrest/crime-rate/divorce-rate statistics) were
+explicitly considered and rejected for `personal-injury`/`dui`/`criminal-defense`/`family-law`/`divorce` —
+not for a profiling-optics reason, but because someone searching for a DUI lawyer already knows their
+situation; telling them how many other people share it doesn't help them evaluate the firm. The same
+session applied the identical driver/main-service work to `insurance-agency` (`home-insurance` got a
+`hazards` driver instead — insurance genuinely benefits from local risk data, since someone shopping for
+coverage is still assessing their own risk, closer to home-trades' framing than to legal's) and
+deliberately declined to add any driver to `med-spa` — its 10 elective/comparison-shopping treatments are
+a third category distinct from both, where reusing Census data would repeat the exact "technically local
+but doesn't help evaluate the provider" mistake just caught for lawyer.
+
+**Also found this same day**: step 1a's own `main`-service requirement had never been backfilled onto
+niches built before it existed (2026-11-29) — `med-spa`, `water-damage-restoration`, `hvac`, and
+`dental-practice` all had zero services marked `main`, meaning any further edit to any of those 4 niches
+through the real Niche Library form would hard-fail outright with "No service is marked as the Main
+Service — pick exactly one," invisible until someone actually tried to save one. Not something the Build
+Checklist (step 7) catches either — fixed as pure metadata (one `main: true` flag each, zero content/page
+impact), but worth adding to step 1's own checklist description: a niche authored before 2026-11-29 isn't
+automatically safe from this requirement just because it predates it.
+
+**A real robustness fix relevant to step 6 ("build one real client")**: bulk-building pages (step 6, or
+the Add Page/wizard bulk modes it reuses) concurrently with a Research run against the same client used
+to crash the WHOLE bulk job on a SQLite "database is locked" error with zero result recorded for anything
+— found live while building out `insurance-agency`'s missing pages. Fixed 2026-12-01 in
+`includes/pluscities_bulk_pages_cli.php` and `includes/pluscities_research_cli.php` (per-item try/catch,
+so one collision now fails only that one city/service combo) plus a `busy_timeout` bump in
+`admin/infra/lib/pluscities_db.php` (5s → 15s) — see the Roadmap tab's 2026-12-01 entry. Running a bulk
+build and a Research job against the same client at the same time is still not recommended, but no longer
+destroys the whole batch if it happens.
+
 ## How it's actually built (the real sequence, same for every niche)
 
 1. **Author the blueprint** through the Niche Blueprints admin form — `niche_id`, `family_id`,

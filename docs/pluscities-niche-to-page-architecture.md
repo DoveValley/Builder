@@ -17,12 +17,33 @@ downstream "which one gets to be a picture" logic was removed. The sections belo
 `chosen_visual_drivers`/`dual_visual` are left as historical record of what was built 2026-11-29 and
 later reverted — not current behavior.
 
-**Status: built and shipped, 2026-11-29, for `foundation-repair` only.** Every other real niche (`hvac`,
-`water-damage-restoration`, `dental-practice`, `med-spa`, `lawyer`, `insurance-agency`) is completely
-untouched — none of this engages until a niche's services get a real `drivers[]` list authored through
-the Niche Library. Read `docs/pluscities-system-reference.md` first for the full as-built baseline this
-extends. Read `docs/pluscities-building-a-niche-blueprint.md` for the niche-authoring process this adds
-new steps to. See memory `project_pluscities_architecture_completion_scope` for the decision trail.
+**Also 2026-12-01: 2 more real niches adopted `drivers[]`, no longer "foundation-repair only."**
+`lawyer` (`legal` family) gave `real-estate-law` and `bankruptcy` each the existing `house-age`/
+`census_acs` driver (home value + homeownership rate — genuinely relevant *resolution-context* for a
+real-estate transaction or a bankruptcy means test, not a generic reuse); `insurance-agency`
+(`professional-services` family) gave `home-insurance` a `hazards` driver (local risk data — someone
+shopping for home insurance is still assessing their own risk, a closer fit to home-trades' framing than
+to legal's). Both niches also got a real `main` service for the first time (`personal-injury` for
+`lawyer`, `home-insurance` for `insurance-agency`) — `pluscities_niche_validate_drivers()` requires
+exactly one the moment a niche has any services at all. A real content-fit principle came out of this
+work, worth recording here since it governs which drivers get added to which niche going forward: real
+local data splits into "prevalence data" (how common is this problem here — fits home-trades, where the
+visitor is still assessing their own risk) vs. "resolution-context data" (facts that are literally part
+of the matter being handled — fits legal/insurance, where the visitor already knows their problem and is
+evaluating a provider). Prevalence-style drivers (local crash/DUI-arrest/crime-rate/divorce-rate
+statistics) were explicitly considered and rejected for `personal-injury`/`dui`/`criminal-defense`/
+`family-law`/`divorce` on exactly this basis — see `docs/pluscities-building-a-niche-blueprint.md`'s own
+2026-12-01 update for the full writeup, including why `med-spa` deliberately got no driver at all (a
+third category, elective/comparison-shopping, where neither prevalence nor resolution-context data
+applies cleanly). `hvac`, `water-damage-restoration`, `dental-practice`, and `med-spa` remain untouched —
+none of this engages until a niche's services get a real `drivers[]` list authored through the Niche
+Library.
+
+**Status: built and shipped, 2026-11-29, for `foundation-repair` first; `lawyer`/`insurance-agency`
+followed 2026-12-01 (1 service each, see above).** Read `docs/pluscities-system-reference.md` first for
+the full as-built baseline this extends. Read `docs/pluscities-building-a-niche-blueprint.md` for the
+niche-authoring process this adds new steps to. See memory `project_pluscities_architecture_completion_scope`
+for the decision trail.
 
 **Follow-up, same day: per-service photos, explicit diagram choice, and a general niche-build
 checklist.** Three real gaps found right after the above shipped, reviewing whether Niche Library/Niche
@@ -399,3 +420,24 @@ mechanism's full writeup, including a real content-quality fix (a relevance-tigh
 `pluscities_research_run()`'s extraction prompt after a keller-tx/permits run cited a real but
 irrelevant narrow permit sub-category) verified via direct CLI calls as `www-data` and DB queries — not
 yet verified via a real browser click-through.
+
+---
+
+## UPDATE 2026-12-01 — a real SQLite concurrency crash in this exact mechanism, found and fixed
+
+Running this restored Research job concurrently with a bulk page-build job against the same client
+crashed the WHOLE bulk batch with an uncaught `PDOException: SQLSTATE[HY000]: General error: 5 database
+is locked` inside `pluscities_regenerate_block()`, zero result recorded for anything, one real page left
+with 3 silently empty blocks (`{}`). Root cause: neither `includes/pluscities_bulk_pages_cli.php` nor this
+section's own `includes/pluscities_research_cli.php` caught exceptions around their per-item work, so one
+collision took down the entire job rather than just the colliding item. Fixed by wrapping both CLI
+workers' per-item work in try/catch (one combo now fails on its own, with a clear recorded error) and
+bumping `busy_timeout` 5000→15000 in `admin/infra/lib/pluscities_db.php` (root-caused first with a
+controlled 8-second-lock-hold reproduction, before any code change, confirming the pragma itself was
+already working correctly — the window was just too short for real multi-process contention). Verified
+against an 18-second lock hold (exceeding even the new 15s timeout) on a disposable test combo — the job
+now completes cleanly as a per-item failure instead of a whole-batch crash. Running a bulk build and a
+Research job against the same client concurrently is still not recommended, but no longer destroys data
+if it happens. See the Platform Info Roadmap tab's 2026-12-01 entry for the full session this surfaced
+during (5 real niches' remaining pages built out, the `dual_visual` removal above, `lawyer`/
+`insurance-agency` adopting `drivers[]`).

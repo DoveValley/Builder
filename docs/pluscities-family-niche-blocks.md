@@ -127,8 +127,8 @@ earlier).
 | Family | Always city | Pickable city pool | Always service | Pickable service pool | Compliance preset |
 |---|---|---|---|---|---|
 | **home-trades** | housing_stock, neighborhoods, climate_data | soils_geology, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us, repair_vs_replace, maintenance, before_the_tech_arrives | contractor |
-| **legal** | housing_stock, neighborhoods, climate_data | permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | contractor |
-| **professional-services** | neighborhoods | climate_data, housing_stock, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | contractor |
+| **legal** | neighborhoods *(2026-12-01: housing_stock/climate_data demoted out of always-on)* | housing_stock, climate_data, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | legal *(2026-12-01, was contractor — no live behavior change, lawyer already overrides it)* |
+| **professional-services** | neighborhoods | climate_data, housing_stock, permits, utilities, hoa_rules, seasonal_guide, hazards, reviews_from_city | process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us | insurance *(2026-12-01, was contractor — no live behavior change, insurance-agency already overrides it)* |
 | **medical-wellness** | neighborhoods | housing_stock, reviews_from_city | common_problems, process | cited_expert_guidance, niche_data_table, cost_factors, why_choose_us, repair_vs_replace, maintenance | medical |
 
 **Update, 2026-11-29**: `soils_geology` (a new real block type — USDA-sourced soil/shrink-swell text,
@@ -141,16 +141,40 @@ non-foundation-repair niche. Home-trades' city catalog is now 10 types total (wa
 (was 6) — see `docs/pluscities-family-default-blocks.md`'s own "exactly 6, pick-cap of 6, no real choice"
 finding, which this changes slightly (6 of 7 now, not 6 of 6).
 
+**Update, 2026-12-01**: `legal`'s row in the real-data table below is now stale — fixed live today, not
+just re-ranked on paper. `niche_families/legal.json`'s `always_city_blocks` dropped `housing_stock`/
+`climate_data`, mirroring `professional-services`' already-correct pattern from the 2026-11-27 update
+above (both demoted into the pickable pool, not removed — `legal`'s always-on city set is now just
+`neighborhoods`, same shape as `professional-services`). The family's default `compliance_preset` also
+moved `contractor` → `legal` — a trap-closing fix with **no live behavior change**, since `lawyer` already
+carries its own `compliance_preset_override: "legal"`. `professional-services`' own default
+`compliance_preset` got the identical fix the same day, `contractor` → `insurance` (`insurance-agency`
+already overrides it too, so also no live behavior change) — these two families no longer share a default
+preset value, closing the same class of "nobody's checked this since the 6→4 consolidation" gap this doc
+already flagged for their block pools. Both families also had a dead `"civic"` research topic removed
+from `research_topics` this same session (confirmed never present in `pluscities_research_catalog()`'s
+real 6-topic list, so it could never produce a fact card) — found in 4 of 4 real families total (also
+`medical-wellness` and `home-trades`), almost certainly traceable to `home-trades` being the original
+family every other one was copy-pasted from. See `docs/pluscities-family-default-blocks.md`'s own
+2026-12-01 addendum for the resulting happy-path/matrix changes, and the Roadmap tab's 2026-12-01 entry
+for the full session (2 real platform bugs found live — a SQLite concurrency crash, since fixed in code;
+the `invented_prices` validator wrongly flagging generic pricing phrases, still open — plus 5 real
+clients built out to full page coverage and a project-wide `main`-service validator gap backfilled on 4
+niches that predated that rule).
+
 Read directly out of `niche_families/*.json` — not copied from a spec. Two real things worth
 noting in this data, not smoothed over:
 
-- **`legal` and `professional-services` have diverged, 2026-11-27.** They started byte-identical
-  (see "The consolidation" above) and stayed that way until `professional-services` got its own real
-  niche (`insurance-agency`) and its block fit was actually checked against it — `legal` keeps the
-  original home-trades-derived set unchanged, `professional-services` now has a real, niche-informed
-  config of its own. `medical-wellness` is still the only family that's different in *shape* from the
+- **`legal` and `professional-services` have diverged, 2026-11-27, then diverged further 2026-12-01.**
+  They started byte-identical (see "The consolidation" above). `professional-services` got its own real
+  niche (`insurance-agency`) first and its block fit was checked against it 2026-11-27 —
+  `common_problems` dropped, `housing_stock`/`climate_data` demoted. `legal` kept the original
+  home-trades-derived set unchanged until `lawyer` finally got the same treatment 2026-12-01 —
+  `housing_stock`/`climate_data` demoted the identical way (the two families' always-on city sets are
+  now both just `neighborhoods` again, re-converged on that one axis even though they diverged to get
+  there independently). `medical-wellness` is still the only family that's different in *shape* from the
   home-trades original (no `climate_data` at all, a much shorter city pool, the `medical` compliance
-  preset) — `professional-services`'s divergence is a trim, not a reshape.
+  preset).
 - **Both families now have a real niche exercising their configuration** — `lawyer` in `legal`,
   `insurance-agency` in `professional-services` — so from here on, any further divergence should be
   driven by what those real niches' pages actually need, the same way `professional-services`'s own
@@ -173,8 +197,8 @@ other doc answers "does a new page start with X pre-checked."
 | `foundation-repair` | home-trades | Same as above, unmodified — inherits home-trades' pool/always-on/compliance verbatim, with its own 45-minute `radius_minutes_override` (built 2026-11-28; also the niche that surfaced the missing "source the image" step, see Building a Niche Blueprint) |
 | `dental-practice` | medical-wellness | The short pool, no climate chart, medical compliance rules |
 | `med-spa` | medical-wellness | Same as `dental-practice` |
-| `lawyer` | legal | Legal's own narrower pool (3 contractor-specific service blocks dropped at the family level) |
-| `insurance-agency` | professional-services | Diverged from `legal`'s original byte-identical shape — `common_problems` dropped, `housing_stock`/`climate_data` demoted from always-on (see §2.3d in the Claude tab's System Reference) |
+| `lawyer` | legal | Legal's own narrower pool (3 contractor-specific service blocks dropped at the family level). Adopted `drivers[]` for the first time 2026-12-01 — `real-estate-law`/`bankruptcy` each got the `house-age`/`census_acs` driver, `personal-injury` marked `main`; 30 of 30 real pages now live on `demo-lawyer.q111.xyz` |
+| `insurance-agency` | professional-services | Diverged from `legal`'s original byte-identical shape — `common_problems` dropped, `housing_stock`/`climate_data` demoted from always-on (see §2.3d in the Claude tab's System Reference). Adopted a `hazards` driver on `home-insurance` 2026-12-01 (marked `main`); 12 of 12 real pages now live on `demo-insurance-agency.q111.xyz` |
 
 A niche can only narrow what its family offers — `hvac`'s blueprint could deny `hazards` from its
 pickable pool if that stopped being useful, but it could never add a block type `medical-wellness`

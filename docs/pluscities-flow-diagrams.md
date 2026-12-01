@@ -207,9 +207,16 @@ STEP 8 — RENDER (production)
     all funnel through ONE function, pluscities_render_page_visuals() (includes/pluscities_driver_
     library.php), called identically here and from admin/pluscities_page_styling.php's preview — for
     a legacy service this is a byte-identical fallback to the 3-independent-triggers behavior above;
-    for a drivers-equipped service, only the resolved driver list's chosen visual(s) render (at most
-    1, or 2 if dual_visual), and the soil visual's anchor moves from service_area to the new
-    soils_geology block type
+    for a drivers-equipped service, the resolved driver list's chosen visual(s) render, and the soil
+    visual's anchor moves from service_area to the new soils_geology block type
+  → UPDATE 2026-12-01: the 1-or-2-visual CAP described above is gone — dual_visual/chosen_visual_drivers
+    were deleted outright (pluscities_resolve_page_drivers() no longer ranks/caps qualifying drivers into
+    a "favorite" 1-2; EVERY driver with real data for the city now renders its own visual, no competition).
+    pluscities_render_page_visuals() now loops a new includes/pluscities_visual_registry.php instead of
+    the old hand-written switch statements — verified byte-identical dispatch for every legacy/pre-drivers
+    service. lawyer and insurance-agency also adopted drivers[] for 1 service each this same day (no
+    longer foundation-repair only) — see docs/pluscities-niche-to-page-architecture.md's 2026-12-01
+    addendum.
                               │
                               ▼
 STEP 9 — LIVE PAGE

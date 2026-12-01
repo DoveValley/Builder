@@ -2607,3 +2607,230 @@ HTML for each specific claim above (the "Array" bug and the alt-text distances a
 findings in the actual response body, not inferred). **Not performed**: a real browser render of either
 page (so CSS-only rendering differences, if any, weren't checked) — the comparison is against the raw
 HTML/text content, which is where every finding above actually lives regardless.
+
+## UC59, 2026-12-01 — WP Builder footer "Array" bug fixed + a real Sync-from-PlusCities button built — ⚠️ CODE-VERIFIED ONLY, no browser click-through
+
+UC58 found the WP Builder demo site's footer literally printing the word "Array" six times instead of
+real service names. Root-caused: `wp-plugin/wp-builder-site/wp-builder-site.php`'s footer was echoing a
+raw PHP array literal instead of looping/imploding it, left behind after an earlier commit changed
+`services_list`'s shape to name/description pairs without updating this one remaining consumer. Fixed.
+
+**Built, not just fixed**: a new "Sync from PlusCities client" button in the WP Builder admin
+(`includes/wp_builder_pluscities_sync.php`), for the broader class of problem this bug is one symptom of
+— a WP Builder site repointed to a different PlusCities client (by swapping its delivery-plugin API key)
+has no way to refresh its own branding/footer content afterward short of a manual fix each time. Reuses
+the existing `wpb_update_site()` write path rather than a second implementation.
+
+**Verification performed**: `php -l` on both changed files, direct code read confirming the loop/implode
+fix produces real service names against the actual `services_list` shape, and a direct call tracing the
+new sync button's code path to `wpb_update_site()`. **Not performed**: a real browser click of the new
+button, or a visual confirmation the footer now renders correctly on the live demo site.
+
+## UC60, 2026-12-01 — the real architectural fix: `dual_visual`/`chosen_visual_drivers` deleted, a generic visual registry built — ✅ CODE/SCRIPT-VERIFIED, no browser click-through
+
+The actual root cause behind UC58's finding #4 ("no real visual renders on this page despite the
+codebase having climate/housing/soil chart capability"): `pluscities_resolve_page_drivers()`
+(`includes/pluscities_lifecycle.php`) was ranking+capping a service's qualifying drivers into at most 1-2
+"favorite" visuals via `dual_visual`/`chosen_visual_drivers` (built 2026-11-29, UC50) — so a page with 3
+real qualifying drivers (soil, housing, climate, all with real data) was still only showing 1 chart,
+because the cap/competition mechanism was suppressing the other 2 rather than there being no data for
+them.
+
+**Fixed by deleting the mechanism outright**, not adjusting the cap: the admin "Diagram Choice" UI
+(`admin/pluscities_niches.php`), its save-handler fields (`admin/pluscities_niches_save.php`), the
+validator checks against it (`pluscities_niche_validate_drivers()`,
+`includes/pluscities_niche_library.php`), and the "Diagram choice reviewed" checklist item
+(`pluscities_niche_build_checklist()` — 9 items down to 8) are all gone, not disabled. New
+`includes/pluscities_visual_registry.php` — every anchor-based visual (housing_chart, climate_chart,
+soil_snapshot) self-registers into it, modeled directly on the old Site Factory's
+`plugins/image-data-chart/plugin.php` `register_plugin()` pattern. `pluscities_render_page_visuals()`
+is now a generic loop over this registry instead of two hand-written switch statements plus a separate
+`$visualAnchors` map.
+
+**Verified**: a direct comparison script confirmed byte-identical dispatch behavior before/after, run
+against both a legacy (pre-drivers) niche and a drivers-equipped one; confirmed every niche that hasn't
+adopted `drivers[]` still resolves `legacy: true` for every service (zero behavior change for the other
+6 niches at the time). Confirmed live via direct DB/file inspection: `foundation-repair`'s `keller-tx`
+page now has 3 real chart image references (soil/housing/climate) where before it had 1. **Not
+performed**: loading the actual page in a browser to see the 3 charts render.
+
+## UC61, 2026-12-01 — Legal family fixed + `lawyer` adopts `drivers[]` for the first time; 26 new pages built — ✅ CLI/DB-VERIFIED, no browser click-through
+
+`niche_families/legal.json` carried 2 real mismatches, both fixed through the real family-save path:
+`always_city_blocks` was forcing `housing_stock`/`climate_data` (weather/housing content) onto every
+lawyer page regardless of practice area — trimmed to just `neighborhoods`, mirroring
+`professional-services`' already-correct pattern (both demoted into the pickable pool, not removed). The
+family's default `compliance_preset` was `contractor` — corrected to `legal` (no live behavior change,
+`lawyer` already overrides it with `compliance_preset_override: "legal"`). A dead `"civic"` research
+topic was also removed from `research_topics` — confirmed never present in
+`pluscities_research_catalog()`'s real 6-topic list, so it could never have produced a fact card.
+`happy_path_city_blocks` changed from `[reviews_from_city, seasonal_guide, hazards]` to
+`[reviews_from_city, housing_stock]`.
+
+**`niche_blueprints/lawyer.json`** adopted `drivers[]` for the first time: `real-estate-law` and
+`bankruptcy` each got the existing `house-age`/`census_acs` driver (home value + homeownership rate —
+genuinely relevant resolution-context for those two practice areas, zero new fetch code needed since the
+Census data is already pulled for every city). Verified both resolve to a real `housing_stock` block
+plus a real housing-chart image. `personal-injury` marked the niche's required `main` service (none was
+set before).
+
+**A real content-fit principle established this session**: real local data splits into "prevalence
+data" (how common is this problem here — fits home-trades) vs. "resolution-context data" (facts that are
+literally part of the matter being handled — fits a real-estate transaction or bankruptcy means test).
+Prevalence-style drivers (local crash/DUI-arrest/crime-rate/divorce-rate statistics) were explicitly
+considered and rejected for `personal-injury`/`dui`/`criminal-defense`/`family-law`/`divorce` — someone
+searching for a DUI lawyer already knows their situation; a prevalence stat doesn't help them evaluate
+the firm. Those 5 services plus 5 more with no local-data story stay on generic content, correctly, not
+as a gap.
+
+**`lufkin-lawyers`** (`demo-lawyer.q111.xyz`) was configured for all 15 practice areas × 2 cities (Lufkin,
+Nacogdoches) but only had 4 of 30 pages live — built and published the other 26 via
+`pluscities_bulk_create_pages_launch()`, 0 failures. Now 30 of 30.
+
+**Verification performed**: direct reads/writes of `niche_families/legal.json` and
+`niche_blueprints/lawyer.json` through the real save functions, direct resolver output checks, and the
+real bulk-create job run to completion with its result log inspected. **Not performed**: a real browser
+view of any of the 26 new pages.
+
+## UC62, 2026-12-01 — Professional-services family fixed + `insurance-agency` adopts a driver; 8 new pages; 2 real platform bugs found live — ⚠️ CLI/DB-VERIFIED, 2 bugs confirmed not yet fixed in code at the time
+
+Same 3 family-level fixes as UC61's legal work, applied to `niche_families/professional-services.json`:
+dead `"civic"` research topic removed; default `compliance_preset` corrected `contractor` → `insurance`
+(no live behavior change, `insurance-agency` already overrides it); `happy_path_city_blocks` fixed the
+same way. `always_city_blocks` was already correctly `[neighborhoods]` from an earlier session — nothing
+to do there.
+
+**`niche_blueprints/insurance-agency.json`**: `home-insurance` got a real `hazards` driver (block:
+hazards, research topic: hazards — a real, already-working topic, unlike legal's dead `civic`) —
+content-fit reasoning differs from legal: insurance genuinely benefits from local risk data, since
+someone shopping for coverage is still assessing their own risk. `home-insurance` marked the niche's
+`main` service (none was set before).
+
+**`lufkin-insurance`** (`demo-insurance-agency.q111.xyz`) was configured for 6 services × 2 cities, only
+2 live (4 of 12 pages) — built the other 4 (8 new pages).
+
+**2 real bugs found live during this build, NOT fixed in code at the time this UC's build work happened**
+(see UC63 for the actual SQLite fix):
+1. Launching a Research job concurrently with this bulk page-build job crashed the build with an
+   uncaught `PDOException: SQLSTATE[HY000]: General error: 5 database is locked` inside
+   `pluscities_regenerate_block()` — confirmed via the raw CLI job output and a direct DB query showing
+   `lufkin-tx/renters-insurance` left with 3 silently empty blocks (`{}`). Recovered by hand this round
+   (regenerated the empty blocks once the DB was free).
+2. The `invented_prices` validator check flagged "$1 million" and "$10-20 per month" (generic
+   industry-standard phrasing, not fabricated client-specific quotes) as invented prices. Regenerating
+   didn't fix it (the AI kept landing on similar phrasing) — manually edited those 2 FAQ answers via
+   `pluscities_edit_block()` to avoid citing any specific figure. **Still open, not fixed in code.**
+
+Also hit the known pre-existing `authority`/`cited_expert_guidance` research-topic gap (documented
+2026-11-30, UC57) on the `renters-insurance` page — worked around with a manual edit, still open.
+
+**Verification performed**: direct reads/writes of the family and niche JSON through real save
+functions, the real bulk-create job run to completion, direct SQL queries against `blocks`/`pages`
+confirming the empty-block symptom and its manual repair, and direct validator-output inspection for the
+`invented_prices` finding. **Not performed**: a real browser view of any new page.
+
+## UC63, 2026-12-01 — SQLite concurrency bug actually fixed in code (not just worked around): `busy_timeout` 5s → 15s, real per-item exception handling — ✅ PASS, repro-verified via CLI/DB, no browser click-through
+
+UC62's finding #1 was root-caused for real before any code change: a controlled reproduction held
+`BEGIN IMMEDIATE` in one process for 8 seconds while a second process tried to write concurrently —
+confirmed `busy_timeout=5000` (`admin/infra/lib/pluscities_db.php`) was genuinely working (the second
+process waited exactly 5.01s before failing). The pragma wasn't broken; the window was just too short
+for real multi-process contention.
+
+**Fix 1**: `busy_timeout` bumped 5000 → 15000.
+
+**Fix 2, the more important one**: wrapped the per-item work in both
+`includes/pluscities_bulk_pages_cli.php` and `includes/pluscities_research_cli.php` in try/catch, so a
+thrown exception now fails just that one city/service combo (recorded with a clear error message, same
+shape as an ordinary `['ok'=>false]` result) instead of killing the entire job with zero result recorded
+for anything.
+
+**Verified against an even harsher repro than the real incident** — an 18-second lock hold, exceeding
+even the new 15s timeout — using a disposable test combo on client `test7`: confirmed the job now
+completes cleanly as `state: "failed"` with a precise per-item error message instead of crashing to
+`state: "stale"` with silent data corruption, and confirmed no stray data was left behind. Confirmed in
+production afterward on a real build with no concurrent job (UC64's 16-page med-spa run) that none of
+UC62's empty-block symptoms recurred — a clean real-world confirmation this fix addresses a genuine
+trigger condition, not just the synthetic repro.
+
+**Verification performed**: a controlled before/after reproduction script, direct inspection of job-state
+JSON output, and direct DB queries confirming no stray rows. **Not performed**: a real browser session
+watching a concurrent Research + bulk-build collision play out live.
+
+## UC64, 2026-12-01 — Medical-wellness family + home-trades family fixed; 2 real clients finished (34 new pages); a project-wide `main`-service validator gap backfilled — ✅ CLI/DB-VERIFIED, no browser click-through
+
+`niche_families/medical-wellness.json`: only fix needed was removing the dead `"civic"` topic (3rd
+family found with this bug, after `legal`/`professional-services`) — compliance preset, pool, and
+happy-path were already correctly set from an earlier session. **Deliberately did NOT add a driver to
+any `med-spa` service** — its 10 elective/comparison-shopping treatments (botox, dermal-fillers,
+laser-hair-removal, etc.) are a 3rd content-fit category distinct from both legal's crisis-resolution
+and insurance's risk-assessment framing; reusing `housing_stock`/Census data here would repeat the exact
+"technically local but doesn't help evaluate the provider" mistake already caught for `lawyer` in UC61.
+
+`demo-lumina-medspa.q111.xyz` (client `lumina-med-spa`) was configured for 10 treatments × 2 cities,
+only 2 live (4 of 20) — built the other 8 (16 new pages, 0 failures, run WITHOUT a concurrent job as a
+clean real-world confirmation of UC63's fix). Now 20 of 20.
+
+`niche_families/home-trades.json`: the 4th family found with the dead `"civic"` topic — likely the
+actual original source of the bug project-wide, since home-trades is almost certainly what every other
+family was copy-pasted from. Everything else in this family's config confirmed correctly fit (weather/
+housing content genuinely explains foundation/HVAC/water-damage problems, unlike legal) — no other change
+needed. `foundation-repair` itself was re-checked directly (not just trusted from an earlier memory
+claim) and confirmed the ONLY niche of the 4 families reviewed this session where every build-checklist
+item passes, including `service_photos` (10/10) and `climate_chart` (6 real types).
+
+But the real site (`demo-foundationrepairco.q111.xyz`, client `test7` — the same site UC58's original
+competitor-comparison investigation started from, full circle) was configured for 10 services × 2 cities
+(southlake-tx, keller-tx) but only had 2 of 20 live, both at keller-tx — southlake-tx had zero pages.
+Built the other 18 (0 failures). Now 20 of 20.
+
+**A project-wide gap found and backfilled**: `pluscities_niche_validate_drivers()` requires exactly one
+service marked `main` the moment a niche has any services — a rule added 2026-11-29 (UC48), never
+backfilled onto niches that predate it. 4 of 7 real niches (`med-spa`, `water-damage-restoration`,
+`hvac`, `dental-practice`) had zero services marked `main`, meaning any admin edit to any of those 4
+niches through the real Niche Library form would hard-fail with "No service is marked as the Main
+Service — pick exactly one," invisible until someone actually tried, not surfaced in the Build Checklist.
+Fixed as pure metadata, zero content/page impact: set `main: true` on `botox` (med-spa), 
+`water-damage-restoration` (shares the niche's own name), `ac-repair` (hvac), `teeth-cleaning`
+(dental-practice). All 4 now validate with zero errors. `dental-practice` was also confirmed to have
+zero real clients at all.
+
+**Verification performed**: direct reads/writes of both family JSON files through real save functions,
+the real bulk-create job run to completion for both clients with result logs inspected, a direct
+Build Checklist function call per niche before/after the `main`-service fix. **Not performed**: a real
+browser view of any new page.
+
+## UC65, 2026-12-01 — Meade Restoration services-list/published-pages mismatch reconciled; cross-family consistency review — ✅ CLI/DB-VERIFIED, no browser click-through
+
+Investigating `water-damage-restoration`'s 5 real clients for page-completeness (prompted by UC64's
+foundation-repair finding) surfaced a real data-integrity mismatch on `meade-restoration`
+(`meaderestoration.com`, the project's long-standing designated test client): its configured `services`
+list was `[water-damage-restoration, fire-damage-restoration, smoke-damage-cleaning]`, but its actual
+LIVE pages were for `water-damage-restoration` and `mold-remediation` — a service not in that list at
+all, clearly edited after the mold-remediation pages were already built and published, never
+reconciled.
+
+**Decision asked, not assumed**: kept the real published `mold-remediation` content, added it back into
+the services list (now 4 services). Built and published the 2 services that were actually missing
+(`fire-damage-restoration`, `smoke-damage-cleaning`) across both cities. `meaderestoration.com` now has
+all 4 configured services live in both cities (8 pages, up from 4). `clearwater-restoration-pros` and
+`lonestar-restoration` have confirmed real gaps too but were deliberately NOT touched this session
+(scope explicitly limited to meade restoration).
+
+**Separately, a full cross-family consistency review** across all 4 families side-by-side (explicitly
+requested as "may need to do nothing at all" — a genuine audit, not a mandate to find problems). Most
+things checked out as either genuinely consistent or legitimate, deliberate differences correctly left
+alone (`professional-services` missing `common_problems` vs. `legal` — an earlier deliberate edit;
+`medical-wellness`'s smaller pool — deliberate reshaping; wildly different driver-adoption rates across
+niches — correct, reflects real content-fit work). Two things flagged but NOT acted on: `legal` and
+`professional-services` share a byte-identical `default_city_blocks`/`default_service_blocks` pool,
+never independently verified `professional-services`' pool was designed on its own merits (low stakes,
+only 1 niche in that family today); `medical-wellness`'s pool still carries home-trades-shaped block
+types (`repair_vs_replace`, `maintenance`) that don't obviously fit cosmetic treatments, not yet
+resolved. The one real actionable finding from this review is UC64's `main`-service backfill, logged
+there rather than repeated here.
+
+**Verification performed**: direct DB queries comparing `meade-restoration.json`'s `services[]` against
+real published `pages` rows; the real bulk-create job for the 2 missing services run to completion; a
+side-by-side read of all 4 `niche_families/*.json` files. **Not performed**: a real browser view of
+meaderestoration.com's new pages.

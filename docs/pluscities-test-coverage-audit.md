@@ -197,3 +197,24 @@ was never actually sourced, caught by no step in the sequence), ships a second W
 all capabilities/fixes added *after* this audit's row set was fixed to the
 2026-11-23 system reference, not part of the original spec being measured here. See
 `docs/pluscities-system-reference.md` §5.5 for what's there and UC19-33 for how it was verified.
+
+**Also not re-tallied, UC34-58 (2026-11-29/30, same doc)**: driver-authoritative blocks for
+`foundation-repair`, the Niche Information screen, per-service photos/diagram-review requirements, the
+automatic research-backed discovery feature (built, production-tested, reverted same day), the Block
+Library visual rework, the Add Page rebuild, Pages-list grouping/bulk-delete, the restored
+SERP-based Research action, and a real competitor-comparison audit — all logged in
+`docs/pluscities-use-case-tests.md`, all CLI/DB-verified, honestly marked where no browser
+click-through occurred.
+
+**UC59-65 (2026-12-01, same doc)**: a WP Builder footer bug + a Sync-from-PlusCities button; the real
+architectural fix removing `dual_visual`/`chosen_visual_drivers` (every qualifying driver now gets its
+own chart, verified via a byte-identical-dispatch script); `legal` and `professional-services` family
+fixes (a dead `"civic"` research topic, a wrong default `compliance_preset`, `legal`'s always-on blocks
+trimmed) plus `lawyer`/`insurance-agency` each adopting `drivers[]` for the first time; a real SQLite
+"database is locked" concurrency bug found live, root-caused with a controlled reproduction, and fixed
+in code (`busy_timeout` 5s→15s plus per-item exception handling in both bulk-build and research CLI
+workers); `medical-wellness`/`home-trades` family fixes and a project-wide `main`-service validator
+backfill across 4 niches; and a real `meade-restoration` services-list/published-pages mismatch
+reconciled. 5 real client sites were built out to full page coverage across these UCs (26+8+16+18+4 = 72
+new real pages). None of UC59-65 includes a real browser click-through — every verification is `php -l`,
+a direct CLI function call, or a direct SQL query against the live system, same discipline as UC54-58.
