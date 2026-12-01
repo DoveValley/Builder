@@ -1,7 +1,7 @@
 {
     "label": "professional-services",
     "schema_type_family": "LocalBusiness",
-    "compliance_preset": "contractor",
+    "compliance_preset": "insurance",
     "default_radius_minutes": 25,
     "default_city_blocks": [
         "climate_data",
@@ -30,8 +30,7 @@
         "utilities",
         "hoa",
         "hazards",
-        "seasons",
-        "civic"
+        "seasons"
     ],
     "always_city_blocks": [
         "neighborhoods"
@@ -41,8 +40,7 @@
     ],
     "happy_path_city_blocks": [
         "reviews_from_city",
-        "seasonal_guide",
-        "hazards"
+        "housing_stock"
     ],
     "happy_path_service_blocks": [
         "why_choose_us",

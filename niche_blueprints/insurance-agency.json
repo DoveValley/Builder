@@ -19,7 +19,14 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:27:45+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "main": true,
+            "drivers": [
+                {
+                    "key": "hazards",
+                    "angle": "natural hazard exposure (flood, wildfire, severe storm risk) in this market, directly relevant to coverage and deductible decisions"
+                }
+            ]
         },
         {
             "slug": "auto-insurance",
