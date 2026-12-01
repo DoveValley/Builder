@@ -499,6 +499,133 @@ function ms_detect_remote_path($conn, string $user = ''): string
 }
 
 /**
+ * True if any current-build file still lives at or under $dir — i.e. the remote
+ * directory must be kept. Linear scan over $currentFiles is fine at per-domain
+ * build sizes (hundreds of files, not millions).
+ */
+function ms_dir_still_wanted(string $dir, array $currentFiles): bool {
+    $prefix = $dir . '/';
+    foreach ($currentFiles as $rel) {
+        if ($rel === $dir || strpos($rel, $prefix) === 0) return true;
+    }
+    return false;
+}
+
+/**
+ * Delete files from the remote deploy target that the manifest previously
+ * uploaded but the current local build no longer has — e.g. a stale AI photo
+ * from before --force-photos regenerated it under a new filename, or a page
+ * whose slug changed. Opens its own connection: deploy_site()'s may already be
+ * closed (FTP) or was never returned to the caller (SFTP, scoped inside
+ * ms_sftp_upload_all).
+ *
+ * Deliberately narrow — only deletes paths THIS manifest once uploaded and no
+ * longer wants, never a blind remote-vs-local diff. A blind diff would also
+ * catch anything manually placed on the server, or anything that predates
+ * manifest tracking being turned on for this domain; neither is this
+ * function's to remove. (Clearing an existing backlog like that is a separate,
+ * one-time audit — not something a routine deploy should do on its own.)
+ *
+ * Also removes any directory left fully empty as a result (deepest first, via
+ * ms_dir_still_wanted), so a retired page's whole folder goes, not just its
+ * index.html.
+ *
+ * @param array    $ftp          Same shape as deploy_site()'s.
+ * @param string   $path         Resolved remote base path deploy_site() just used.
+ * @param string[] $removedRel   Relative paths to delete (manifest had them, build doesn't).
+ * @param string[] $currentFiles Every relative path the CURRENT local build has.
+ * @return array{deleted:int, failed:int, dirs_removed:int}
+ */
+function ms_delete_removed_files(array $ftp, string $path, array $removedRel, array $currentFiles): array {
+    $deleted = 0; $failed = 0; $dirsRemoved = 0; $deletedRels = [];
+    if (empty($removedRel)) return ['deleted' => 0, 'failed' => 0, 'dirs_removed' => 0, 'deleted_rels' => []];
+
+    $protocol = strtolower(trim($ftp['ftp_protocol'] ?? 'ftp')) === 'sftp' ? 'sftp' : 'ftp';
+
+    // Every ancestor directory of every removed file, deepest (most slashes)
+    // first, so a child directory empties out before its parent is tried.
+    $dirCandidates = [];
+    foreach ($removedRel as $rel) {
+        $d = dirname($rel);
+        while ($d !== '.' && $d !== '') {
+            $dirCandidates[$d] = true;
+            $d = dirname($d);
+        }
+    }
+    $dirList = array_keys($dirCandidates);
+    usort($dirList, fn($a, $b) => substr_count($b, '/') <=> substr_count($a, '/'));
+
+    if ($protocol === 'sftp') {
+        $err = null;
+        $sftp = ms_sftp_open($ftp, 20, $err);
+        if (!$sftp) {
+            progress_log('Cleanup skipped — could not reconnect to remove stale files: ' . ($err ?: 'unknown error'), 'warn');
+            return ['deleted' => 0, 'failed' => count($removedRel), 'dirs_removed' => 0, 'deleted_rels' => []];
+        }
+        $base = trim($path, '/');
+        foreach ($removedRel as $rel) {
+            $remoteFile = ($base !== '' ? $base . '/' : '') . $rel;
+            try {
+                if ($sftp->delete($remoteFile, false)) {
+                    $deleted++;
+                    $deletedRels[] = $rel;
+                    progress_log("Removed (no longer in build): {$rel}");
+                } else {
+                    $failed++;
+                    progress_log("Cleanup failed: {$rel}", 'warn');
+                }
+            } catch (\Throwable $e) {
+                $failed++;
+                progress_log("Cleanup failed: {$rel} — {$e->getMessage()}", 'warn');
+            }
+        }
+        foreach ($dirList as $dir) {
+            if (ms_dir_still_wanted($dir, $currentFiles)) continue;
+            $remoteDir = ($base !== '' ? $base . '/' : '') . $dir;
+            try {
+                if ($sftp->rmdir($remoteDir)) $dirsRemoved++;
+            } catch (\Throwable $e) {
+                // Not empty, or already gone — leave it, not worth failing the run over.
+            }
+        }
+    } else {
+        if (!function_exists('ftp_connect')) {
+            progress_log('Cleanup skipped — PHP FTP extension not available.', 'warn');
+            return ['deleted' => 0, 'failed' => count($removedRel), 'dirs_removed' => 0, 'deleted_rels' => []];
+        }
+        $host = preg_replace('#^s?ftps?://#i', '', trim($ftp['ftp_host'] ?? ''));
+        $port = (int)($ftp['ftp_port'] ?? 0) ?: 21;
+        $conn = @ftp_connect($host, $port, 20);
+        if (!$conn || !@ftp_login($conn, $ftp['ftp_user'] ?? '', $ftp['ftp_pass'] ?? '')) {
+            progress_log('Cleanup skipped — could not reconnect to remove stale files.', 'warn');
+            return ['deleted' => 0, 'failed' => count($removedRel), 'dirs_removed' => 0, 'deleted_rels' => []];
+        }
+        $pasvRaw = strtolower(trim((string)($ftp['ftp_passive'] ?? '')));
+        if (!in_array($pasvRaw, ['0', 'no', 'false', 'off', 'active'], true)) @ftp_pasv($conn, true);
+
+        foreach ($removedRel as $rel) {
+            $remoteFile = rtrim($path, '/') . '/' . $rel;
+            if (@ftp_delete($conn, $remoteFile)) {
+                $deleted++;
+                $deletedRels[] = $rel;
+                progress_log("Removed (no longer in build): {$rel}");
+            } else {
+                $failed++;
+                progress_log("Cleanup failed: {$rel}", 'warn');
+            }
+        }
+        foreach ($dirList as $dir) {
+            if (ms_dir_still_wanted($dir, $currentFiles)) continue;
+            $remoteDir = rtrim($path, '/') . '/' . $dir;
+            if (@ftp_rmdir($conn, $remoteDir)) $dirsRemoved++;
+        }
+        ftp_close($conn);
+    }
+
+    return ['deleted' => $deleted, 'failed' => $failed, 'dirs_removed' => $dirsRemoved, 'deleted_rels' => $deletedRels];
+}
+
+/**
  * Deploy a built static site over FTP or SFTP.
  *
  * @param array  $ftp          host, port, user, pass, path, passive, protocol ('ftp'|'sftp').
@@ -574,13 +701,24 @@ function deploy_site(array $ftp, string $outputBase, string $manifestFile, bool 
         }
     }
 
-    if (empty($toUpload)) {
+    // Files the manifest previously uploaded that this build no longer has —
+    // a stale AI photo replaced by a freshly-regenerated one under a new name,
+    // a page whose slug changed, etc. Computed from the manifest as LOADED
+    // (never touched by $forceAll, which empties it above), so a force-push
+    // never attempts cleanup — it has no manifest baseline to diff against.
+    $removedRel = array_values(array_diff(array_keys($manifest), array_keys($files)));
+
+    if (empty($toUpload) && empty($removedRel)) {
         progress_log('Nothing to upload — all files are up to date.', 'done');
         return ['status' => 'done', 'uploaded' => 0, 'failed' => 0, 'msg' => 'Up to date.'];
     }
 
     $ftpTotal = count($toUpload);
-    progress_log($ftpTotal . ' file' . ($ftpTotal !== 1 ? 's' : '') . ' to upload.');
+    if ($ftpTotal > 0) {
+        progress_log($ftpTotal . ' file' . ($ftpTotal !== 1 ? 's' : '') . ' to upload.');
+    } else {
+        progress_log('Nothing to upload — ' . count($removedRel) . ' stale file(s) to remove.');
+    }
     progress_tick(0, $ftpTotal);
 
     $uploaded    = 0;
@@ -698,9 +836,36 @@ function deploy_site(array $ftp, string $outputBase, string $manifestFile, bool 
         // before the hard break above is possible) — nothing left to report.
     }
 
-    // Remove entries for files that no longer exist locally
+    // ── Remove what the manifest tracked but this build no longer has ──────────
+    // Gated on $failed === 0: if any upload failed, this build itself isn't
+    // confirmed fully live yet, so this is not the run to start deleting the
+    // previous one's files. It'll be retried the next clean run — $removedRel
+    // is re-derived from the manifest every time, not consumed once and lost.
+    $cleanupDeleted = 0; $cleanupFailed = 0; $dirsRemoved = 0; $removedOk = [];
+    if ($failed === 0 && !empty($removedRel)) {
+        progress_log(count($removedRel) . ' file(s) no longer in the build — removing from the live server…');
+        $cleanup = ms_delete_removed_files($ftp, $path, $removedRel, array_keys($files));
+        $cleanupDeleted = $cleanup['deleted'];
+        $cleanupFailed  = $cleanup['failed'];
+        $dirsRemoved    = $cleanup['dirs_removed'];
+        $removedOk      = $cleanup['deleted_rels'];
+        if ($cleanupFailed > 0) {
+            progress_log("Cleanup: {$cleanupDeleted} removed, {$cleanupFailed} failed.", 'warn');
+        } elseif ($cleanupDeleted > 0) {
+            progress_log('Cleanup: removed ' . $cleanupDeleted . ' stale file(s)'
+                . ($dirsRemoved > 0 ? " and {$dirsRemoved} now-empty folder(s)" : '') . '.');
+        }
+    }
+
+    // Remove entries for files that no longer exist locally — but ONLY the ones
+    // cleanup just confirmed are actually gone from the remote server. A file
+    // whose delete failed (or that cleanup skipped entirely, e.g. $failed > 0
+    // above) must keep its manifest entry, or the next run would stop knowing
+    // it still needs removing and it would silently become permanent.
     foreach (array_keys($newManifest) as $rel) {
-        if (!isset($files[$rel])) unset($newManifest[$rel]);
+        if (!isset($files[$rel]) && in_array($rel, $removedOk, true)) {
+            unset($newManifest[$rel]);
+        }
     }
     // Also drop anything the independent re-check just proved isn't really there —
     // covers the rare case ftp_put() itself reported success for a file that never
@@ -723,9 +888,12 @@ function deploy_site(array $ftp, string $outputBase, string $manifestFile, bool 
 
     $summary = "Deploy complete — {$uploaded} uploaded";
     if ($failed > 0) $summary .= ", {$failed} failed";
+    if ($cleanupDeleted > 0) $summary .= ", {$cleanupDeleted} stale removed";
+    if ($cleanupFailed > 0) $summary .= ", {$cleanupFailed} cleanup failed";
     $summary .= '.';
-    progress_log($summary, $failed > 0 ? 'warn' : 'done');
+    progress_log($summary, ($failed > 0 || $cleanupFailed > 0) ? 'warn' : 'done');
 
     return ['status' => 'done', 'uploaded' => $uploaded, 'failed' => $failed, 'msg' => $summary,
-            'verify_missing' => $verifyMissing];
+            'verify_missing' => $verifyMissing,
+            'cleanup_deleted' => $cleanupDeleted, 'cleanup_failed' => $cleanupFailed, 'dirs_removed' => $dirsRemoved];
 }

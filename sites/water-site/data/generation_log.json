@@ -2172,5 +2172,80 @@
     "output_tokens": 0,
     "api_calls": 0,
     "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "b1ed1add-ca45-4acf-b5af-1fbc7e31b4ff",
+    "started_at": "2026-12-01T16:39:59.238301Z",
+    "finished_at": "2026-12-01T16:42:16.822731Z",
+    "duration_ms": 137584,
+    "dry_run": false,
+    "options": {
+      "site": "water-site",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "3f6b18e4-5d10-4f0b-90ae-7e9e668513bf",
+    "started_at": "2026-12-01T18:26:06.998896Z",
+    "finished_at": "2026-12-01T18:26:07.102008Z",
+    "duration_ms": 103,
+    "dry_run": false,
+    "options": {
+      "site": "water-site",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "2df6136e-bc85-4e1d-b7af-1b8ed82c68a5",
+    "started_at": "2026-12-01T18:47:04.539156Z",
+    "finished_at": "2026-12-01T18:47:04.652034Z",
+    "duration_ms": 112,
+    "dry_run": false,
+    "options": {
+      "site": "water-site",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
   }
 ]

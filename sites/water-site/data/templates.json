@@ -23,7 +23,7 @@
                 "hs_photo_alt": "Flood damage restoration in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_ed6b27_r43_56ba54.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_84ac8c_cf7d73.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -51,7 +51,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_9a35dd_84be3f.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_6d9e2e_430044.webp",
                 "it_alt": "Technician vacuuming floodwater from a basement floor with cut-back walls during flood damage restoration in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -157,7 +157,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -237,7 +241,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -261,9 +269,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -424,7 +440,7 @@
                 "heading_level": "h2",
                 "text": "",
                 "_ai_locked": false,
-                "it_photo": "sites/water-site/uploads/media/ai_77606f_54ab8b.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_024f6c_278ad2.webp",
                 "it_alt": "Technician drying a storm-damaged room with stained walls using air movers and a dehumidifier in {city_state}",
                 "it_image_side": "left",
                 "it_layout": "side",
@@ -551,7 +567,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -626,7 +646,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -653,9 +677,17 @@
                 "type": "map_info",
                 "skin": "",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_map_embed": "<img src=\"/{city_map}\" alt=\"{city_map_alt}\" {city_map_dims}>",
@@ -768,8 +800,8 @@
                 "hs_photo_alt": "Water damage repair in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_7d8f97_r43_f1a68d.webp",
-                "hs_bg_photo": "sites/water-site/uploads/media/water-hero-bg.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_df6555_bddd56.webp",
+                "hs_bg_photo": "sites/water-site/uploads/media/ai_d96e84_586a24.webp",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
                 "ai_inject_field": "hs_subtext",
@@ -796,7 +828,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_fe5252_6dab29.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_c9a1ec_c040ba.webp",
                 "it_alt": "Crew hanging new drywall over opened wall framing during water damage repair in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -902,7 +934,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -982,7 +1018,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -1006,9 +1046,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -1120,7 +1168,7 @@
                 "hs_photo_alt": "Water mitigation in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_9d0cf7_r43_27e252.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_ee7a32_c300f0.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -1148,7 +1196,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_af51ab_422e96.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_b30d1d_abd3e0.webp",
                 "it_alt": "Technician extracting water from a hardwood floor as air movers dry the room during water mitigation in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -1254,7 +1302,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -1334,7 +1386,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -1358,9 +1414,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -1472,7 +1536,7 @@
                 "hs_photo_alt": "Emergency water damage restoration in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_01bd01_r43_986e79.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_ed34db_16fcb5.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -1500,7 +1564,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_cf91fe_457a92.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_f7f778_134fff.webp",
                 "it_alt": "Technician extracting standing water from a living room floor during emergency water damage cleanup in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -1606,7 +1670,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -1690,7 +1758,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -1714,9 +1786,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -1968,7 +2048,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -2044,7 +2128,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -2068,9 +2156,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -2182,7 +2278,7 @@
                 "hs_photo_alt": "Flooded basement repair in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_c8177f_r43_59bf7f.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_d35d50_d4b4ea.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -2210,7 +2306,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_56f418_5b5b02.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_76766a_d9b15b.webp",
                 "it_alt": "Technician extracting floodwater from a flooded lower level during basement flood cleanup in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -2316,7 +2412,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -2400,7 +2500,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -2424,9 +2528,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -2538,7 +2650,7 @@
                 "hs_photo_alt": "Commercial water damage restoration in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_dece97_r43_8abbc3.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_21b8e3_cd8dda.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -2566,7 +2678,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_4fc4eb_14cb88.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_bb0c38_829436.webp",
                 "it_alt": "Technician placing air movers across a wet floor during commercial water damage restoration in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -2672,7 +2784,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -2744,7 +2860,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -2768,9 +2888,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -2882,7 +3010,7 @@
                 "hs_photo_alt": "Burst pipe cleanup in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_2475f5_r43_5d7c13.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_17a8ac_11b1ca.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -2910,7 +3038,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_7cac94_d0d67f.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_3b4133_fc1ffc.webp",
                 "it_alt": "Technician setting up air movers on a wet hallway floor after a burst pipe in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -3016,7 +3144,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -3097,7 +3229,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -3121,9 +3257,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -3241,7 +3385,7 @@
                 "hs_photo_alt": "Ceiling water damage in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_769016_r43_260772.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_7bfa1e_5c452d.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -3269,7 +3413,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_bed0f3_dc4137.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_7f896c_fc974e.webp",
                 "it_alt": "Worker installing a new drywall ceiling panel during ceiling water damage repair in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -3375,7 +3519,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -3447,7 +3595,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -3471,9 +3623,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -3591,7 +3751,7 @@
                 "hs_photo_alt": "Hardwood floor water damage in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_d5ff7a_r43_19bb6f.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_814468_e34095.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -3619,7 +3779,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_7a9803_66da46.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_e2d0f9_2874c3.webp",
                 "it_alt": "Technician prying up water-damaged hardwood floorboards in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -3725,7 +3885,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -3801,7 +3965,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -3825,9 +3993,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -3939,7 +4115,7 @@
                 "hs_photo_alt": "Carpet water damage restoration in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_7c135b_r43_1c7579.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_dacfdf_afcae3.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -3967,7 +4143,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_ac0ede_c7175d.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_3f0064_94d43b.webp",
                 "it_alt": "Technician placing air movers to dry a water-damaged carpeted hallway in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -4073,7 +4249,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -4149,7 +4329,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -4173,9 +4357,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -4287,7 +4479,7 @@
                 "hs_photo_alt": "Roof leak water damage in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_56a351_r43_32e1f7.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_2ce8c1_ee513c.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -4315,7 +4507,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_77606f_54ab8b.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_65a26d_bf7872.webp",
                 "it_alt": "Air movers and a dehumidifier drying a room with water-stained walls after a roof leak in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -4421,12 +4613,16 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
                         "url": "/blog/gutter-maintenance-prevent-water-damage",
-                        "text": "How Clogged Gutters Lead to Water Damage \u2014 and How to Prevent It"
+                        "text": "How Clogged Gutters Lead to Water Damage — and How to Prevent It"
                     },
                     {
                         "url": "/blog/roof-leak-warning-signs",
@@ -4501,7 +4697,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -4525,9 +4725,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -4639,7 +4847,7 @@
                 "hs_photo_alt": "Attic water damage repair in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_899583_r43_fa7fb1.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_40109d_bfed34.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -4667,7 +4875,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_de05fc_aff231.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_35be81_4c9aeb.webp",
                 "it_alt": "Dehumidifier and air movers drying an attic with water-stained roof sheathing in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -4773,7 +4981,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -4845,7 +5057,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -4869,9 +5085,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -4989,7 +5213,7 @@
                 "hs_photo_alt": "Drywall water damage repair in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_4ffa16_r43_bd5b00.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_d673a3_7059be.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -5017,7 +5241,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_601437_cf45c1.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_585beb_96748a.webp",
                 "it_alt": "Worker taping and finishing a repaired drywall seam after water damage in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -5123,7 +5347,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -5199,7 +5427,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -5223,9 +5455,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -5337,7 +5577,7 @@
                 "hs_photo_alt": "Toilet overflow cleanup in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_a29d97_r43_40c0df.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_d8ced2_eeaa20.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -5471,7 +5711,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -5547,7 +5791,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -5571,9 +5819,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -5691,7 +5947,7 @@
                 "hs_photo_alt": "Emergency board-up in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_d277b3_r43_f0dd55.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_a9b8a0_1be7d9.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -5719,7 +5975,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_7dec3a_1c2315.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_0448bc_7f486f.webp",
                 "it_alt": "Worker screwing plywood over storefront windows during an emergency board-up in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -5825,7 +6081,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -5897,7 +6157,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -5921,9 +6185,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -6041,7 +6313,7 @@
                 "hs_photo_alt": "Roof tarping in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_7bc9ec_r43_92115e.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_3e4aef_aadc84.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -6175,7 +6447,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -6251,7 +6527,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -6275,9 +6555,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -6395,7 +6683,7 @@
                 "hs_photo_alt": "Hurricane damage restoration in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_3b6868_r43_c0ce9c.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_b4eb7a_203068.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -6418,7 +6706,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_1849d7_446bc9.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_7797af_6ead9b.webp",
                 "it_alt": "Restoration representative with a clipboard talking with a family outside their home about hurricane damage in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -6524,7 +6812,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -6596,7 +6888,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -6620,9 +6916,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -6734,7 +7038,7 @@
                 "hs_photo_alt": "Water heater leak in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_42d788_r43_004bfc.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_7db52c_0cfcd3.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -6762,7 +7066,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_77606f_54ab8b.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_d2cb64_1fc6c3.webp",
                 "it_alt": "Technician setting up drying equipment in a water-damaged room after a water heater leak in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -6868,7 +7172,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -6944,7 +7252,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -6968,9 +7280,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -7082,7 +7402,7 @@
                 "hs_photo_alt": "Appliance leak & overflow cleanup in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_bdac57_f0f4e4.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_f76539_2438e2.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -7110,7 +7430,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_c43f5a_a354fe.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_618d70_716e60.webp",
                 "it_alt": "Technician checking moisture on a wet kitchen floor beside a leaking appliance in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -7216,7 +7536,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -7292,7 +7616,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -7316,9 +7644,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -7436,7 +7772,7 @@
                 "hs_photo_alt": "Bathroom water damage in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_ee701d_r43_dedcf7.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_207761_f4b4e0.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -7464,7 +7800,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_12dac4_2f6688.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_2eef06_d6017d.webp",
                 "it_alt": "Technician checking moisture around a toilet and a water-stained bathroom wall in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -7570,7 +7906,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -7642,7 +7982,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -7666,9 +8010,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -7808,7 +8160,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_c43f5a_a354fe.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_3eced5_1cf062.webp",
                 "it_alt": "Technician using a moisture meter and thermal camera to assess water damage in a kitchen in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -7914,7 +8266,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -7998,7 +8354,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -8022,9 +8382,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -8142,7 +8510,7 @@
                 "hs_photo_alt": "Water damage reconstruction in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_5e56be_547bbf.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_be54ba_cbbb93.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -8165,7 +8533,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_0c09bc_067a26.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_ccb647_75f79c.webp",
                 "it_alt": "Technician confirming a hardwood floor is dry before water damage rebuild work in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -8271,7 +8639,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -8343,7 +8715,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -8367,9 +8743,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -8487,7 +8871,7 @@
                 "hs_photo_alt": "Contents restoration & pack-out in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_c3b5ac_r43_dd198a.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_c15f19_6eb14e.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -8515,7 +8899,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_77606f_54ab8b.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_549af3_e44340.webp",
                 "it_alt": "Technician drying an emptied, water-damaged room after its contents were packed out in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -8621,7 +9005,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -8697,7 +9085,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -8721,9 +9113,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -8970,7 +9370,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -9046,7 +9450,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -9070,9 +9478,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -9184,7 +9600,7 @@
                 "hs_photo_alt": "Water damage insurance claim support in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_feae92_r43_3448ae.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_11dc1a_644e85.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -9212,7 +9628,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_2e590e_ee16f5.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_e50a1e_d327a8.webp",
                 "it_alt": "Technician documenting water damage on a clipboard to support an insurance claim in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -9318,7 +9734,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -9395,7 +9815,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -9419,9 +9843,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -9533,7 +9965,7 @@
                 "hs_photo_alt": "Emergency water removal in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_ca11d2_r43_eaf725.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_ca497f_6b1fa0.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -9561,7 +9993,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_187a59_e2aca5.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_b34d44_d7d5e6.webp",
                 "it_alt": "Technician removing standing water from a floor with an extraction wand in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -9667,7 +10099,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -9736,7 +10172,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -9760,9 +10200,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -9874,7 +10322,7 @@
                 "hs_photo_alt": "Water damage restoration cost estimates in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_fe54bf_r43_595ec0.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_907667_ae5612.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -9903,7 +10351,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_aa007b_c28f5d.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_80c5b3_3b1190.webp",
                 "it_alt": "Technician setting up floor-drying mats on hardwood, one of the factors behind water damage restoration cost in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -10010,7 +10458,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -10079,7 +10531,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -10103,9 +10559,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -10223,7 +10687,7 @@
                 "hs_photo_alt": "Basement water damage repair in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/flooded-basement-staircase-interior-lufkin-tx_r43_141dd4.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_a0eeb7_2168ab.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -10251,7 +10715,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/flooded-basement-water-extraction-lufkin-tx.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_0122b4_39cf3c.webp",
                 "it_alt": "Technician assessing water damage in a basement in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -10357,7 +10821,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -10408,7 +10876,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -10432,9 +10904,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -10680,7 +11160,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -10731,7 +11215,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -10755,9 +11243,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -11003,7 +11499,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -11054,7 +11554,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -11078,9 +11582,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -11220,7 +11732,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_c703f9_98f552.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_565496_44e85d.webp",
                 "it_alt": "Technician installing a vapor barrier during crawl space encapsulation in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -11326,7 +11838,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -11373,7 +11889,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -11397,9 +11917,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",
@@ -11511,7 +12039,7 @@
                 "hs_photo_alt": "Sump pump installation in {city_state} by {business}",
                 "hs_image_side": "right",
                 "hs_bg_color": "#eef4fb",
-                "hs_photo": "sites/water-site/uploads/media/ai_ea9f04_17341d.webp",
+                "hs_photo": "sites/water-site/uploads/media/ai_b5f6e4_a94ce9.webp",
                 "hs_bg_photo": "",
                 "hs_mobile_order": "img_first",
                 "ai_type_id": "hero_subtext",
@@ -11539,7 +12067,7 @@
                 "ai_mode": "standalone",
                 "ai_render_as": "image_text",
                 "it_image_side": "left",
-                "it_photo": "sites/water-site/uploads/media/ai_567752_19be14.webp",
+                "it_photo": "sites/water-site/uploads/media/ai_09075e_900a2d.webp",
                 "it_alt": "Technician installing a sump pump system in a basement in {city_state}",
                 "ai_inject_target": null,
                 "ai_inject_field": null,
@@ -11645,7 +12173,11 @@
             {
                 "type": "related_links",
                 "rl_heading": "Related Services",
-                "rl_heading_pool": ["Related Services", "You Might Also Need", "More Ways We Can Help"],
+                "rl_heading_pool": [
+                    "Related Services",
+                    "You Might Also Need",
+                    "More Ways We Can Help"
+                ],
                 "rl_max": 3,
                 "rl_items": [
                     {
@@ -11692,7 +12224,11 @@
                 "type": "cards",
                 "cards_label": "Homeowner Safety Toolkit",
                 "cards_heading": "Verify Your {city_state} Water Damage Restoration Company",
-                "cards_heading_pool": ["Verify Your {city_state} Water Damage Restoration Company", "Confirm Who You're Hiring in {city_state}", "Before You Hire in {city_state}, Check This"],
+                "cards_heading_pool": [
+                    "Verify Your {city_state} Water Damage Restoration Company",
+                    "Confirm Who You're Hiring in {city_state}",
+                    "Before You Hire in {city_state}, Check This"
+                ],
                 "cards_subtext": "Before you hire anyone, use these independent national resources to confirm credentials, standards, and track record.",
                 "cards_cols": 3,
                 "cards_centered": true,
@@ -11716,9 +12252,17 @@
             {
                 "type": "map_info",
                 "mi_map_heading": "Areas We Serve Near {city}, {state}",
-                "mi_map_heading_pool": ["Areas We Serve Near {city}, {state}", "Our {city}, {state} Service Area", "Where We Cover Near {city}, {state}"],
+                "mi_map_heading_pool": [
+                    "Areas We Serve Near {city}, {state}",
+                    "Our {city}, {state} Service Area",
+                    "Where We Cover Near {city}, {state}"
+                ],
                 "mi_info_heading": "{city_state} Information",
-                "mi_info_heading_pool": ["{city_state} Information", "About {city_state}", "{city_state} at a Glance"],
+                "mi_info_heading_pool": [
+                    "{city_state} Information",
+                    "About {city_state}",
+                    "{city_state} at a Glance"
+                ],
                 "mi_info_text": "{city_spotlight}",
                 "mi_info_alt": "{city_image_alt}",
                 "mi_info_credit": "{city_image_credit}",

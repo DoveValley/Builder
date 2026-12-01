@@ -313,6 +313,46 @@ function ms_image_ai_fill_tokens(string $prompt, array $siteVars): string {
  *        before this param existed, so an old call site is unaffected.
  * @return array{generated:int,cached:int,failed:int,cost:float}
  */
+
+/**
+ * Picks which master page file should win when more than one shares the same
+ * template_id — confirmed happening live on water-site: 26 of 34 templates carry a
+ * stale "_dallas-tx.json" page left over from before the master's own reference
+ * city changed to Lufkin TX, alongside its replacement "_city_lufkin_tx.json". The
+ * old lookup kept whatever glob() returned LAST for a given template_id — on this
+ * filesystem that's alphabetically last, so "dallas-tx" silently beat
+ * "city_lufkin_tx" every time. ms_generate_ai_images_for_domain() then forced every
+ * domain's reference photo from the stale file's long-abandoned, never-approved
+ * photo while Pic Drop showed something completely different as active — found via
+ * a real domain (baileyrestoration.com) generating a hero photo that matched
+ * neither side of its own Pic Drop Real/AI pair, traced back to this collision.
+ *
+ * Deterministic instead of glob()-order-dependent: prefers whichever candidate's
+ * own city_vars matches $cityVars (the master's current site_vars) — the file that
+ * actually describes what's being generated FOR right now. Falls back to the
+ * alphabetically-first candidate when none match (at least stable, not silent) and
+ * logs the collision so a real duplicate doesn't keep hiding.
+ */
+function ms_image_ai_pick_page_for_template(string $templateId, array $candidates, array $cityVars): string {
+    sort($candidates);
+    if (count($candidates) < 2) return $candidates[0] ?? '';
+
+    $city = strtolower(trim((string) ($cityVars['city'] ?? '')));
+    $ss   = strtolower(trim((string) ($cityVars['SS']   ?? '')));
+    if ($city !== '') {
+        foreach ($candidates as $pf) {
+            $pd = json_decode((string) @file_get_contents($pf), true);
+            $cv = is_array($pd['city_vars'] ?? null) ? $pd['city_vars'] : [];
+            $pfCity = strtolower(trim((string) ($cv['city'] ?? '')));
+            $pfSs   = strtolower(trim((string) ($cv['SS']   ?? '')));
+            if ($pfCity === $city && ($ss === '' || $pfSs === $ss)) return $pf;
+        }
+    }
+    progress_log("Image AI: {$templateId} has " . count($candidates) . ' page files sharing this template_id ('
+        . implode(', ', array_map('basename', $candidates)) . ") — none matched the master's current city, "
+        . 'using ' . basename($candidates[0]) . '. The others are stale duplicates and should be removed.', 'warn');
+    return $candidates[0];
+}
 function ms_generate_ai_images_for_domain(
     string $workingDir, string $domain, string $masterDir, ?callable $onProgress = null,
     bool $genHeroHome = true, bool $genHeroLanding = true, bool $genOtherHome = true, bool $genOtherLanding = true,
@@ -336,11 +376,16 @@ function ms_generate_ai_images_for_domain(
         if (!is_array($masterSite)) $masterSite = null;
         $masterPagesDir = $masterDir . '/data/pages';
         if (is_dir($masterPagesDir)) {
+            $masterCandidatesByTemplate = []; // template_id => [pageFile, ...]
             foreach (glob($masterPagesDir . '/*.json') ?: [] as $pf) {
                 $pd = json_decode((string) @file_get_contents($pf), true);
                 if (!is_array($pd)) continue;
                 $masterPageCache[$pf] = $pd;
-                if (!empty($pd['template_id'])) $masterTemplateToPageFile[(string) $pd['template_id']] = $pf;
+                if (!empty($pd['template_id'])) $masterCandidatesByTemplate[(string) $pd['template_id']][] = $pf;
+            }
+            $masterCityVars = is_array($masterSite['site_vars'] ?? null) ? $masterSite['site_vars'] : [];
+            foreach ($masterCandidatesByTemplate as $templateId => $candidates) {
+                $masterTemplateToPageFile[$templateId] = ms_image_ai_pick_page_for_template($templateId, $candidates, $masterCityVars);
             }
         }
     }
