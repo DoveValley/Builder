@@ -30,7 +30,14 @@ function pluscities_db(): PDO
     $db = new PDO('sqlite:' . PLUSCITIES_DB_FILE);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->exec('PRAGMA journal_mode=WAL');
-    $db->exec('PRAGMA busy_timeout=5000');
+    // 2026-12-01: bumped from 5000 — confirmed live that a research job and a
+    // bulk page-build job running concurrently against the same client can
+    // collide for longer than 5s under sustained write contention (verified
+    // directly: busy_timeout genuinely works, a second writer waits exactly
+    // the configured window before giving up — the window itself was just
+    // too short). 15s is a generous margin without masking a truly stuck
+    // process for long before the job's own progress reporting would show it.
+    $db->exec('PRAGMA busy_timeout=15000');
 
     $db->exec('CREATE TABLE IF NOT EXISTS fact_cards (
         id          TEXT PRIMARY KEY,

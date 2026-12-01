@@ -112,7 +112,18 @@ foreach ($cities as $cityId) {
         // lifecycle.php). Every combo now always calls pluscities_create_
         // page(); a real shortfall still surfaces as an informational note
         // on an otherwise-'ok' result, not a skip.
-        $r = pluscities_create_page($clientId, $cityId, $serviceKey, $cityPicks, $servicePicks, $actor);
+        // A thrown exception (confirmed live, 2026-12-01: a concurrent research
+        // job for the same client can collide on the shared SQLite file long
+        // enough to exceed even the bumped busy_timeout) previously killed this
+        // whole loop with zero result recorded for this combo or any after it,
+        // leaving a partially-written page with empty blocks and no record of
+        // the failure. Caught here the same way an ordinary ['ok'=>false] is
+        // already handled — this one combo fails, the batch keeps going.
+        try {
+            $r = pluscities_create_page($clientId, $cityId, $serviceKey, $cityPicks, $servicePicks, $actor);
+        } catch (\Throwable $e) {
+            $r = ['ok' => false, 'msg' => 'Unexpected error: ' . $e->getMessage(), 'page_id' => null];
+        }
         $results[] = [
             'city_id'     => $cityId,
             'service_key' => $serviceKey,

@@ -89,6 +89,7 @@ if ($mode === 'manual' && ($topic === '' || $sourceUrl === '' || $claimHint === 
 
 $results = [];
 foreach ($cityIds as $cityId) {
+  try {
     if ($mode === 'manual') {
         // Manual mode is always a deliberate override — supersede whatever
         // was already active rather than leaving two active rows for the
@@ -116,6 +117,13 @@ foreach ($cityIds as $cityId) {
         $status = ($failedTopics && !$okTopics) ? 'failed' : 'ok';
         $results[] = ['city_id' => $cityId, 'status' => $status, 'msg' => $msg . '.'];
     }
+  } catch (\Throwable $e) {
+      // Same reasoning as pluscities_bulk_pages_cli.php's matching catch,
+      // 2026-12-01 — a concurrent build job for the same client can collide
+      // on the shared SQLite file long enough to throw; this city fails, the
+      // rest of the run continues instead of the whole job dying silently.
+      $results[] = ['city_id' => $cityId, 'status' => 'failed', 'msg' => 'Unexpected error: ' . $e->getMessage()];
+  }
     pluscities_log_event($actor, 'research_run', 'city:' . $cityId, end($results)['msg']);
     $writeStatus('running', $results);   // after EVERY city, not just at the end
 }
