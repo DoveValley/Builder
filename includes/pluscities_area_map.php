@@ -701,15 +701,38 @@ function pluscities_area_map_link_url(array $city, float $lat, float $lng): stri
  * even though the underlying image is shared platform-wide — two different
  * clients covering the same city get the same picture but not the same
  * sentence under it.
+ *
+ * $towns carries the real per-town distances (2026-12-01: previously only a
+ * count was passed in, so the actual nearby-town names/miles — already
+ * computed, already sitting in $meta['towns'] — only ever reached the
+ * image's own alt text, invisible to a human reader; found comparing
+ * against a competitor page that names its nearby cities with distances as
+ * plain visible copy). Up to 3 named here — a full list reads like exactly
+ * the generic boilerplate-town-list the predecessor tool
+ * (plugins/image-area-map/draw.php) deliberately avoided; naming a few
+ * while still citing the real total count keeps both the specificity and
+ * that same restraint.
  */
-function pluscities_area_map_caption(string $cityLabel, int $townCount, string $domain = ''): string
+function pluscities_area_map_caption(string $cityLabel, array $towns, string $domain = ''): string
 {
+    $townCount = count($towns);
     if ($cityLabel === '' || $townCount <= 0) return '';
+
+    $namedDesc = [];
+    foreach (array_slice($towns, 0, 3) as $t) {
+        $name = (string) ($t['name'] ?? '');
+        if ($name === '') continue;
+        $namedDesc[] = isset($t['miles']) && $t['miles'] !== null
+            ? $name . ' (' . pluscities_area_map_num((float) $t['miles']) . ' mi)'
+            : $name;
+    }
+    $namedList = pluscities_area_map_join($namedDesc);
+
     $opts = [
-        "Coverage centres on {$cityLabel} and reaches {$townCount} surrounding communities. Response time is what matters most in the hours after a problem is found, so knowing the ground is part of the job.",
-        "Based in {$cityLabel}, with {$townCount} nearby communities inside the service area — near enough to reach quickly, not just listed on a map.",
-        "{$cityLabel} is the centre of the service area, which extends to {$townCount} surrounding towns. The map shows how far that reaches.",
-        "Serving {$cityLabel} and {$townCount} communities around it. Local knowledge of how each area is built shapes how the work is handled there.",
+        "Coverage centres on {$cityLabel} and reaches {$townCount} surrounding communities, including {$namedList}. Response time is what matters most in the hours after a problem is found, so knowing the ground is part of the job.",
+        "Based in {$cityLabel}, with {$townCount} nearby communities inside the service area — including {$namedList} — near enough to reach quickly, not just listed on a map.",
+        "{$cityLabel} is the centre of the service area, which extends to {$townCount} surrounding towns such as {$namedList}. The map shows how far that reaches.",
+        "Serving {$cityLabel} and {$townCount} communities around it, including {$namedList}. Local knowledge of how each area is built shapes how the work is handled there.",
     ];
     $domain = strtolower(trim($domain));
     $idx = $domain !== '' ? (crc32('area-map-caption|' . $domain) % count($opts)) : 0;
@@ -731,7 +754,7 @@ function pluscities_render_area_map(string $city_id, string $domain = ''): strin
     if (!is_array($meta) || empty($meta['towns'])) return '';
 
     $cityLabel = function_exists('pluscities_city_label') ? pluscities_city_label($city_id) : $city_id;
-    $caption = pluscities_area_map_caption($cityLabel, count($meta['towns']), $domain);
+    $caption = pluscities_area_map_caption($cityLabel, $meta['towns'], $domain);
 
     $imgUrl = PLUSCITIES_PUBLIC_BASE . $p['url'] . '.webp?v=' . filemtime($p['webp']);
     $html = '<section class="lpc-area-map lpc-fullbleed"><div class="lpc-band-inner">'

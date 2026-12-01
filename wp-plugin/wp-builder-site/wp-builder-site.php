@@ -128,7 +128,10 @@ add_action( 'wp_footer', function () {
 			<div>
 				<h5>Services</h5>
 				<?php foreach ( array_slice( (array) $s['services'], 0, 6 ) as $service ) : ?>
-					<div><a href="<?php echo esc_url( wpb_page_url( 'services' ) ); ?>"><?php echo esc_html( $service ); ?></a></div>
+					<?php $service_name = is_array( $service ) ? ( $service['name'] ?? '' ) : $service; ?>
+					<?php if ( $service_name !== '' ) : ?>
+						<div><a href="<?php echo esc_url( wpb_page_url( 'services' ) ); ?>"><?php echo esc_html( $service_name ); ?></a></div>
+					<?php endif; ?>
 				<?php endforeach; ?>
 			</div>
 			<div>

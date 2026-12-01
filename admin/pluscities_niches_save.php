@@ -125,10 +125,11 @@ if ($action === 'save_niche') {
     }
 
     // Service drivers: "service_slug|driver_key|angle" per line, grouped by
-    // service, preserving line order within each group (order is semantically
-    // significant — it's also the visual-selection priority, see Step 5/
-    // pluscities_resolve_page_drivers()). Dual-visual and main-service flags
-    // are separate fields, not folded into this textarea's own syntax.
+    // service, preserving line order within each group. Order is no longer
+    // a visual-selection priority (removed 2026-12-01, along with dual_visual/
+    // chosen_visual_drivers) — every driver listed here that has real data
+    // for a given city shows its own chart, full stop; see
+    // pluscities_resolve_page_drivers().
     $driversBySlug = [];
     foreach (explode("\n", (string) ($_POST['service_drivers_lines'] ?? '')) as $line) {
         $line = trim($line);
@@ -138,22 +139,11 @@ if ($action === 'save_niche') {
         if ($svcSlug === '' || $driverKey === '') continue;
         $driversBySlug[$svcSlug][] = ['key' => $driverKey, 'angle' => $angle];
     }
-    $dualVisualSlugs = pluscities_split_csv_field((string) ($_POST['dual_visual_services'] ?? ''));
     $mainServiceSlug = trim((string) ($_POST['main_service_slug'] ?? ''));
-    // Diagram choice (chosen_visual_drivers) — per-service dropdowns, named
-    // chosen_visual_drivers[{slug}][], one empty string per unused slot
-    // ("Default (first qualifying)") rather than omitted, so a blank choice
-    // is indistinguishable from "service not in the POST at all." Empty
-    // values are dropped here, not stored — an all-blank array and an
-    // absent key both mean the same thing (use implicit order).
-    $chosenVisualDriversRaw = (array) ($_POST['chosen_visual_drivers'] ?? []);
     foreach ($services as &$svc) {
-        $svc['drivers']     = $driversBySlug[$svc['slug']] ?? [];
-        $svc['dual_visual'] = in_array($svc['slug'], $dualVisualSlugs, true);
-        $svc['main']        = $svc['slug'] === $mainServiceSlug;
-        $svc['chosen_visual_drivers'] = array_values(array_filter(
-            array_map('trim', (array) ($chosenVisualDriversRaw[$svc['slug']] ?? []))
-        ));
+        $svc['drivers'] = $driversBySlug[$svc['slug']] ?? [];
+        $svc['main']    = $svc['slug'] === $mainServiceSlug;
+        unset($svc['dual_visual'], $svc['chosen_visual_drivers']);
     }
     unset($svc);
 

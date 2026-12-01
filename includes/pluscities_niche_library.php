@@ -267,15 +267,17 @@ function pluscities_niche_defaults(): array
         // [{slug, label, primary_keyword, primary_keyword_data:{volume,kd,cpc,score,checked_at}, secondary_keywords:[]}]
         // Driver-authoritative fields (docs/pluscities-niche-to-page-architecture.md, all optional,
         // absent = today's exact pre-existing behavior):
-        //   drivers: [{key, angle}]           — ordered; see pluscities_driver_library()
-        //   dual_visual: bool                 — allow 2 charts instead of 1
+        //   drivers: [{key, angle}]           — which local-fact drivers this service uses; see
+        //                                        pluscities_driver_library(). Every listed driver that
+        //                                        has real data for a given city shows its own chart, no
+        //                                        cap, no override — dual_visual/chosen_visual_drivers
+        //                                        (a per-service "favorite chart" picker capped at 1-2)
+        //                                        removed 2026-12-01, the thing that was silently
+        //                                        suppressing charts that had real data to show.
         //   main: bool                        — exactly one per niche
         //   photo: {default_image_path}       — this service's OWN fallback photo (distinct from the
         //                                        niche-wide image_slots[] 'hero' — see
         //                                        pluscities_resolve_service_image_url())
-        //   chosen_visual_drivers: [driver_key] — explicit diagram choice, 0-2 entries, overriding the
-        //                                        implicit first-qualifying-driver-with-a-chart order;
-        //                                        empty = that implicit order still decides
         'services' => [],
 
         'blocks_off'             => [],   // denylist against the family's default_city_blocks
@@ -403,29 +405,9 @@ function pluscities_niche_validate_drivers(array $services): array
         }
     }
 
-    // Explicit diagram choice (chosen_visual_drivers, docs/pluscities-niche-
-    // to-page-architecture.md) — all 3 checks are hard errors: picking a key
-    // that isn't even one of this service's own drivers, or that has no
-    // chart at all, or more keys than the service's own visual cap allows,
-    // is an authoring mistake, not a normal mid-edit state (unlike the
-    // <3-drivers warning above).
-    $driverLib = pluscities_driver_library();
-    foreach ($services as $svc) {
-        $chosen = $svc['chosen_visual_drivers'] ?? [];
-        if (!$chosen) continue;
-        $ownDriverKeys = array_column($svc['drivers'] ?? [], 'key');
-        $cap = !empty($svc['dual_visual']) ? 2 : 1;
-        if (count($chosen) > $cap) {
-            $errors[] = "\"{$svc['slug']}\" has " . count($chosen) . " chosen diagrams but can only show $cap — remove " . (count($chosen) - $cap) . ".";
-        }
-        foreach ($chosen as $key) {
-            if (!in_array($key, $ownDriverKeys, true)) {
-                $errors[] = "\"{$svc['slug']}\"'s chosen diagram \"$key\" isn't one of this service's own drivers.";
-            } elseif (empty($driverLib[$key]['visual'])) {
-                $errors[] = "\"{$svc['slug']}\"'s chosen diagram \"$key\" has no chart at all — pick a driver that does.";
-            }
-        }
-    }
+    // Explicit diagram choice (chosen_visual_drivers/dual_visual) removed
+    // 2026-12-01 — every driver with a chart now just shows it when the
+    // driver has real data, so there's nothing left here to validate against.
 
     // Dedupe (a shared-driver error can otherwise repeat once per offending
     // service, which reads as noisier than it needs to).
@@ -526,30 +508,10 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         }
     }
 
-    $driverLib = pluscities_driver_library();
-    $needsReview = array_filter($n['services'], function ($s) use ($driverLib) {
-        if (empty($s['drivers'])) return false;
-        $hasChartDriver = false;
-        foreach ($s['drivers'] as $d) { if (!empty($driverLib[$d['key'] ?? '']['visual'])) $hasChartDriver = true; }
-        return $hasChartDriver && empty($s['chosen_visual_drivers']);
-    });
-    $chartCapableServices = array_filter($n['services'], function ($s) use ($driverLib) {
-        foreach (($s['drivers'] ?? []) as $d) { if (!empty($driverLib[$d['key'] ?? '']['visual'])) return true; }
-        return false;
-    });
-    if (!$chartCapableServices) {
-        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => $driverServices ? 'pass' : 'warn',
-            'detail' => $driverServices ? 'No service has a chart-capable driver yet.' : 'No services have drivers yet — recommended for every niche.'];
-    } elseif ($needsReview) {
-        // Required once a service HAS a chart-capable driver (reversed 2026-11-29, same reasoning
-        // as per-service photos above) — adopting drivers at all stays optional per niche (the
-        // $driverServices ? 'pass' : 'warn' branch above), but once a service is driver-equipped,
-        // finishing it with a deliberate diagram choice is no longer optional.
-        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'fail',
-            'detail' => count($needsReview) . ' of ' . count($chartCapableServices) . ' chart-capable services have no deliberately reviewed choice yet: ' . implode(', ', array_column($needsReview, 'slug')) . '.'];
-    } else {
-        $items[] = ['id' => 'diagram_review', 'label' => 'Diagram choice reviewed', 'status' => 'pass', 'detail' => 'All ' . count($chartCapableServices) . ' chart-capable services have a reviewed choice.'];
-    }
+    // "Diagram choice reviewed" item removed 2026-12-01 along with
+    // chosen_visual_drivers/dual_visual — there's no longer a deliberate
+    // per-service chart pick to review; every chart-capable driver with real
+    // data for a city just shows its chart, so nothing here needs sign-off.
 
     $defaultKeys = array_keys(pluscities_niche_defaults());
     $missingKeys = array_values(array_diff($defaultKeys, array_keys($n)));

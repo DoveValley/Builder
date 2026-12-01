@@ -1,5 +1,22 @@
 # PlusCities — Niche-to-Page Architecture
 
+**Update, 2026-12-01: visual selection simplified, `dual_visual`/`chosen_visual_drivers` removed.**
+Comparing a real `foundation-repair` demo page against a live competitor surfaced that the page showed
+zero actual chart images (only the text-based soil card) despite housing-age and climate data both
+being real and available for that city — traced to `chosen_visual_drivers`/`dual_visual` deliberately
+capping the page at 1 "favorite" chart and suppressing the rest, even when they had real data to show.
+Removed the cap and the override entirely: `pluscities_resolve_page_drivers()`'s `visual_plan` is now
+simply every driver in a service's list that has real data for the given city AND maps to a chart —
+no picking, no competing, no per-service dropdown to maintain. This is the same one rule every other
+niche's blocks already followed (block picked = its content shows); `foundation-repair` was the only
+niche that had built a second, separate mechanism on top of it. The Niche Library's "Diagram Choice" UI,
+its save-handler fields, the validator checks against it, and the "Diagram choice reviewed" checklist
+item are all gone — nothing to configure, nothing to review. `services[].drivers[]` itself is
+unchanged — it still decides, per niche, which local-fact drivers a service uses at all; only the
+downstream "which one gets to be a picture" logic was removed. The sections below describing
+`chosen_visual_drivers`/`dual_visual` are left as historical record of what was built 2026-11-29 and
+later reverted — not current behavior.
+
 **Status: built and shipped, 2026-11-29, for `foundation-repair` only.** Every other real niche (`hvac`,
 `water-damage-restoration`, `dental-practice`, `med-spa`, `lawyer`, `insurance-agency`) is completely
 untouched — none of this engages until a niche's services get a real `drivers[]` list authored through

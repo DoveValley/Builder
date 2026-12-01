@@ -32,6 +32,7 @@ require_once __DIR__ . '/../admin/infra/lib/serp.php';
 require_once __DIR__ . '/anthropic.php';
 require_once __DIR__ . '/pluscities_color_detect.php';
 require_once __DIR__ . '/pluscities_research.php';
+require_once __DIR__ . '/pluscities_visual_registry.php';
 require_once __DIR__ . '/pluscities_area_map.php';
 require_once __DIR__ . '/pluscities_data_chart.php';
 require_once __DIR__ . '/pluscities_climate_chart.php';

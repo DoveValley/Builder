@@ -248,3 +248,10 @@ function pluscities_render_housing_chart(string $city_id, string $domain = ''): 
     if ($caption !== '') $html .= '<p class="lpc-data-chart-caption">' . htmlspecialchars($caption) . '</p>';
     return $html . '</div></section>';
 }
+
+require_once __DIR__ . '/pluscities_visual_registry.php';
+pluscities_register_visual('housing_chart', [
+    'anchor' => 'housing_stock',
+    'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
+        pluscities_render_housing_chart($city_id, $client['domain'] ?? ''),
+]);

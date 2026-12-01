@@ -340,46 +340,13 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                 }
             ?></textarea>
         </div>
-        <div class="fg" style="flex-basis:100%;"><label>Dual-Visual Services (comma-separated service slugs — allow 2 charts instead of 1 for these, only where the content genuinely supports it)</label>
-            <input type="text" name="dual_visual_services" value="<?= h(implode(', ', array_values(array_map(
-                fn($svc) => $svc['slug'],
-                array_filter($editingNiche['services'] ?? [], fn($svc) => !empty($svc['dual_visual']))
-            )))) ?>"></div>
-
-        <?php
-        $pcDriverLib = pluscities_driver_library();
-        $pcServicesWithChartDrivers = array_filter($editingNiche['services'] ?? [], function ($svc) use ($pcDriverLib) {
-            foreach (($svc['drivers'] ?? []) as $d) { if (!empty($pcDriverLib[$d['key'] ?? '']['visual'])) return true; }
-            return false;
-        });
-        ?>
-        <?php if ($pcServicesWithChartDrivers): ?>
-        <h4 style="flex-basis:100%;margin:10px 0 0;">Diagram Choice</h4>
         <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
-            Which chart each service deliberately shows — defaults to the first qualifying driver above if
-            left as "Default (first qualifying)". Only lists this service's own drivers that actually have
-            a chart. If the chosen one has no real data for a given city, it falls back automatically —
-            never a broken or empty chart.
+            No separate chart/diagram picker — every driver a service lists above that has real data for a
+            given city shows its own chart, simple as that. A service with no real data for a driver just
+            doesn't get that one's chart; nothing to configure here (removed 2026-12-01 — a per-service
+            "favorite" picker used to cap this at 1-2, which is exactly what kept foundation-repair pages
+            from showing their housing/climate charts even when the data existed).
         </p>
-        <?php foreach ($pcServicesWithChartDrivers as $svc):
-            $chartDrivers = array_values(array_filter($svc['drivers'] ?? [], fn($d) => !empty($pcDriverLib[$d['key'] ?? '']['visual'])));
-            $slots = !empty($svc['dual_visual']) ? 2 : 1;
-            $chosen = $svc['chosen_visual_drivers'] ?? [];
-        ?>
-            <div class="fg" style="flex-basis:100%;max-width:320px;"><label><?= h($svc['label'] ?: $svc['slug']) ?></label>
-                <?php for ($i = 0; $i < $slots; $i++): ?>
-                <select name="chosen_visual_drivers[<?= h($svc['slug']) ?>][]" style="margin-bottom:4px;">
-                    <option value="">Default (first qualifying)</option>
-                    <?php foreach ($chartDrivers as $d): ?>
-                        <option value="<?= h($d['key']) ?>" <?= ($chosen[$i] ?? '') === $d['key'] ? 'selected' : '' ?>>
-                            <?= h($d['key']) ?> (<?= h($pcDriverLib[$d['key']]['visual']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <?php endfor; ?>
-            </div>
-        <?php endforeach; ?>
-        <?php endif; ?>
 
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"

@@ -374,7 +374,6 @@ function pluscities_resolve_page_drivers(string $niche_id, string $service_key, 
     }
 
     $isMain = !empty($svc['main']);
-    $dualVisual = !empty($svc['dual_visual']);
     $library = pluscities_driver_library();
 
     $qualifying = [];       // ordered list of driver keys with real data
@@ -398,28 +397,20 @@ function pluscities_resolve_page_drivers(string $niche_id, string $service_key, 
         }
     }
 
-    $visualCap = $dualVisual ? 2 : 1;
-
-    // Explicit diagram choice (chosen_visual_drivers, docs/pluscities-niche-
-    // to-page-architecture.md) wins over implicit list order, but ONLY
-    // among drivers that actually qualified for this city. array_intersect
-    // against $qualifying (not the raw drivers[] list) is what gives the
-    // graceful degrade for free: a chosen driver with no real data here
-    // simply isn't in $qualifying, so it's silently dropped and $rest fills
-    // in starting from the next-best qualifying driver in normal order —
-    // identical to having no override at all. A service with no override
-    // (chosen_visual_drivers empty) has $chosen = [], so $orderedForVisuals
-    // is just $qualifying unchanged — byte-identical to before this feature.
-    $chosen = array_values(array_intersect($svc['chosen_visual_drivers'] ?? [], $qualifying));
-    $rest   = array_values(array_diff($qualifying, $chosen));
-    $orderedForVisuals = array_merge($chosen, $rest);
-
+    // No cap, no "favorite" override (chosen_visual_drivers/dual_visual
+    // removed 2026-12-01 — see docs/pluscities-niche-to-page-architecture.md):
+    // every driver this SERVICE lists (decided once, statically, in the
+    // niche library) that actually has real data for THIS city gets its
+    // visual shown, same one simple rule every other niche's blocks already
+    // follow — "did we include it" is the only question, never a second
+    // competition over which one is the favorite. A key mapping to no
+    // visual (permits/hoa/seasons/etc.) or already represented just doesn't
+    // add a second entry.
     $visualPlan = [];
-    foreach ($orderedForVisuals as $key) {
+    foreach ($qualifying as $key) {
         $visual = $library[$key]['visual'] ?? null;
-        if ($visual === null) continue;
+        if ($visual === null || in_array($visual, $visualPlan, true)) continue;
         $visualPlan[] = $visual;
-        if (count($visualPlan) >= $visualCap) break;
     }
 
     $ok = count($qualifying) >= 3;

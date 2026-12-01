@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/wp_builder.php';
+require_once __DIR__ . '/../includes/wp_builder_pluscities_sync.php';
 
 if (empty($_SESSION['admin_logged_in'])) {
     header('Location: login.php');
@@ -229,6 +230,15 @@ function wpb_admin_render_tab_field(array $profile, string $key, array $values =
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href="wp_builder.php?edit=<?= rawurlencode($s['domain']) ?>" class="btn-sm-outline">Edit</a>
+                <?php $pcClient = pluscities_client_find_by_domain($s['domain']); ?>
+                <?php if ($pcClient): ?>
+                <form method="post" action="wp_builder_save.php" style="margin:0;" onsubmit="return confirm('Sync this site\'s chrome (business name, phone, city, state, services) from PlusCities client &quot;<?= h(addslashes($pcClient['identity']['business_name'] ?? $pcClient['client_id'])) ?>&quot;? This overwrites the matching fields and rewrites the 5 chrome pages.');">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="sync_client">
+                    <input type="hidden" name="domain" value="<?= h($s['domain']) ?>">
+                    <button type="submit" class="btn-sm-outline" title="Pulls business name/phone/city/state/services from PlusCities client '<?= h($pcClient['client_id']) ?>'">Sync from PlusCities client</button>
+                </form>
+                <?php endif; ?>
                 <?php if ($s['running']): ?>
                 <a href="wp_builder_preview.php?domain=<?= rawurlencode($s['domain']) ?>&path=/" target="_blank" rel="noopener" class="btn-sm-outline">Preview</a>
                 <a href="http://<?= h($s['domain']) ?>/wp-admin/" target="_blank" rel="noopener" class="btn-sm-outline">Log In</a>

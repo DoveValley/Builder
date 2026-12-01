@@ -131,14 +131,43 @@ function pluscities_render_soil_snapshot(string $city_id, string $niche_id, arra
         }
     }
 
+    // Neighborhood-level grounding (2026-12-01): the generated soil/geology
+    // narrative was always single whole-city copy even though named
+    // neighborhoods are already researched and cached for the same city (the
+    // 'neighborhoods' fact-card topic, consumed elsewhere by City Info) — a
+    // real content-depth gap found comparing against a competitor page that
+    // splits its soil narrative by named neighborhood. No new fetch here
+    // (same cache-read-only discipline as the sibling match above): we don't
+    // have per-neighborhood soil data, so this only names real neighborhoods
+    // honestly, rather than inventing per-neighborhood risk differences we
+    // can't ground in anything.
+    $neighborhoodSentence = '';
+    $neighborhoodFacts = pluscities_fact_card_get_active('city', $city_id, 'neighborhoods');
+    $neighborhoodClaim = $neighborhoodFacts ? trim((string) ($neighborhoodFacts[0]['claim'] ?? '')) : '';
+    if ($neighborhoodClaim !== '') {
+        $neighborhoodSentence = ' Soil behavior isn\'t perfectly uniform citywide: ' . rtrim($neighborhoodClaim, '.') . '.';
+    }
+
     return '<section class="lpc-soil-snapshot lpc-fullbleed"><div class="lpc-band-inner">'
         . '<p class="lpc-eyebrow">Local Soil &amp; Foundation Risk</p>'
         . '<h3>What\'s Under ' . htmlspecialchars($cityLabel) . '</h3>'
         . '<div class="lpc-soil-snapshot-card">'
         . '<span class="lpc-soil-risk-badge lpc-soil-risk-' . htmlspecialchars((string) $values['risk']) . '">' . htmlspecialchars($copy['label']) . ' Shrink-Swell Risk</span>'
-        . '<p>' . htmlspecialchars($copy['text']) . htmlspecialchars($claySentence) . $siblingSentence . '</p>'
+        . '<p>' . htmlspecialchars($copy['text']) . htmlspecialchars($claySentence) . htmlspecialchars($neighborhoodSentence) . $siblingSentence . '</p>'
         . '<p class="lpc-soil-snapshot-source">Source: USDA NRCS Soil Survey (Web Soil Survey / Soil Data Access)'
         . (!empty($values['soil_name']) ? ' — ' . htmlspecialchars((string) $values['soil_name']) : '') . '</p>'
         . '<p class="lpc-soil-snapshot-disclaimer">General public soil-survey data, not a substitute for a licensed on-site foundation inspection.</p>'
         . '</div></div></section>';
 }
+
+require_once __DIR__ . '/pluscities_visual_registry.php';
+pluscities_register_visual('soil_snapshot', [
+    // Drivers-equipped services anchor this at 'soils_geology' (a real
+    // pickable block); legacy (pre-drivers) niches anchor it at
+    // 'service_area' instead — see pluscities_render_page_visuals()'s
+    // dispatch for how both are honored from one registration.
+    'anchor' => 'soils_geology',
+    'legacy_anchor' => 'service_area',
+    'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
+        pluscities_render_soil_snapshot($city_id, $niche_id, $client, $service_key),
+]);

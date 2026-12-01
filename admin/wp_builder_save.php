@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/wp_builder.php';
+require_once __DIR__ . '/../includes/wp_builder_pluscities_sync.php';
 
 if (empty($_SESSION['admin_logged_in'])) { header('Location: login.php'); exit; }
 if (lpc_current_actor_role() !== 'super_admin') {
@@ -52,6 +53,17 @@ if ($action === 'update') {
     $redirect = $r['ok'] ? 'wp_builder.php' : ('wp_builder.php?edit=' . rawurlencode($domain));
     $sep = strpos($redirect, '?') !== false ? '&' : '?';
     header('Location: ' . $redirect . $sep . 'msg=' . ($r['ok'] ? 'success' : 'error') . ':' . rawurlencode($r['message']));
+    exit;
+}
+
+if ($action === 'sync_client') {
+    $domain = strtolower(trim($_POST['domain'] ?? ''));
+    if (!wpb_valid_domain($domain)) {
+        header('Location: wp_builder.php?msg=error:Invalid+domain');
+        exit;
+    }
+    $r = wpb_sync_site_from_pluscities_client($domain);
+    header('Location: wp_builder.php?msg=' . ($r['ok'] ? 'success' : 'error') . ':' . rawurlencode($r['message']));
     exit;
 }
 

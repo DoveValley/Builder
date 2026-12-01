@@ -20,6 +20,8 @@
  * docs/pluscities-niche-to-page-architecture.md.
  */
 
+require_once __DIR__ . '/pluscities_visual_registry.php';
+
 function pluscities_driver_library(): array
 {
     return [
@@ -131,28 +133,31 @@ function pluscities_block_has_real_data(string $block_type, string $city_id, str
 function pluscities_render_page_visuals(string $anchor_block_type, string $niche_id, string $service_key, string $city_id, array $client): string
 {
     $plan = pluscities_resolve_page_drivers($niche_id, $service_key, $city_id);
+    $registry = pluscities_visual_registry();
+
     if ($plan['legacy']) {
+        // Pre-drivers niches: every registered visual is independently
+        // gated (each checks its own niche flag internally), so matching
+        // purely on anchor (falling back to 'legacy_anchor' where a visual
+        // moved — soil_snapshot's did, from 'service_area' to
+        // 'soils_geology') reproduces the old 3-independent-`if`s behavior
+        // exactly, without hand-naming each visual here.
         $html = '';
-        if ($anchor_block_type === 'housing_stock') $html .= pluscities_render_housing_chart($city_id, $client['domain'] ?? '');
-        if ($anchor_block_type === 'climate_data')  $html .= pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? '');
-        if ($anchor_block_type === 'service_area')  $html .= pluscities_render_soil_snapshot($city_id, $niche_id, $client, $service_key);
+        foreach ($registry as $def) {
+            if (($def['legacy_anchor'] ?? $def['anchor']) !== $anchor_block_type) continue;
+            $html .= ($def['render'])($city_id, $niche_id, $service_key, $client);
+        }
         return $html;
     }
 
-    // Visual key -> the block type it's anchored to for a drivers-equipped
-    // service. soil_snapshot moves from 'service_area' (the legacy anchor)
-    // to 'soils_geology', since that's now a real pickable block rather than
-    // furniture-only — same "housing_stock anchors housing_chart" pattern
-    // the other two visuals already use.
-    $visualAnchors = ['housing_chart' => 'housing_stock', 'climate_chart' => 'climate_data', 'soil_snapshot' => 'soils_geology'];
+    // Drivers-equipped service: at most 1-2 visuals already chosen by
+    // pluscities_resolve_page_drivers(), in priority order — just dispatch
+    // whichever of those is anchored to this specific block.
     $html = '';
     foreach ($plan['visual_plan'] as $visualKey) {
-        if (($visualAnchors[$visualKey] ?? null) !== $anchor_block_type) continue;
-        switch ($visualKey) {
-            case 'housing_chart': $html .= pluscities_render_housing_chart($city_id, $client['domain'] ?? ''); break;
-            case 'climate_chart': $html .= pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? ''); break;
-            case 'soil_snapshot': $html .= pluscities_render_soil_snapshot($city_id, $niche_id, $client, $service_key); break;
-        }
+        $def = $registry[$visualKey] ?? null;
+        if ($def === null || $def['anchor'] !== $anchor_block_type) continue;
+        $html .= ($def['render'])($city_id, $niche_id, $service_key, $client);
     }
     return $html;
 }

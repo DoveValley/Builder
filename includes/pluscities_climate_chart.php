@@ -515,3 +515,10 @@ function pluscities_render_climate_chart(string $city_id, string $niche_id, stri
         . '<div class="lpc-climate-chart-grid">' . $images . '</div>'
         . '</div></section>';
 }
+
+require_once __DIR__ . '/pluscities_visual_registry.php';
+pluscities_register_visual('climate_chart', [
+    'anchor' => 'climate_data',
+    'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
+        pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? ''),
+]);

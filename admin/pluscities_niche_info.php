@@ -208,17 +208,17 @@ table.pc-info-table th{color:#52607a;font-weight:600;font-size:.72rem;text-trans
         <p style="font-size:.78rem;color:#6b7280;margin:0 0 10px;">
             For a service listed here, its drivers REPLACE the block composition above — city blocks
             come from this list (only the ones with real data for a given city), not the family's
-            Always/Default/Optional pool. First driver in each list with a chart wins the page's one
-            visual (two if Dual Visual). Any service NOT listed here still uses the old free-pick/
-            happy-path composition above, unaffected.
+            Always/Default/Optional pool. Every driver with a chart shows its chart, if that driver has
+            real data for the city — no cap, no "favorite" picker (removed 2026-12-01, the thing that
+            used to cap this at 1-2 and silently suppressed charts that had real data to show). Any
+            service NOT listed here still uses the old free-pick/happy-path composition above, unaffected.
         </p>
         <?php foreach ($resolved['services'] as $svc): if (empty($svc['drivers'])) continue; ?>
             <div class="pc-bucket" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;">
                 <strong><?= h($svc['label'] ?: $svc['slug']) ?></strong>
                 <?php if (!empty($svc['main'])): ?><span class="pc-score pc-score-hi">MAIN</span><?php endif; ?>
-                <?php if (!empty($svc['dual_visual'])): ?><span class="pc-score pc-score-mid">DUAL VISUAL</span><?php endif; ?>
                 <table class="pc-info-table" style="margin-top:6px;">
-                    <tr><th style="width:160px;">Driver (priority order)</th><th>Block</th><th>Visual</th><th>Angle for this service</th></tr>
+                    <tr><th style="width:160px;">Driver</th><th>Block</th><th>Visual</th><th>Angle for this service</th></tr>
                     <?php foreach ($svc['drivers'] as $d):
                         $libRow = $pcDriverLib[$d['key'] ?? ''] ?? null; ?>
                         <tr>

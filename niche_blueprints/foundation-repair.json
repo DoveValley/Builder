@@ -35,11 +35,7 @@
                     "angle": "rainfall swing and drought-cycle timing driving the shrink-swell cycle"
                 }
             ],
-            "dual_visual": false,
             "main": true,
-            "chosen_visual_drivers": [
-                "soil"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-repair_photo_1795979557_796d83.webp"
             }
@@ -71,11 +67,7 @@
                     "angle": "the wet-to-dry seasonal swing that opens and closes existing cracks over time"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "soil"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-crack-repair_photo_1795979558_aea52c.webp"
             }
@@ -107,11 +99,7 @@
                     "angle": "ground movement specifically affecting pier footings and beam support, distinct from slab-wide shrink-swell"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "house-age"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_pier-and-beam-repair_photo_1795979558_d4a9bf.webp"
             }
@@ -143,11 +131,7 @@
                     "angle": "which home ages in this market most commonly need a full releveling pass versus a targeted repair"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "soil"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-leveling_photo_1795979558_1b8b37.webp"
             }
@@ -179,11 +163,7 @@
                     "angle": "under-slab plumbing age and layout, since slab leveling work often has to account for pipes running beneath the slab"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "house-age"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_concrete-slab-leveling_photo_1795979558_809053.webp"
             }
@@ -215,11 +195,7 @@
                     "angle": "which home eras in this market were built with crawl space foundations at all, since not every era used this method"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "climate"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_crawl-space-repair_photo_1795979558_be3f85.webp"
             }
@@ -251,11 +227,7 @@
                     "angle": "flood-plain/drainage-hazard designation relevant to legal discharge"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "climate"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_french-drain-installation_photo_1795979559_15090d.webp"
             }
@@ -287,11 +259,7 @@
                     "angle": "which subdivisions were built in the earlier slab-on-grade era"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "house-age"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-inspection_photo_1795979559_e9eb90.webp"
             }
@@ -323,11 +291,7 @@
                     "angle": "which homes in this market are most likely to need a deep-pier solution rather than a shallower repair method"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "soil"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_helical-pier-installation_photo_1795979559_e9f468.webp"
             }
@@ -359,11 +323,7 @@
                     "angle": "sump pump and drainage infrastructure already in place or required for a basement specifically, distinct from under-slab plumbing"
                 }
             ],
-            "dual_visual": false,
             "main": false,
-            "chosen_visual_drivers": [
-                "climate"
-            ],
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_basement-waterproofing_photo_1795979559_b4d597.webp"
             }
@@ -432,7 +392,7 @@
             "id": "nspe",
             "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z\"/><path d=\"M9 12l2 2 4-4\"/></svg>",
             "heading": "NSPE",
-            "text": "Major structural foundation work should be designed or reviewed by a licensed Professional Engineer (PE) — verify a real, current license through the engineer's state licensing board.",
+            "text": "Major structural foundation work should be designed or reviewed by a licensed Professional Engineer (PE) \u2014 verify a real, current license through the engineer's state licensing board.",
             "btn_text": "Find a Licensing Board",
             "link": "https://www.nspe.org/about/about-professional-engineering/licensing-boards"
         },
@@ -440,7 +400,7 @@
             "id": "nachi",
             "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 21h18\"/><path d=\"M5 21V10l7-6 7 6v11\"/><path d=\"M9 21v-6h6v6\"/></svg>",
             "heading": "InterNACHI",
-            "text": "The home inspection industry's own published standards for what a real foundation inspection checks — cracks, settlement signs, water penetration, and out-of-level framing.",
+            "text": "The home inspection industry's own published standards for what a real foundation inspection checks \u2014 cracks, settlement signs, water penetration, and out-of-level framing.",
             "btn_text": "Foundation Inspection Standards",
             "link": "https://www.nachi.org/foundation-systems-building-code.htm"
         },
@@ -456,7 +416,7 @@
             "id": "epa",
             "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2.5s6 7 6 11.5a6 6 0 0 1-12 0c0-4.5 6-11.5 6-11.5z\"/></svg>",
             "heading": "EPA",
-            "text": "The federal government's own guidance on controlling crawl space moisture — the same conditions that drive both mold growth and long-term foundation movement.",
+            "text": "The federal government's own guidance on controlling crawl space moisture \u2014 the same conditions that drive both mold growth and long-term foundation movement.",
             "btn_text": "Moisture Control Guide",
             "link": "https://www.epa.gov/mold/brief-guide-mold-moisture-and-your-home"
         },
@@ -464,7 +424,7 @@
             "id": "bbb",
             "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2l2.6 1.5L18 3l.5 3.4L21 9l-1.5 2.6L21 15l-2.5 1.6L18 21l-3.4-.5L12 22l-2.6-1.5L6 21l-.5-3.4L3 15l1.5-2.6L3 9l2.5-1.6L6 3l3.4.5L12 2z\"/><path d=\"M9 12l2 2 4-4\"/></svg>",
             "heading": "BBB",
-            "text": "Look up any foundation repair company's complaint history, customer reviews, and accreditation status — a free, independent check before you sign a contract.",
+            "text": "Look up any foundation repair company's complaint history, customer reviews, and accreditation status \u2014 a free, independent check before you sign a contract.",
             "btn_text": "Check Standing",
             "link": "https://www.bbb.org/search"
         }
