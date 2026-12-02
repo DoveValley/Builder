@@ -2272,5 +2272,30 @@
     "output_tokens": 0,
     "api_calls": 0,
     "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "caa408c4-03be-42d0-9176-fd521709acbc",
+    "started_at": "2026-12-02T02:29:32.019995Z",
+    "finished_at": "2026-12-02T02:29:32.111657Z",
+    "duration_ms": 91,
+    "dry_run": false,
+    "options": {
+      "site": "water-site",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
   }
 ]

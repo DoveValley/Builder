@@ -1972,5 +1972,55 @@
     "output_tokens": 0,
     "api_calls": 0,
     "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "14a9c48b-989a-483a-aff3-44d14c185559",
+    "started_at": "2026-12-02T01:14:25.488950Z",
+    "finished_at": "2026-12-02T01:14:25.554107Z",
+    "duration_ms": 65,
+    "dry_run": false,
+    "options": {
+      "site": "pest-template",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "6f43acc3-0ce0-4632-b306-6b3c4f0d191f",
+    "started_at": "2026-12-02T02:27:39.871365Z",
+    "finished_at": "2026-12-02T02:27:39.927662Z",
+    "duration_ms": 56,
+    "dry_run": false,
+    "options": {
+      "site": "pest-template",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
   }
 ]

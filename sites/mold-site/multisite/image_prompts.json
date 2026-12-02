@@ -5,12 +5,12 @@
         "block_id": "feature_split_1"
     },
     "home::0:hs_photo": {
-        "prompt": "Same picture, for: Mold remediation \u2014 keep the exact same scene, composition, and equipment. Replace whoever's in the shot with a different-looking person in the same role. The person and the equipment must both be fully visible in frame, not cropped off. Wide or medium-wide shot, with margin around the subject since this will be cropped to fit its slot. Bright, natural daylight. No visible text or logos.",
+        "prompt": "Put the technician in a light blue shirt with a collar. Have him have a positive attitude. Place them in dark pants. And change the face on both the female Customer and the technician. Hairstyles on both to change.",
         "block_type": "hero_split",
         "block_id": "home_hero"
     },
     "home::0:hs_bg_photo": {
-        "prompt": "Same picture, for: Hero Split \u2014 Hero background \u2014 keep the exact same scene, composition, and equipment. Replace whoever's in the shot with a different-looking person in the same role. The person and the equipment must both be fully visible in frame, not cropped off. Wide or medium-wide shot, with margin around the subject since this will be cropped to fit its slot. Bright, natural daylight. No visible text or logos.",
+        "prompt": "Same photo, taken again from a very slightly different camera position. Everything in it stays exactly as it is and nothing new is added \u2014 only the viewpoint shifts a little, just enough that it reads as a distinct photo from the original. Nothing already in frame should end up cropped off at the edges. No visible text or logos.",
         "block_type": "hero_split",
         "block_id": "home_hero"
     },
@@ -30,12 +30,12 @@
         "block_id": "tab_services_1"
     },
     "home::5:ts_tabs.1.photo": {
-        "prompt": "Same picture, for: Mold testing \u2014 keep the exact same scene, composition, and equipment. Replace whoever's in the shot with a different-looking person in the same role. The person and the equipment must both be fully visible in frame, not cropped off. Wide or medium-wide shot, with margin around the subject since this will be cropped to fit its slot. Bright, natural daylight. No visible text or logos.",
+        "prompt": "Put the technician in a light blue shirt with a collar",
         "block_type": "tab_services",
         "block_id": "tab_services_1"
     },
     "home::5:ts_tabs.3.photo": {
-        "prompt": "Similar picture of the same location, with only a very subtle change in camera angle. Remove any technician or other person, AND all equipment, tools, and vehicles, from the scene entirely \u2014 show only the plain, empty surroundings, as if no job were in progress and no one were present. Wide or medium-wide shot. Bright, natural daylight. No visible text or logos.",
+        "prompt": "Add a technician with a light blue shirt and protective glasses put a collar on the shirt",
         "block_type": "tab_services",
         "block_id": "tab_services_1"
     },
