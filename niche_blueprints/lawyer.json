@@ -104,13 +104,7 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:33+00:00"
             },
-            "secondary_keywords": [],
-            "drivers": [
-                {
-                    "key": "house-age",
-                    "angle": "home value and ownership mix in this market, the baseline context for a real estate transaction, title question, or property dispute"
-                }
-            ]
+            "secondary_keywords": []
         },
         {
             "slug": "estate-planning",
@@ -138,13 +132,7 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:34+00:00"
             },
-            "secondary_keywords": [],
-            "drivers": [
-                {
-                    "key": "house-age",
-                    "angle": "income and home-value levels in this market, relevant context for exemption and means-test questions"
-                }
-            ]
+            "secondary_keywords": []
         },
         {
             "slug": "immigration",
@@ -385,5 +373,6 @@
     ],
     "climate_chart_ids": [],
     "created_at": "2026-11-26T17:17:29+00:00",
-    "updated_at": "2026-11-26T17:18:28+00:00"
+    "updated_at": "2026-12-05T22:22:15+00:00",
+    "wants_soil_snapshot": false
 }
