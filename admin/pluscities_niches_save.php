@@ -113,6 +113,17 @@ if ($action === 'save_niche') {
     }
     unset($svc);
 
+    // Service-removal safety check (docs/pluscities-block-library-redesign.md
+    // step 7) — a slug present in the niche's existing services but dropped
+    // from this save's posted list. Computed here, before pluscities_niche_
+    // save() overwrites the stored list, since $existingBySlug is the only
+    // place the "before" state still exists.
+    $removedServiceSlugs = array_values(array_diff(array_keys($existingBySlug), array_column($services, 'slug')));
+    $removedServiceLabels = [];
+    foreach ($removedServiceSlugs as $slug) {
+        $removedServiceLabels[$slug] = $existingBySlug[$slug]['label'] ?? $slug;
+    }
+
     $mainValidation = pluscities_niche_validate_main_service($services);
     if ($mainValidation['errors']) {
         header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:' . urlencode(implode('; ', $mainValidation['errors'])));
@@ -183,8 +194,15 @@ if ($action === 'save_niche') {
         'safety_toolkit_items'       => $existing['safety_toolkit_items'] ?? [],
         'climate_chart_ids'          => $existing['climate_chart_ids'] ?? [],
     ]);
-    if ($driverValidation['warnings']) {
-        header('Location: pluscities_niches.php?msg=warning:' . urlencode('Niche saved. ' . implode(' ', $driverValidation['warnings'])) . '&edit_niche=' . urlencode($nicheId)); exit;
+
+    $removalImpact = pluscities_niche_service_removal_impact($nicheId, $removedServiceSlugs, $removedServiceLabels);
+    if ($removalImpact) {
+        $parts = array_map(function ($i) {
+            return '"' . $i['label'] . '" (' . $i['page_count'] . ' live page' . ($i['page_count'] === 1 ? '' : 's')
+                . ' across ' . $i['client_count'] . ' client' . ($i['client_count'] === 1 ? '' : 's') . ')';
+        }, $removalImpact);
+        $warning = 'Niche saved. Removed ' . implode(', ', $parts) . ' — not deleted, still live, just no longer tracked on this screen.';
+        header('Location: pluscities_niches.php?msg=warning:' . urlencode($warning) . '&edit_niche=' . urlencode($nicheId)); exit;
     }
     header('Location: pluscities_niches.php?msg=success:Niche+saved&edit_niche=' . urlencode($nicheId)); exit;
 }

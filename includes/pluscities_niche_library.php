@@ -375,6 +375,55 @@ function pluscities_niche_validate_main_service(array $services): array
 }
 
 /**
+ * Service-removal safety check (docs/pluscities-block-library-redesign.md
+ * section 3a/step 7). Confirmed by direct code read, 2026-11-29/2026-12-05:
+ * removing a service from this screen's textarea has never warned about or
+ * blocked on its already-built pages — the service just quietly stops being
+ * tracked by the niche's own screens (keyword scoring, pickers) while any
+ * real pages for it keep rendering untouched, just orphaned from
+ * management. Deliberately non-blocking (informs, doesn't prevent) — the
+ * removal itself is still allowed unconditionally, same as today.
+ *
+ * @param string[] $removed_slugs Service slugs present before this save but
+ *   not in the newly-posted services list.
+ * @return array<int, array{slug:string, label:string, page_count:int, client_count:int}>
+ *   One entry per removed slug that still has at least one real live page —
+ *   slugs with zero live pages are left out entirely, nothing to warn about.
+ */
+function pluscities_niche_service_removal_impact(string $niche_id, array $removed_slugs, array $labels_by_slug = []): array
+{
+    if (!$removed_slugs) return [];
+
+    $clientIds = [];
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') ?: [] as $f) {
+        $c = json_decode((string) @file_get_contents($f), true);
+        if (($c['niche_id'] ?? '') === $niche_id && !empty($c['client_id'])) $clientIds[] = $c['client_id'];
+    }
+    if (!$clientIds) return [];
+
+    $db = pluscities_db();
+    $placeholders = implode(',', array_fill(0, count($clientIds), '?'));
+    $impact = [];
+    foreach ($removed_slugs as $slug) {
+        $stmt = $db->prepare(
+            "SELECT COUNT(*) AS page_count, COUNT(DISTINCT client_id) AS client_count FROM pages "
+            . "WHERE service_key = ? AND status = 'live' AND client_id IN ($placeholders)"
+        );
+        $stmt->execute(array_merge([$slug], $clientIds));
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ((int) ($row['page_count'] ?? 0) > 0) {
+            $impact[] = [
+                'slug'         => $slug,
+                'label'        => $labels_by_slug[$slug] ?? $slug,
+                'page_count'   => (int) $row['page_count'],
+                'client_count' => (int) $row['client_count'],
+            ];
+        }
+    }
+    return $impact;
+}
+
+/**
  * The real, general "does this niche have what it needs" standard —
  * docs/pluscities-building-a-niche-blueprint.md's prose sequence, made live
  * and auto-checked instead of something someone has to remember to follow
