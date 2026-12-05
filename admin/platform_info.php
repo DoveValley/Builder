@@ -1202,8 +1202,8 @@ function platform_info_content_flow_data(): array {
             inherits their real site's look with no custom CSS to fight against. A small floating badge
             the plugin injects site-wide links back to a public Service Area listing page, grouped
             City &gt; Services by default — or, optionally, Location &gt; City &gt; Services for a
-            client with more than one (see the Service Area Page tab) — with real nearby-city
-            cross-linking between pages.</li>
+            client with more than one, or fully agency-authored via Custom Layout (see the Service
+            Area Page tab) — with real nearby-city cross-linking between pages.</li>
         <li><strong>Each industry has its own template for what a page should cover.</strong> A niche
             profile (Niche Profiles, sidebar) defines content slots and a default service list
             per industry vertical — a new client's wizard offers these as checkboxes, never auto-copied.</li>
@@ -2382,9 +2382,12 @@ function platform_info_content_flow_data(): array {
         (<code>lufkin-tx/bankruptcy</code>). The captured string is looked up directly against
         whatever's cached under that exact URL, never split into city/service pieces by the
         plugin itself. A second rule, the bare base path, routes to the hub/listing page
-        (<code>pluscities_hub</code>) &mdash; its HTML (including any optional Location grouping,
-        see the Service Area Page tab) is assembled entirely server-side; this plugin just places
-        whatever comes back, same as any other page. A third route exists for a client with "Service pages
+        (<code>pluscities_hub</code>) &mdash; its HTML (whether the built-in flat/Location-grouped
+        render or a fully agency-authored Custom Layout, see the Service Area Page tab) is assembled
+        entirely server-side; this plugin just places whatever comes back, same as any other page,
+        including any third-party assets (e.g. a map library) the agency's own Custom Layout chose
+        to include &mdash; that's the agency's HTML doing it, not a capability this plugin itself
+        has. A third route exists for a client with "Service pages
         live under <code>/{base}/</code>" turned off (<code>prefix_service_pages=false</code>,
         set on the admin's Service Area tab) &mdash; since no rewrite rule can safely claim an
         arbitrary root-level slug without risking every real page/post on the site, this one only
@@ -2697,6 +2700,9 @@ function platform_info_content_flow_data(): array {
             gut-check of the text/format choice itself.</li>
         <li><strong>Locations</strong> (added 2026-12-05) — an optional extra grouping level above the
             city list, covered in full below.</li>
+        <li><strong>Custom Layout</strong> (added 2026-12-05) — a third, mutually-exclusive option
+            replacing Content's Format/Locations entirely with an agency's own hand-written HTML,
+            covered in full further below.</li>
     </ul>
 
     <h4 style="margin-bottom:4px;">Locations — optional grouping above the city list</h4>
@@ -2783,14 +2789,79 @@ function platform_info_content_flow_data(): array {
         visitors to.
     </p>
 
+    <h4 style="margin-bottom:4px;">Custom Layout — full HTML control for an agency, via a bounded shortcode/loop engine</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        A third option, mutually exclusive with Format/Locations above (switching this on turns those
+        off, since Custom Layout's own HTML replaces the whole listing body). Built for an agency with
+        real HTML skill and explicit requirements who wants to control the page's <em>structure</em>,
+        not just restyle one city's card &mdash; City Area Format's own "Custom HTML" option (above)
+        is still just a per-city template repeated in a loop the code controls; this hands over the
+        loop itself. Deliberately HTML-only &mdash; no conditionals, no expressions, no script
+        execution in the engine itself &mdash; which keeps it inside the "thin plugin, server renders
+        everything" design (Plug-in tab): nothing here ever reaches a client's WordPress site as
+        anything but plain HTML the agency chose to write, same as any other page.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 6px;"><strong>The shortcode vocabulary</strong>
+        (<code>includes/pluscities_writer.php</code>: <code>pluscities_hub_expand_loop()</code> is the
+        one generic, depth-aware block extractor every loop below is built from):</p>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><code>{{city_loop}}...{{/city_loop}}</code> — every city, flat, wherever it's used at the
+            top level.</li>
+        <li><code>{{city}}</code>, <code>{{services}}</code> (the same ready-made link list every
+            built-in format uses), <code>{{city_lat}}</code>/<code>{{city_lng}}</code> (real
+            coordinates — the same <code>cities</code> table lookup <code>pluscities_city_label()</code>
+            already relies on; added 2026-12-05 for a map example, see below) — all inside a city
+            loop.</li>
+        <li><code>{{service_loop}}...{{/service_loop}}</code>, <code>{{service_name}}</code>,
+            <code>{{service_url}}</code> — nested inside a city loop, for restyling individual service
+            links instead of taking the pre-built list.</li>
+        <li><code>{{location_loop}}...{{/location_loop}}</code>, <code>{{location_name}}</code>,
+            <code>{{location_index}}</code> (0-based position — added 2026-12-05, e.g. for picking a
+            color from a fixed palette) — nesting a <code>{{city_loop}}</code> inside this scopes it to
+            just that location's cities. <strong>Grouping is the agency's own choice, not a setting:</strong>
+            both the flat city loop and this location-scoped one are always available regardless of the
+            Locations toggle above — using <code>{{location_loop}}</code> gets grouping, using only a
+            top-level <code>{{city_loop}}</code> doesn't, and nothing stops writing both in the same
+            template.</li>
+    </ul>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Blank Custom HTML falls back to the built-in render, same safety net as City Area Format's own
+        Custom option. An unclosed loop tag degrades safely too &mdash; everything from the unclosed
+        tag onward is kept as literal text rather than crashing the page or silently dropping content.
+        No "every city must be assigned" gate applies here, unlike turning the Locations toggle on
+        &mdash; once an agency owns the whole layout, how (or whether) to handle an unassigned city is
+        their own markup's call, not a rule protecting an automatic render that no longer applies.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>7. Live example — a real
+        interactive map, built to sell the feature.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <code>demo-lumina-medspa.q111.xyz/service-area/</code> runs a real Leaflet.js + OpenStreetMap
+        map (free, no API key or billing account) as its Custom Layout &mdash; one pin per city at its
+        real coordinates, color-coded by a Location created per city (Corpus Christi Clinic / Galveston
+        Clinic), click a pin for that city's real service links in a popup. City/service data is placed
+        into hidden real-HTML elements and read via the DOM (<code>.innerHTML</code>) rather than
+        concatenated into JS string literals &mdash; sidesteps a whole class of quote-escaping bug an
+        apostrophe in a city or service name could otherwise trigger. <strong>Real lesson learned
+        live:</strong> widening the map's own <code>max-width</code> had no visible effect at first
+        &mdash; the Astra theme wraps page content in its own ~921px column, which was the actual
+        binding constraint, not anything set on the map's own element. Fixed with a standard
+        "full-bleed" wrapper (<code>position:relative; left/right:50%;</code> negative <code>50vw</code>
+        margins) that escapes the parent's box model using viewport units instead &mdash; the general
+        lesson: a Custom Layout's own <code>max-width</code> can never exceed whatever column the
+        client's real theme already wraps it in, unless it deliberately breaks out of that column
+        first.
+    </p>
+
     <p style="font-size:.88rem;line-height:1.7;margin:0;">
-        <strong>Honest status:</strong> the Locations feature above is verified by direct function
-        calls against real code (confirmed the no-Locations render is byte-identical to before this
-        existed; confirmed the grouped render across named/empty/unassigned branches; confirmed the
-        save handler's validation for all three save-time behaviors) and a disposable QA client, not a
-        real client clicking through it in a live browser yet &mdash; same honesty bar as the Research
-        tab. Treat this as "built and code-verified," not "walked through live," until a real client
-        actually turns it on.
+        <strong>Honest status:</strong> the Locations feature is verified by direct function calls
+        against real code (confirmed the no-Locations render is byte-identical to before this existed;
+        confirmed the grouped render across named/empty/unassigned branches; confirmed the save
+        handler's validation for all three save-time behaviors) and a disposable QA client &mdash; code-
+        verified, not yet walked through live by a real client, same honesty bar as the Research tab.
+        <strong>Custom Layout is different:</strong> the engine itself is code-verified the same way,
+        but the Lumina map example specifically <em>is</em> live and click-through-verified right now
+        &mdash; a real public URL anyone can open today, not a mockup.
     </p>
 <?php endif; ?>
 
