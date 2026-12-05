@@ -257,5 +257,9 @@ point; fixed by preferring the real anchor whenever it's in the niche's own bloc
 check, not a new resolution step. Confirmed the fix against the same real page, confirmed no double-
 render, and confirmed (from `test7`'s own `last_seen_at` timestamp vs. the bug-introducing commit's
 timestamp) that no real visitor ever actually saw the broken version — the one real client's WP plugin
-never re-fetched during the few-hour exposure window. Also flagged, not fixed: all 3 niches that adopted
-`drivers[]` still carry the now-dead authoring data on disk, since the cleanup only fires on next save.
+never re-fetched during the few-hour exposure window. Also flagged, not fixed in this entry: all 3
+niches that adopted `drivers[]` still carried the now-dead authoring data on disk, since the cleanup
+only fires on next save — closed the same day (commit `27ee0787`): stripped `drivers`/`dual_visual`/
+`chosen_visual_drivers` from all 3 (foundation-repair's 10 services, lawyer's 2, insurance-agency's 1)
+via a surgical load-strip-save, verified byte-identical everywhere else and zero change across all 57
+real services' resolution.

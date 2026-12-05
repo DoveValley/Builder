@@ -2978,6 +2978,16 @@ real save through the Niche Library form, and none of the 3 has been re-saved si
 Not fixed here — a content decision (re-save each niche to trigger cleanup, or leave as historical
 record), not a testing finding.
 
+**Resolved the same day, commit `27ee0787`**: Scott chose cleanup. Stripped `drivers`/`dual_visual`/
+`chosen_visual_drivers` from all 3 niches via a surgical load-strip-save (loaded each niche's complete
+real record, removed only those 3 keys per service, saved back through the real
+`pluscities_niche_save()`) rather than reconstructing the full HTTP form by hand, which would have
+risked a transcription error on `foundation-repair`'s 10-service file. Verified: grep confirms zero
+remaining references across all 3 files; diffed each against a backup, byte-identical everywhere else
+except the stripped keys, the expected `updated_at` bump, and `wants_soil_snapshot` made explicit
+(`false`) where previously just an implicit default; full-fleet resolution check across all 7 real
+niches (57 services) confirmed zero change in any pool count.
+
 **Verification performed**: full-codebase grep for every retired symbol (not just the files already
 touched); direct, read-only re-render of a real existing page's visuals before and after the fix;
 full-fleet sweep across every real niche; `php -l`. Checked, not just assumed: `test7`'s real client
