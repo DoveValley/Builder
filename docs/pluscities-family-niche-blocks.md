@@ -4,12 +4,22 @@ How the Niche Library decides what's on a page, and exactly where that decision 
 Niche Library's job and starts being a client's. Written 2026-11-26, verified directly against
 the real code and the real family/niche files on disk — not the original design spec.
 
-**Update, 2026-11-28**: every block-pool membership fact in this doc can now also be viewed and edited
-block-first, not just family-first — the new **Block Library** admin screen (`admin/pluscities_
-blocks.php`, Build Tools nav, `super_admin` only) lists every block type with a checkbox per family,
-reading/writing the exact same `default_city_blocks`/`default_service_blocks` arrays described below.
-It's a second view onto this same data, not a second source of truth. Scoped to pool membership only —
-always-on/happy-path status is still edited on the Niche Library family form this doc describes.
+**Update, 2026-11-28, superseded 2026-12-05 (Block Library redesign step 5)**: Block Library
+(`admin/pluscities_blocks.php`) started as a second, block-first *view* onto the same family-pool
+data the Niche Library's family form edited — by 2026-12-05 it's the *only* editor. The Niche Library
+form lost its 6 block-pool fields entirely (`default_*_blocks`/`always_*_blocks`/`happy_path_*_blocks`);
+Block Library now owns Off/Optional/Default/Always as one status control, at family, niche, **and**
+(new, step 3) service level — a 4th narrowing layer this doc's "4 layers" section below didn't cover
+yet at the time it was written, see the note added to that section. The data model (`niche_families/
+*.json` + `niche_blueprints/*.json`, the 4-layer merge) is unchanged — only which admin screen edits
+it moved.
+
+**Update, 2026-12-05**: the `drivers[]`/"driver-authoritative" per-service mechanism mentioned a few
+places below (`lawyer`'s `real-estate-law`/`bankruptcy`, `insurance-agency`'s `home-insurance`) was
+retired the same day Block Library became the sole family-pool editor — see
+`docs/pluscities-niche-to-page-architecture.md`'s 2026-12-05 update for the full writeup. Per-service
+block narrowing now works the plain way described in the paragraph above (Block Library's Service
+Overrides), not a driver list.
 
 ## What a family is
 
@@ -79,8 +89,10 @@ buildout list this review fed into, prioritized by real agency demand rather tha
 
 A client never defines its own block set. A client points at a niche (`niche_id`); a niche
 belongs to exactly one family (`family_id`); the family is where the real block configuration
-lives. Everything below is **100% Niche Library** — `niche_families/*.json` +
-`niche_blueprints/*.json`, edited through the admin panel's Niche Library screens. A client
+lives. Everything below lives in `niche_families/*.json` + `niche_blueprints/*.json` — edited
+through Block Library (pool/always/default/off, at family/niche/service level, since 2026-12-05)
+and the Niche Library screens (everything else: compliance presets, keyword data, trust bar, niche
+reference table, research fields, blog topics, photos, build checklist). A client
 record (`pluscities_clients/*.json`) carries zero fields for any of this — confirmed by reading
 a real one (`meade-restoration.json`): just a `niche_id` pointer, plus purely client-specific
 data (licenses, hours, reviews, photos, branding, `block_styles` for visual overrides only).
@@ -99,7 +111,11 @@ never two.
    list, up to a cap, when building a real service-area page. Lives in each family's
    `default_city_blocks` / `default_service_blocks`, minus its own always-on list, minus
    whatever that specific niche further denies (`blocks_off` / `service_blocks_off` — a niche can
-   only narrow its family's pool, never add to it).
+   only narrow its family's pool, never add to it). **Added 2026-12-05 (step 3):** a 4th, deeper
+   narrowing layer — one specific *service* within a niche can deny further still, from its own
+   `blocks_off`/`service_blocks_off` on the service entry itself (`pluscities_niche_resolved_
+   for_service()`), same subtract-only relationship a niche already has to its family. Edited via
+   Block Library's Service Overrides, not a niche-wide setting.
 4. **Furniture** — rendered unconditionally, outside the pick system entirely (Safety Toolkit,
    Area Map, Housing/Climate charts). Gated on whether the niche carries the underlying data for
    it (e.g. `climate_chart_ids`), not on family membership or a page-builder's checkbox. The 5th
@@ -184,9 +200,9 @@ noting in this data, not smoothed over:
 `niche_families/*.json`) defines what's *in* each family's pool. It deliberately says nothing about
 what a new page actually ships with by default out of that pool — that's a second field,
 `happy_path_city_blocks[]`/`happy_path_service_blocks[]`, added 2026-11-26 and documented in
-`docs/pluscities-family-default-blocks.md`. Same family record, same admin screen (Niche Library →
-Families), genuinely separate concern: this doc's table answers "can a page have X at all," the
-other doc answers "does a new page start with X pre-checked."
+`docs/pluscities-family-default-blocks.md`. Same family record, same admin screen (Block Library →
+Families, since 2026-12-05), genuinely separate concern: this doc's table answers "can a page have X
+at all," the other doc answers "does a new page start with X pre-checked."
 
 ## The 7 real niches today, and which family owns their blocks
 

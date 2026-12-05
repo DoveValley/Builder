@@ -1,5 +1,36 @@
 # PlusCities — Niche-to-Page Architecture
 
+**UPDATE 2026-12-05: the driver-authoritative system this entire doc describes is RETIRED — this
+file is now historical record, not current behavior.** Block Library redesign step 4
+(`docs/pluscities-block-library-redesign.md`) deleted `pluscities_resolve_page_drivers()`,
+`services[].drivers[]`/`angle`/`dual_visual`/`chosen_visual_drivers`, and the driver-ordered
+visual-selection logic (§3 below) entirely — not disabled, removed from the codebase. What replaced
+each piece:
+- **Which blocks a service gets** — Block Library's Service Overrides (step 3), a plain flip-off
+  checkbox per block per service, not an algorithmic resolution from a driver list.
+- **Which chart(s) a page shows** — every registered visual (housing/climate/soil) now renders
+  unconditionally whenever its anchor block is on the page, full stop — no per-service cap, no
+  ordering, no `dual_visual` exception needed, because there's no competition left to resolve.
+- **Per-service content "angle" framing** — removed outright, not replaced; every writer prompt
+  already treated a missing angle as "no change from today," same as every niche that never adopted
+  one experienced the whole time this mechanism existed.
+- **The ≥3-real-drivers build gate / `driver_note`** — already gone before this (see the 2026-11-29
+  addendum lower in this file) — nothing left to update there.
+- **`admin/pluscities_niche_info.php` (Niche Information)** — the admin tab this doc's "What this
+  changes" section says shows driver data was itself deleted 2026-12-05 (step 5) — redundant once
+  Block Library grew niche/service-level views.
+
+Sections 1-3 and 6, the "What this changes in the existing admin/docs surface" section, and every
+mention of `drivers[]`/`angle`/`dual_visual`/`chosen_visual_drivers`/Niche Information anywhere below
+describe that retired system as it existed 2026-11-29 through 2026-12-05 — kept for historical
+record (same reason the reverted research-automation addendum further down was kept, not deleted),
+not a guide to current behavior. Section 4 (Regions) was never implemented at all — pure proposal,
+confirmed via a direct code search, still open if ever wanted. Read
+`docs/pluscities-block-library-redesign.md` and `docs/pluscities-system-reference.md` for current
+reality.
+
+---
+
 **Update, 2026-12-01: visual selection simplified, `dual_visual`/`chosen_visual_drivers` removed.**
 Comparing a real `foundation-repair` demo page against a live competitor surfaced that the page showed
 zero actual chart images (only the text-based soil card) despite housing-age and climate data both

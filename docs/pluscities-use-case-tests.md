@@ -2834,3 +2834,53 @@ there rather than repeated here.
 real published `pages` rows; the real bulk-create job for the 2 missing services run to completion; a
 side-by-side read of all 4 `niche_families/*.json` files. **Not performed**: a real browser view of
 meaderestoration.com's new pages.
+
+## UC66, 2026-12-05 — Block Library redesign, all 8 steps shipped — ✅ CLI/DB-VERIFIED, no browser click-through
+
+The full `docs/pluscities-block-library-redesign.md` spec built end to end, one step at a time, each
+committed and tested before the next started: (1) a new Data Charts admin screen — catalog, assign/
+unassign, add/edit/delete, replacing hand-edited JSON as the only way to turn a chart on; found and fixed
+a real core bug the same pass (a niche with no hardcoded chart-folder mapping entry silently got zero
+charts — the exact bug that already hit `foundation-repair` once — closed with a one-line fallback to
+the niche's own ID). (2) Housing Snapshot retired outright, unified into the shared climate-chart engine
+via the already-built-but-unused `homes_by_decade` chart type. (3) Block Library became the one real
+owner of Always/Default/Optional/Off at family, niche, **and** a brand-new service level
+(`pluscities_niche_resolved_for_service()`), wired into the one shared `pluscities_create_page()` every
+page-creation path already uses. (4) The entire driver-authoritative system
+(`pluscities_resolve_page_drivers()`, `services[].drivers[]`/`angle`/`dual_visual`/
+`chosen_visual_drivers`) deleted outright, not disabled — real scope grew mid-build past the original
+"just visual selection" estimate to also cover block composition, content-angle hints, real-data
+degrade/trim, and page-size capping for the 3 niches that had adopted it; resolved by explicit decision
+("make them all simple, accept content differences — test sites") rather than migrating each service's
+exact prior composition forward. (5) Niche Library trimmed (lost its 6 family-level block-pool fields,
+now Block-Library-only) and Niche Information deleted (its one unique section — resolved block
+composition — made fully redundant by step 3). (6) Per-city service selection — a per-combo exclusion
+grid (cities × services, checked by default) added to both the New Client wizard and Add Page, sharing
+the one `pluscities_bulk_create_pages_launch()` path; excluded combos recorded `skipped`, never
+attempted. (7) A service-removal safety warning — removing a service from Niche Library now surfaces
+real live-page/client counts for that service instead of silently orphaning its pages. (8) A
+currently-dormant bug found and fixed: both single-page creation paths (wizard, Add Page) resolved a
+niche at the plain niche level instead of the service-aware level step 3 introduced — reproduced
+concretely (a disposable niche/service override made Add Page silently produce zero pages) before
+fixing both call sites.
+
+**Three real bugs caught mid-build, not assumed away**: (a) step 4 initially left a dangling
+`$driverKeyForBlock` reference after removing its own angle-hint computation — a separate, still-needed
+fact-topic-lookup code path depended on it independently; caught via a live `pluscities_regenerate_
+block()` test throwing an undefined-variable warning, fixed by restoring just the one needed line. (b)
+step 5's family-form field removal would have silently blanked every family's block pool on the next
+unrelated save, since `pluscities_family_save()` overwrites rather than merges — caught by re-deriving
+the save handler's actual behavior before shipping, fixed by carrying existing values through unchanged.
+(c) step 7 surfaced a pre-existing dead warning check (`$driverValidation`, left over from step 4's own
+`$mainValidation` rename) that had been silently no-op'ing on every niche save — found while adding the
+real service-removal warning in the same code path.
+
+**Verification performed, every step**: `php -l` across every touched file; grep sweeps for every removed
+function/field/page reference; real disposable niche/client/page setups (created, exercised, torn down —
+never left behind) reproducing both the "before" failure and the "after" fix directly, not inferred;
+full-fleet regression scripts confirming zero behavior change for every real niche/service where a new
+mechanism wasn't actually in use yet (service overrides: zero real services use one today, confirmed via
+a direct comparison across all 7 real niches' services). **Not performed**: a real browser click-through
+of the New Client wizard's or Add Page's new exclusion grid, or of Block Library's 3-level status
+control — every verification is a direct PHP/CLI function call or a direct SQL query against the live
+system, same discipline as UC54-65. 8 commits (`d8db6a43` through `51019b19`), pushed to `origin/main`.

@@ -1,5 +1,29 @@
 # Building a Niche Blueprint
 
+**UPDATE 2026-12-05 (Block Library redesign, steps 1-5):** several things below changed the same
+day. Read this before following the sequence further down.
+- **Step 1a (drivers + angles + main service) is RETIRED — skip it entirely.** The whole
+  `drivers[]`/`angle`/`dual_visual`/`chosen_visual_drivers` mechanism it describes was deleted
+  (step 4), not disabled — the Niche Library UI for it is gone. Per-service block control is now
+  **Block Library's Service Overrides**: a plain flip-off checkbox per block, per service, no driver
+  list to author. Marking a `main` service (still required — `pluscities_niche_validate_main_
+  service()`) is the only piece of step 1a still relevant, and it's unrelated to drivers — it just
+  picks which service gets the larger page-recipe target.
+- **Step 4 (the `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` table)** no longer silently zeroes out every
+  chart for an unmapped niche — `pluscities_climate_chart_folder()` now falls back to the niche's own
+  ID if it has no entry in that table (step 1). Still worth an explicit, deliberate mapping if a
+  niche's own ID folder doesn't actually exist yet, but a forgotten entry is no longer a silent,
+  completely broken state the way it was when this step was written.
+- **Chart assignment has a real screen now** — the new **Data Charts** admin tab (step 1) is the one
+  real place to assign/unassign a chart to a niche (catalog, add/edit/delete), replacing hand-editing
+  `climate_chart_ids[]`'s raw JSON as the only way to do it.
+- **The field table below is trimmed** — `blocks_off[]`/`service_blocks_off[]` are still niche-level
+  fields on this same Niche Library form, but the family-level fields this doc's "what's inherited for
+  free" section describes (the block pool, always-on blocks, happy-path picks) moved to **Block
+  Library** (step 5) — Niche Library's own family form no longer edits them at all.
+- **Removing a service now warns** (step 7) if it still has real live pages, instead of silently
+  letting it drop out of tracking with no notice.
+
 What a "niche blueprint" actually is, field by field, how it's built, and how it fits into the
 Niche Library → client → page chain. Written 2026-11-26, prompted by planning the "Lawyer" niche
 (the real legal niche named in `docs/pluscities-niche-roadmap.md`) — that worked example is used
@@ -85,7 +109,7 @@ from home-trades' structure during the 2026-11-26 consolidation) actually fits a
 | `trust_bar_items[]` | Real trust/verification copy shown in the trust bar furniture | Law-firm-appropriate trust signals, not a home-trades license badge |
 | `image_slots[]` | One stock photo per slot, shared by every client in the niche until they upload their own | Needs genuinely different concepts than home-trades (no "technician in a van") — attorney/office-type imagery |
 | `safety_toolkit_items[]` | 5 trust/verification org cards (3 shown per client, deterministic) | **Questionable fit** — this is a home-trades-shaped concept ("Homeowner Safety Toolkit"); doesn't obviously map to "find a lawyer" at all |
-| `climate_chart_ids[]` | Which real NOAA chart types render as furniture | `legal` inherited `climate_data` as an always-on block straight from home-trades — is weather data genuinely relevant to a law firm page, or is this an inherited mismatch nobody's checked yet (same class of issue already found and fixed for `medical-wellness`)? **Populating this field alone does not make charts render** — the niche also needs an entry in the separate `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` table (step 4 below); found missing for `foundation-repair` 2026-11-29 with no error anywhere, zero charts generated for any of its pages. |
+| `climate_chart_ids[]` | Which real NOAA chart types render as furniture — edited on the **Data Charts** admin tab since 2026-12-05 (step 1), not hand-edited JSON | `legal` inherited `climate_data` as an always-on block straight from home-trades — is weather data genuinely relevant to a law firm page, or is this an inherited mismatch nobody's checked yet (same class of issue already found and fixed for `medical-wellness`)? A niche with no entry in the separate `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` table now falls back to its own niche ID (step 4 below) rather than silently rendering zero charts — still worth an explicit mapping if that's not a real folder yet. |
 | `wants_soil_snapshot` | Boolean — shows the real USDA soil/shrink-swell furniture card (`includes/pluscities_soil_snapshot.php`) when true, now including a real sibling-city cross-link when two of a client's cities share the same real soil unit and both have a live page | Added 2026-11-28, true only for `foundation-repair` so far — unlike every field above, this one genuinely is niche-specific (soil behavior directly causes foundation movement), not something to default on for an unrelated niche just because it's easy to |
 | `compliance_preset_override` | Override the family's compliance preset | `legal` currently points at the `contractor` preset (banned phrases/validator rules built for home-trades). A real law firm needs real, different rules — attorney-advertising disclaimers, no-guarantee-of-outcome language — this probably needs a genuinely new preset, not a reused one |
 | `radius_minutes_override` | Override the family's default service radius | |
@@ -161,30 +185,28 @@ destroys the whole batch if it happens.
 1. **Author the blueprint** through the Niche Blueprints admin form — `niche_id`, `family_id`,
    `schema_subtype`, and every field above. Saved via `pluscities_niche_save()` (atomic write,
    deep-merged against defaults — never hand-edit the JSON directly).
-1a. **(New, opt-in) Assign drivers + angles per service, and mark the main service.** For each service,
-   list 3+ driver keys (`soil`, `climate`, `house-age`, `permits`, `hoa`, `seasons`, `hazards`,
-   `neighborhoods`, `utilities`) in the order you want them prioritized — the first one with a real chart
-   wins the page's one visual (reorder to pick a different chart; no code change). Add a one-sentence
-   `angle` wherever a driver is shared by 2+ services (required by save-time validation — the one case
-   where skipping it would make two services read identically). Pick exactly one service as `main` — it
-   gets the larger page-recipe target (more blocks, more words) than every other ("secondary") service.
-   Worked example, 3 of `foundation-repair`'s real services: `docs/pluscities-niche-to-page-
-   architecture.md`'s walkthrough section. Skipping this step entirely is completely fine — the niche
-   just keeps today's manual/happy-path block picking, same as every niche before this shipped.
-1b. **Give every service its own photo, and a deliberately reviewed diagram choice (required, not
-   optional — reversed 2026-11-29).** Drag a real, service-specific photo onto that service's box in
-   the Niche Library — AI-generated is fine (same `openai_images_generate()` discipline as any other
-   niche-default image: explicit no-logo/no-brand-name/no-text in the prompt, inspect every result
-   before saving) or real stock, but it has to be that service's OWN photo, not left sharing the
-   niche-wide default. The niche-wide fallback still exists and still renders if a photo is genuinely
-   missing (never a broken page), but the Build Checklist now fails this niche until every service has
-   one — a niche isn't "done" with shared generic photos everywhere. Same requirement for the diagram:
-   if the service has at least one driver with a real chart, pick which one it deliberately shows from
-   the dropdown next to its driver list — check it against that service's actual story first (does the
-   chart genuinely explain this service's problem?) before accepting whatever the implicit first-
-   qualifying-driver order happened to produce. The chosen one still degrades gracefully to the
-   next-best qualifying driver if it has no real data for a given city — this requirement is about
-   deliberate review, not about removing that safety net.
+1a. **RETIRED 2026-12-05 — the "assign drivers + angles per service" half of this step no longer
+   exists; only "mark the main service" is still real.** This step originally described authoring a
+   `drivers[]` list per service to control which chart/text-block/framing it got — that whole
+   mechanism was deleted (Block Library redesign step 4), not just hidden; there's no UI for it
+   anymore. If a service needs a block turned off for itself only, that's Block Library's Service
+   Overrides now (a flip-off checkbox, no list to author or reorder). **Still required, unchanged:**
+   pick exactly one service as `main` — it gets the larger page-recipe target (more blocks, more
+   words) than every other ("secondary") service; `pluscities_niche_validate_main_service()` refuses
+   a save with zero or 2+ services marked `main` the moment the niche has any services at all.
+1b. **Give every service its own photo (required, not optional — reversed 2026-11-29).** Drag a real,
+   service-specific photo onto that service's box in the Niche Library — AI-generated is fine (same
+   `openai_images_generate()` discipline as any other niche-default image: explicit no-logo/no-brand-
+   name/no-text in the prompt, inspect every result before saving) or real stock, but it has to be
+   that service's OWN photo, not left sharing the niche-wide default. The niche-wide fallback still
+   exists and still renders if a photo is genuinely missing (never a broken page), but the Build
+   Checklist fails this niche until every service has one — a niche isn't "done" with shared generic
+   photos everywhere. **The "deliberately reviewed diagram choice" half of this step, present when it
+   was written, is gone as of 2026-12-05** — it depended on the now-deleted `chosen_visual_drivers`
+   dropdown; the Build Checklist's matching "Diagram choice reviewed" item was removed the same day
+   (9 items down to 8). Which chart(s) a service's pages show is no longer a per-service choice to
+   review here at all — every registered visual (housing/climate/soil) renders unconditionally
+   whenever its block is on, so there's nothing left to pick.
 2. **Validate each service's keyword** — `pluscities_validate_service_keyword()`, one real API call
    per service against a real provider (Ahrefs/DataForSEO), writes `primary_keyword_data` with real
    volume/KD/CPC/score. This is what makes `services[]` real instead of guessed.
@@ -203,21 +225,18 @@ destroys the whole batch if it happens.
    with the trade in the model's training data that an unqualified prompt reproduced it outright.
    Always inspect the generated image directly before saving it, the same discipline as any other
    AI-written content in this engine — don't assume a clean generation.
-4. **If `climate_chart_ids[]` is non-empty, add this niche to `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS`**
-   (`includes/pluscities_climate_chart.php`) — a second, separate hardcoded table the admin form never
-   touches and never warns about. There is no generic/fallback chart path: every niche that wants
-   climate charts has to be mapped to one of the 4 existing legacy folders
-   (`water-restoration`, `appliance-repair`, `mold-remediation`, `pest`) whose chart math/captions it
-   will reuse — pick the closest real fit (e.g. foundation movement → `water-restoration`, since both
-   are driven by the same soil-moisture/rainfall cycles), and confirm every one of this niche's
-   `climate_chart_ids` already has a definition in that folder
-   (`plugins/image-data-chart/niches/{folder}/`). Skip this step entirely only if `climate_chart_ids`
-   is genuinely empty for this niche (e.g. `dental-practice`). **This step is easy to skip silently,
-   the same way step 3's missing photo was**: a missing entry produces no error, no log line, nothing
-   in the validator — `pluscities_ensure_climate_chart()` just returns early, and every page in the
-   niche renders zero chart images forever, found only by a human looking at a live page. Found
-   missing for `foundation-repair` 2026-11-29, a full day after the niche was otherwise considered
-   done (§2.3e/§2.3i in the Claude tab).
+4. **Assign charts to this niche on the Data Charts admin tab (added 2026-12-05, Block Library
+   redesign step 1)** — the real catalog of every data-driven chart and the one real place to
+   assign/unassign one to a niche, replacing hand-editing `climate_chart_ids[]`'s raw JSON as the only
+   way to do this. **The silent-failure risk this step originally warned about is mostly closed**:
+   `pluscities_climate_chart_folder()` (`includes/pluscities_climate_chart.php`) now falls back to the
+   niche's own ID when `PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS` has no entry for it, instead of the old
+   behavior (`pluscities_ensure_climate_chart()` returning early, zero charts, no error anywhere) —
+   found live for `foundation-repair` 2026-11-29, a full day after the niche was otherwise considered
+   done, which is what prompted the fallback. Still worth an explicit, deliberate mapping in that table
+   if this niche's own ID folder (`plugins/image-data-chart/niches/{niche_id}/`) doesn't actually exist
+   yet and a legacy folder (`water-restoration`, `appliance-repair`, `mold-remediation`, `pest`) is a
+   closer real fit — but a forgotten mapping is no longer a silent, completely broken state.
 5. **Verify the resolved shape** — `pluscities_niche_resolved($niche_id)` should return the expected
    `city_blocks`/`service_blocks`/`always_*`/`happy_path_*` with nothing surprising, before any real
    client is created against it. **Caution, not a per-niche step**: this function also has its own
@@ -235,13 +254,15 @@ destroys the whole batch if it happens.
    niche (`pluscities_niche_build_checklist()`, `includes/pluscities_niche_library.php`) — this is
    literally steps 1-6 above, auto-checked instead of remembered by hand, specifically because steps 3
    and 4 have each already failed silently once in production (a missing hero image file, a missing
-   climate-chart niche mapping, both found only by a human looking at a live page afterward). Applies
-   the same way to **every** real niche, not just one that's adopted step 1a/1b — a niche with no
-   drivers authored shows that item as a genuine, visible warning ("recommended for every niche"), not
-   a silent pass. Running this checklist against the 3 real niches that have services at all
-   (`foundation-repair`, `hvac`, `dental-practice`) immediately surfaced a real, previously-unknown gap
-   this way: `hvac`'s services had never actually had their keywords validated (step 2 above) — a
-   finding the checklist caught, not something anyone had noticed by reading the schema.
+   climate-chart niche mapping, both found only by a human looking at a live page afterward). **8 real
+   items as of 2026-12-05** (was 9 before the driver system's "Diagram choice reviewed" item was
+   deleted along with it, step 4): blueprint authored, main service, keywords validated, image files
+   exist, per-service photos, climate chart mapping, resolved-shape sanity, real client built. Applies
+   the same way to every real niche — nothing here is conditional on anything from the retired
+   drivers[]/angle/dual_visual mechanism anymore. Running this checklist against real niches with
+   services immediately surfaced a real, previously-unknown gap this way: `hvac`'s services had never
+   actually had their keywords validated (step 2 above) — a finding the checklist caught, not something
+   anyone had noticed by reading the schema.
 
 ## How it fits into the client and the page
 

@@ -81,6 +81,23 @@ function platform_info_fmt_duration(int $seconds): string {
 function platform_info_roadmap_data(): array {
     return [
         [
+            'title' => 'Block Library redesign — all 8 steps shipped, driver-authoritative system fully retired (2026-12-05)',
+            'rows' => [
+                ['cap' => 'Data Charts screen (step 1) + Housing Snapshot unified into the shared chart engine (step 2)', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'A new Data Charts admin screen replaces hand-editing raw JSON as the only way to turn a chart on for a niche — full catalog, assign/unassign, add/edit/delete. The old one-off Housing Snapshot (its own bespoke file) is gone, folded into the same reusable chart engine every weather chart already used, via a chart type that already existed but nothing was using.',
+                 'detail' => "Step 1 fixed a real core bug the same pass: a niche with no hardcoded chart-folder mapping entry silently got zero charts (the exact bug that already hit foundation-repair once) — closed with a one-line fallback to the niche's own ID in pluscities_climate_chart_folder(). Step 2 deleted includes/pluscities_data_chart.php outright and assigned the homes_by_decade chart to the 3 real niches that always showed Housing Snapshot. Both tested on disposable test niches first, zero real data touched. Commits d8db6a43, 5f88d9a1."],
+                ['cap' => 'Block Library became the one real owner of block status at family, niche, AND service level (step 3); the entire driver-authoritative system deleted outright (step 4)', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => "Every block's status (Always/Default/Optional/Off) is now one control, edited in one screen, at all 3 levels — family, niche, and (brand new) one specific service within a niche. This made the entire drivers[]/angle/dual_visual/chosen_visual_drivers mechanism (per-service block composition, chart selection, content framing) fully redundant, so it was deleted, not just stopped-being-called — pluscities_resolve_page_drivers() no longer exists. Which chart(s) a page shows is now unconditional: every registered visual renders whenever its block is on, full stop.",
+                 'detail' => "Step 3: new pluscities_niche_resolved_for_service() narrows a niche's resolved pool by one service's own Block Library override, wired into pluscities_create_page() so every page-creation path (Add Page, both wizard modes) respects it automatically with zero picker-code changes. Verified byte-identical to old behavior for every real niche/service until an override is actually set. Step 4's real scope grew mid-build past the original \"just visual selection\" estimate to also cover block composition, content-angle hints, real-data degrade/trim, and page-size capping for the 3 niches (foundation-repair, lawyer, insurance-agency) that had adopted drivers[] — resolved by Scott's explicit call (\"make them all simple, accept content differences — test sites\") rather than migrating each service's exact prior composition forward. Caught a real self-introduced bug mid-build: removing the angle-hint computation also deleted \$driverKeyForBlock, which a separate, still-needed fact-topic-lookup code path depended on independently — found via a live pluscities_regenerate_block() test throwing an undefined-variable warning, fixed by restoring just the one needed line. Commits 16d8e3cb, 833f1e14."],
+                ['cap' => 'Niche Library trimmed + Niche Information deleted (step 5); a service-removal safety warning added (step 7)', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => "Niche Library's family form lost the 6 block-pool fields Block Library now owns exclusively — no more editing the same data two different ways on two different screens. The whole separate \"Niche Information\" read-only tab was deleted outright, since Block Library now shows everything it did. Removing a service from a niche now warns with real live-page/client counts for that service instead of silently letting it drop out of tracking with no notice.",
+                 'detail' => "Step 5 found and fixed a real destructive-write hazard while doing this: pluscities_family_save() overwrites the whole record rather than merging, so dropping the 6 fields from the form without a save-handler fix would have silently blanked every family's block pool on the next unrelated save (e.g. just editing the label) — fixed by carrying existing stored values through unchanged. Verified via a real write-then-restore cycle on the legal family (simulating the actual save_family POST handler with no block fields posted), confirming byte-identical values after, then restoring the original file. Step 7's new pluscities_niche_service_removal_impact() counts real live pages per removed service across every client in that niche; found a pre-existing dead bug in the same code path while adding it (a \$driverValidation check referencing a variable \$mainValidation had already replaced, silently no-op'ing on every niche save since step 4 shipped) — fixed alongside the new warning. Commits 3f5ece7e, b66ff2a8."],
+                ['cap' => 'Per-city service selection added to both bulk page-creation paths (step 6); a dormant wizard/Add Page bug found and fixed (step 8)', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => "Building pages for several cities and several services at once used to always build the full cross product — no way to say \"this city doesn't get this service\" in one step. A new exclusion grid (cities down the side, services across the top, fully checked by default) now lets an agency uncheck specific combos before building, on both the New Client wizard and Add Page. Separately, a real but currently-dormant bug was found and fixed: both of those screens' single-page creation path resolved a niche at the wrong level, which would have silently produced zero pages the first time a service-level override was actually used.",
+                 'detail' => "Step 6: excluded combos post as city_id|service_key pairs, re-validated server-side against that request's own real cities/services, passed to the detached bulk worker as --exclude= and recorded status 'skipped' (never attempted, not a failure). Verified via a real disposable-client run of the actual CLI worker: 2 cities x 2 services with 1 excluded produced exactly 3 ok pages + 1 skipped with the correct reason, 0 failures; a second run confirmed the no-exclusions path is byte-identical to pre-step-6 behavior. Step 8: admin/pluscities_clients_save.php and admin/pluscities_page_add_save.php's single-page branches resolved the niche at the plain niche level instead of the service-aware level step 3 introduced — reproduced concretely on a disposable niche/service override (confirmed Add Page's automatic happy-path path silently produced zero pages) before fixing both call sites to resolve per the one real service each page is for. Full-fleet regression confirmed zero behavior change for every real niche/service today (no service overrides exist on any real niche yet). Commits b589dca5, 51019b19."],
+            ],
+        ],
+        [
             'title' => 'Visual-dispatch architecture fixed (dual_visual deleted) + 5 real niches\' pages finished + a real SQLite concurrency bug fixed in code (2026-12-01)',
             'rows' => [
                 ['cap' => 'WP Builder footer bug fixed + a real "Sync from PlusCities client" button built', 'roles' => 'Platform Admin', 'status' => 'complete',
@@ -2122,10 +2139,12 @@ function platform_info_content_flow_data(): array {
         A per-family "happy-path" default block selection — smaller than the full pickable pool,
         ranked by real value, swappable the same way any pick always has been. Shipped and live in
         code since 2026-11-26 (the doc's own "FINAL DECISION" section) — this is the real behavior
-        every new page inherits, not a design-only reference. Real niches now also layer per-service
-        <code>drivers[]</code> on top of a family's happy path (<code>lawyer</code>,
-        <code>insurance-agency</code>, <code>foundation-repair</code>) — see the Niche to Page
-        Architecture tab for that mechanism.
+        every new page inherits, not a design-only reference. Edited on <strong>Block Library</strong>
+        since 2026-12-05 (Block Library redesign step 5), not the Niche Library family form the doc
+        describes — the data model is unchanged, only which screen edits it moved. The old per-service
+        <code>drivers[]</code> override this doc used to describe (<code>lawyer</code>,
+        <code>insurance-agency</code>, <code>foundation-repair</code>) was retired the same day — see
+        the Niche to Page Architecture tab for the full writeup.
     </p>
     <?php if ($fdbText === null): ?>
         <div class="lpc-empty"><h2>File not found</h2>
@@ -2151,10 +2170,12 @@ function platform_info_content_flow_data(): array {
         What a niche blueprint actually is, field by field, how it's built, and how it fits into the
         Niche Library → client → page chain — originally written using the "Lawyer" niche as a
         worked example while it was still only planned, since legal surfaces real judgment calls a
-        home-trades niche never did. Lawyer is now a real, built, live niche (adopted
-        <code>drivers[]</code> for <code>real-estate-law</code>/<code>bankruptcy</code> and shipped
-        30 of 30 pages live on <code>demo-lawyer.q111.xyz</code>, 2026-12-01) — the worked example
-        below now doubles as a real case study, not just a hypothetical.
+        home-trades niche never did. Lawyer is now a real, built, live niche — it adopted
+        <code>drivers[]</code> for <code>real-estate-law</code>/<code>bankruptcy</code> 2026-12-01,
+        a mechanism retired 2026-12-05 (see the Niche to Page Architecture tab), and shipped 30 of 30
+        pages live on <code>demo-lawyer.q111.xyz</code> — the worked example below now doubles as a
+        real case study, not just a hypothetical. The doc's own 2026-12-05 update note at the top has
+        the full current-state breakdown (what to actually do differently building a niche today).
     </p>
     <?php if ($bnbText === null): ?>
         <div class="lpc-empty"><h2>File not found</h2>
@@ -2177,15 +2198,17 @@ function platform_info_content_flow_data(): array {
     ?>
     <h3 style="margin-top:0;color:#1e3a5f;">Niche to Page Architecture</h3>
     <p style="font-size:.88rem;line-height:1.7;">
-        The driver-authoritative model (a service's local-fact drivers decide which city blocks
-        appear — and, since 2026-12-01's <code>dual_visual</code>/<code>chosen_visual_drivers</code>
-        removal, every qualifying driver gets its own chart, no cap or competition) plus the full
-        page recipe — block/word/visual targets, main-vs-secondary sizing. Built and shipped for
-        <code>foundation-repair</code> first; <code>lawyer</code> (<code>real-estate-law</code>/
-        <code>bankruptcy</code>) and <code>insurance-agency</code> (<code>home-insurance</code>)
-        adopted <code>drivers[]</code> for 1 service each on 2026-12-01. The other 4 real niches
-        (<code>hvac</code>, <code>water-damage-restoration</code>, <code>dental-practice</code>,
-        <code>med-spa</code>) remain untouched until deliberately converted, one at a time.
+        <strong>Retired 2026-12-05</strong> — the driver-authoritative model this doc describes (a
+        service's local-fact <code>drivers[]</code> list deciding which city blocks and charts
+        appear) was deleted outright, not disabled, as step 4 of the Block Library redesign. Per-
+        service block control is now Block Library's Service Overrides (a plain flip-off checkbox);
+        which chart(s) a page shows is now unconditional — every registered visual renders whenever
+        its anchor block is on, full stop, no per-service resolution step left to run. The doc below
+        is kept as historical record of the mechanism as it existed 2026-11-29 through 2026-12-05
+        (built for <code>foundation-repair</code> first, adopted by <code>lawyer</code>/
+        <code>insurance-agency</code> for 1 service each on 2026-12-01) — its own 2026-12-05 update
+        note at the top has the full current-vs-historical breakdown. See
+        <code>docs/pluscities-block-library-redesign.md</code> for what replaced it.
     </p>
     <?php if ($ntpaText === null): ?>
         <div class="lpc-empty"><h2>File not found</h2>

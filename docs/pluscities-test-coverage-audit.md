@@ -218,3 +218,18 @@ backfill across 4 niches; and a real `meade-restoration` services-list/published
 reconciled. 5 real client sites were built out to full page coverage across these UCs (26+8+16+18+4 = 72
 new real pages). None of UC59-65 includes a real browser click-through — every verification is `php -l`,
 a direct CLI function call, or a direct SQL query against the live system, same discipline as UC54-58.
+
+**UC66 (2026-12-05, same doc)**: the full Block Library redesign, all 8 steps shipped and committed
+individually — a new Data Charts screen; Housing Snapshot unified into the shared chart engine; Block
+Library made the one owner of Always/Default/Optional/Off at family/niche/service level; the entire
+driver-authoritative system (`drivers[]`/`angle`/`dual_visual`/`chosen_visual_drivers`,
+`pluscities_resolve_page_drivers()`) deleted outright; Niche Library trimmed and Niche Information
+deleted; a per-city service-exclusion grid added to both bulk page-creation paths; a service-removal
+safety warning; and a dormant wizard/Add Page bug (niche-level instead of service-aware block
+resolution) found via real reproduction and fixed. Three real bugs caught mid-build, not assumed away —
+a dangling variable reference, a destructive-write hazard in a save handler, and a pre-existing dead
+warning check left over from an earlier step. Every step verified via disposable niche/client/page
+setups reproducing both the failure and the fix directly, full-fleet regression scripts, and grep sweeps
+for every removed symbol — no real client/niche data left modified by any of it. No browser click-
+through of the redesign's own new UI (the exclusion grid, Block Library's 3-level control) — same
+CLI/DB-only discipline as UC54-65.

@@ -1,5 +1,18 @@
 # Family → Default Blocks
 
+**UPDATE 2026-12-05 (Block Library redesign, step 5):** the data model this whole doc describes
+(family-level `default_*_blocks`/`always_*_blocks`/`happy_path_*_blocks`, the Always/Default/
+Optional/Excluded buckets, the rankings and matrix below) is **unchanged and still accurate** — only
+WHO edits it moved. The Niche Library admin screen (`admin/pluscities_niches.php`) lost these fields
+entirely; **Block Library** (`admin/pluscities_blocks.php`) is now the only place any of this is
+edited, at family, niche, *and* (new, step 3) service level via one Off/Optional/Default/Always
+status control instead of the separate checkbox-grid/text-field split described below. Every
+`drivers[]`/"driver-authoritative" mention below (the mechanism that once let `foundation-repair`/
+`lawyer`/`insurance-agency` override composition per service) describes a system retired 2026-12-05
+(step 4) — see `docs/pluscities-niche-to-page-architecture.md`'s own 2026-12-05 update for the full
+writeup. Per-service overrides now work the plain way every other niche always has: Block Library's
+Service Overrides, a flip-off checkbox, no driver list involved.
+
 A per-family **happy-path default**: a recommended, smaller-than-the-full-pool block selection an
 agency gets out of the box when creating a page, swappable from the family's real pool the same way
 any pick always has been. Started 2026-11-26, one family at a time — reviewed here as each one gets
@@ -10,9 +23,11 @@ worked through, not all at once.
 **Status: LOCKED AND SHIPPED, 2026-11-26.** All 4 families' picks below are live in
 `niche_families/*.json` (seeded through the real `pluscities_family_save()` path) and read by
 `pluscities_niche_resolved()` — every real niche under a family inherits them automatically, no
-per-niche setup. The Niche Library admin screen can edit all 4 buckets (Always/Default/Optional/
-Excluded) per family with real save-time validation, and the Add Page / New Client pickers pre-check
-the Default picks under a "Recommended" heading, "Optional" below. A third consumer joined 2026-11-26:
+per-niche setup. **Block Library** (`admin/pluscities_blocks.php`) edits all 4 buckets (Off/Optional/
+Default/Always) per family — and, since 2026-12-05, per niche and per service too — with real
+save-time validation (moved here from the Niche Library's own form, see the 2026-12-05 update at the
+top of this doc); the Add Page / New Client pickers pre-check the Default picks under a "Recommended"
+heading, "Optional" below. A third consumer joined 2026-11-26:
 the New Client wizard's "Multiple pages" bulk-create mode applies a service's happy-path picks to
 every page it creates automatically, with no inline picker at all — see `docs/pluscities-system-
 reference.md` §3.2a. Everything in this section is now
@@ -131,8 +146,9 @@ exists" below).
 `docs/pluscities-system-reference.md` §2.3c for the full writeup): `happy_path_city_blocks[]` /
 `happy_path_service_blocks[]` fields on every `niche_families/*.json`, seeded with exactly the
 DEFAULT pick lists above; `pluscities_niche_resolved()` passes them through, clipped to each niche's
-real resolved pool; the Niche Library admin form edits them with real validation; the Add Page / New
-Client pickers pre-check them under a Recommended heading. **Deliberately still deferred, same
+real resolved pool; Block Library edits them with real validation (Niche Library's own form, 2026-11-26
+through 2026-12-05); the Add Page / New Client pickers pre-check them under a Recommended heading.
+**Deliberately still deferred, same
 reasoning as before**: the deterministic per-city variance picker (so real pages don't all draw the
 identical N-of-M picks verbatim) and any per-niche override of the happy-path list — neither is
 needed for this to work correctly today, and both can layer onto the same 2 fields later without a
@@ -142,8 +158,8 @@ data model change.
 
 Status as of 2026-11-26, now live in code (see "FINAL DECISION" above) — this matrix was originally a
 design/ranking reference before a real `happy_path_*_blocks` field existed; it still accurately
-describes the shipped data, just verify against `niche_families/*.json` directly if this doc and the
-live Niche Library tab ever disagree.
+describes the shipped data, just verify against `niche_families/*.json` directly (or the live Block
+Library tab, the real editor of this data since 2026-12-05) if this doc and the code ever disagree.
 
 **Legend:** `ALWAYS` = auto-included, never pickable · `PICK` = this doc's happy-path default ·
 `pool` = in the family's pickable pool (per `niche_families/*.json`), available but not a happy-path

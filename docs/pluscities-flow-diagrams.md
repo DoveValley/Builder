@@ -146,6 +146,11 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
   the wizard's Multiple-pages mode — includes/pluscities_bulk_pages_cli.php, a DETACHED background
   job looping every city x service combo, each one calling this SAME function with happy_path_*_
   blocks[] (no inline picker in bulk mode) — see docs/pluscities-system-reference.md §3.2a
+  → UPDATE 2026-12-05 (Block Library redesign step 6): the bulk caller's "every city x service combo"
+    loop can now skip specific combos — both bulk-mode UIs (Add Page, the wizard) show a per-combo
+    exclusion grid once 2+ combos are selected, fully checked by default; an unchecked combo is passed
+    to the CLI worker as --exclude= and recorded status 'skipped' (never attempted), not built and not
+    a failure.
   assembles the page's block list, IN ORDER:
     a) SPINE (hardcoded, every niche)        hero, overview … faq, service_area
     b) ALWAYS-BLOCKS merged in               niche.always_city_blocks + niche.always_service_blocks
@@ -157,18 +162,29 @@ STEP 6 — pluscities_create_page($client_id, $city_id, $service_key, …)
          pluscities_ensure_city_map() · pluscities_ensure_city_info() ·
          pluscities_ensure_climate_chart() · pluscities_ensure_housing_chart()
 
-  UPDATE 2026-11-29 (docs/pluscities-system-reference.md §2.3j, foundation-repair only): for a service
-  with a real drivers[] list, step (c) above is NOT a free agency pick — pluscities_resolve_page_
-  drivers() (same file) walks the service's driver list, checks each against real per-city data via
-  the new driver library (includes/pluscities_driver_library.php), and OVERRIDES the city-block picks
-  with only the qualifying ones. UPDATE 2026-11-29: fewer than 3 qualifying no longer refuses the page
-  outright — the old hard gate was dropped after a real production bulk build showed it throwing away
-  pages with solid dataset content over 1-2 flakier topics; the page now builds with whatever real
-  drivers qualify (even zero), with the shortfall surfaced as an informational driver_note on an
-  otherwise-'ok' result, never a skip. Step (b)'s always-on merge also now degrades (skips a block with no real data for
-  this city) and, for a non-main service, trims to just the single highest-priority surviving entry
-  from each list. A service with an EMPTY drivers[] (every niche except foundation-repair, and 7 of
-  its own 10 services) is untouched — this whole paragraph is a no-op for it.
+  UPDATE 2026-12-05 (Block Library redesign step 4) — RETIRED: the driver-authoritative override this
+  step originally described (2026-11-29 through 2026-12-01, below, kept for historical record) is
+  gone. Step (c) is now a free agency pick for EVERY service, always — the special case this
+  paragraph used to carve out for drivers-equipped services no longer exists. What replaced it:
+  `pluscities_niche_resolved_for_service($niche_id, $service_key)` narrows step 3's resolved pool by
+  this one service's own Block Library Service Override (a plain flip-off list, not an algorithmic
+  per-city qualification check) before `pluscities_create_page()` validates any pick against it — see
+  docs/pluscities-block-library-redesign.md. The ≥3-qualifying-drivers gate and `driver_note`
+  described below were already gone before this (dropped 2026-11-29, see the research-automation
+  addendum) — nothing left to retire there.
+
+  Historical, 2026-11-29 through 2026-12-01 (not current behavior): for a service with a real
+  drivers[] list, step (c) above was NOT a free agency pick — pluscities_resolve_page_drivers() (same
+  file, now deleted) walked the service's driver list, checked each against real per-city data via
+  the driver library, and overrode the city-block picks with only the qualifying ones. Fewer than 3
+  qualifying no longer refused the page outright after 2026-11-29 — the old hard gate was dropped
+  after a real production bulk build showed it throwing away pages with solid dataset content over
+  1-2 flakier topics; the page built with whatever real drivers qualified (even zero), with the
+  shortfall surfaced as an informational driver_note on an otherwise-'ok' result, never a skip. Step
+  (b)'s always-on merge also degraded (skipped a block with no real data for this city) and, for a
+  non-main service, trimmed to just the single highest-priority surviving entry from each list. A
+  service with an EMPTY drivers[] (every niche except foundation-repair/lawyer/insurance-agency, and
+  most of their own services) was untouched by any of this the whole time it existed.
 
   (An auto-research trigger was built and tested here the same day — "checks each against real per-city
   data" briefly became a live SERP search + fetch + AI citation call for a missing research-type driver
@@ -191,32 +207,39 @@ STEP 7 — CONTENT GENERATION, per block
   → EXCEPTION (added 2026-11-27): hero's heading is AI-written then immediately overwritten
     deterministically — "{primary_keyword} in {city_label}", the one field on the page that's
     NOT left to the model's phrasing, so every page's H1 agrees with its own URL's keyword
-  → UPDATE 2026-11-29: a block's own fact-card topic lookup now resolves through the driver library
-    when one exists (fixes a real pre-existing bug — hoa_rules/seasonal_guide were querying the
-    wrong topic name) — applies to ANY niche using those 2 block types, not just foundation-repair.
-    Also new: $context['angle'], a per-service framing hint threaded into the writer prompt for a
-    drivers-equipped service only (§2.3j)
+  → UPDATE 2026-11-29, still current: a block's own fact-card topic lookup resolves through the
+    driver library (includes/pluscities_driver_library.php, narrowed 2026-12-05 to just this one
+    real-data/fact-topic job) when one exists — fixes a real pre-existing bug (hoa_rules/
+    seasonal_guide were querying the wrong topic name) — applies to ANY niche using those 2 block
+    types, not just foundation-repair.
+  → RETIRED 2026-12-05 (Block Library redesign step 4): $context['angle'], a per-service framing
+    hint this step used to thread into the writer prompt for a drivers-equipped service, is gone —
+    removed along with the rest of the driver-authoritative mechanism. Every writer prompt already
+    treated a missing angle as "no change from today," same as every niche that never adopted one
+    experienced the whole time this existed.
                               │
                               ▼
 STEP 8 — RENDER (production)
   admin/pluscities_sync.php
   → blocks rendered in stored position order, PLUS furniture spliced in at fixed points:
     service_area → City Info + Area Map · housing_stock → Housing Chart · climate_data → Climate
-    Chart(s) · (soil snapshot's anchor depends on driver adoption, see update below)
-  → UPDATE 2026-11-29 (foundation-repair only): Housing Chart, Climate Chart, and Soil Snapshot now
-    all funnel through ONE function, pluscities_render_page_visuals() (includes/pluscities_driver_
-    library.php), called identically here and from admin/pluscities_page_styling.php's preview — for
-    a legacy service this is a byte-identical fallback to the 3-independent-triggers behavior above;
-    for a drivers-equipped service, the resolved driver list's chosen visual(s) render, and the soil
-    visual's anchor moves from service_area to the new soils_geology block type
-  → UPDATE 2026-12-01: the 1-or-2-visual CAP described above is gone — dual_visual/chosen_visual_drivers
-    were deleted outright (pluscities_resolve_page_drivers() no longer ranks/caps qualifying drivers into
-    a "favorite" 1-2; EVERY driver with real data for the city now renders its own visual, no competition).
-    pluscities_render_page_visuals() now loops a new includes/pluscities_visual_registry.php instead of
-    the old hand-written switch statements — verified byte-identical dispatch for every legacy/pre-drivers
-    service. lawyer and insurance-agency also adopted drivers[] for 1 service each this same day (no
-    longer foundation-repair only) — see docs/pluscities-niche-to-page-architecture.md's 2026-12-01
-    addendum.
+    Chart(s) · soils_geology → Soil & Foundation Snapshot
+  → CURRENT (as of 2026-12-05): Housing Chart, Climate Chart, and Soil Snapshot all funnel through
+    ONE function, pluscities_render_page_visuals() (includes/pluscities_driver_library.php), called
+    identically here and from admin/pluscities_page_styling.php's preview — it loops
+    includes/pluscities_visual_registry.php and renders EVERY registered visual whose anchor block is
+    on the page, unconditionally, full stop. No per-service cap, no ranking, no driver list involved
+    at all — if two chart-producing blocks are both on, both charts show, visibly fixable in Block
+    Library with one checkbox, not a hidden resolution algorithm.
+  → RETIRED, history only (2026-11-29 through 2026-12-05): this used to be driver-gated — a
+    `drivers[]`-equipped service's "chosen visual(s)" were resolved from its driver list (at first
+    capped to 1-2 via `dual_visual`/`chosen_visual_drivers`, then uncapped 2026-12-01 so every
+    qualifying driver got a visual), and the soil visual's anchor moved from `service_area` to the
+    new `soils_geology` block type only for such a service. All of that — the per-service driver list,
+    the cap, the resolution step — was deleted 2026-12-05 (Block Library redesign step 4) along with
+    the rest of the driver-authoritative mechanism; `pluscities_resolve_page_drivers()` no longer
+    exists. See docs/pluscities-niche-to-page-architecture.md's 2026-12-05 update for the full
+    writeup.
                               │
                               ▼
 STEP 9 — LIVE PAGE
