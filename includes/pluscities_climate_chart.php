@@ -79,6 +79,21 @@ const PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS = [
     'foundation-repair' => 'water-restoration',
 ];
 
+/**
+ * Which chart-definition folder a niche's charts actually live in. Falls
+ * back to the niche's own id (added 2026-12-05, for the Data Charts admin
+ * screen) rather than null, so assigning a chart to any niche NOT in the
+ * table above just works — it gets its own dedicated folder on first use
+ * instead of silently rendering nothing (the exact bug this table caused
+ * for foundation-repair once already, see platform_info.php's Roadmap tab,
+ * 2026-11-29). The hand-mapped entries above are untouched and still take
+ * priority, so nothing changes for the 3 niches already using them.
+ */
+function pluscities_climate_chart_folder(string $niche_id): string
+{
+    return PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$niche_id] ?? $niche_id;
+}
+
 function pluscities_climate_chart_paths(string $city_id, string $chart_id): array
 {
     $base = PLUSCITIES_UPLOADS_DIR . 'climate_charts/' . $city_id . '_' . $chart_id;
@@ -467,8 +482,7 @@ function pluscities_ensure_one_climate_chart(string $city_id, string $old_slug, 
  */
 function pluscities_ensure_climate_chart(string $city_id, string $niche_id, bool $force = false): array
 {
-    $oldSlug = PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$niche_id] ?? null;
-    if (!$oldSlug) return ['ok' => false, 'drawn' => false];
+    $oldSlug = pluscities_climate_chart_folder($niche_id);
     $niche = pluscities_niche_resolved($niche_id);
     $chartIds = array_filter((array) ($niche['climate_chart_ids'] ?? []));
     if (!$chartIds) return ['ok' => false, 'drawn' => false];
@@ -490,8 +504,7 @@ function pluscities_ensure_climate_chart(string $city_id, string $niche_id, bool
  */
 function pluscities_render_climate_chart(string $city_id, string $niche_id, string $domain = ''): string
 {
-    $oldSlug = PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$niche_id] ?? null;
-    if (!$oldSlug) return '';
+    $oldSlug = pluscities_climate_chart_folder($niche_id);
     $niche = pluscities_niche_resolved($niche_id);
     $chartIds = array_filter((array) ($niche['climate_chart_ids'] ?? []));
     if (!$chartIds) return '';

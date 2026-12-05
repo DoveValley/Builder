@@ -226,6 +226,12 @@ function lpc_admin_nav_items(): array {
         // meant typing slugs into a free-text field with no visible catalog.
         $items[] = ['key' => 'pluscities_blocks', 'href' => 'pluscities_blocks.php', 'label' => 'Block Library',
             'icon' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'];
+        // Step 1 of the Block Library redesign (docs/pluscities-block-library-
+        // redesign.md, 2026-12-05) — the real catalog of every data-driven
+        // chart, and the one real place to assign one to a niche. Before this,
+        // the only way to turn a chart on was hand-editing a JSON file.
+        $items[] = ['key' => 'pluscities_data_charts', 'href' => 'pluscities_data_charts.php', 'label' => 'Data Charts',
+            'icon' => '<path d="M3 3v18h18M7 14l4-4 3 3 5-6"/>'];
         // "Demo Sites" (lpc_demo_sites.php) removed 2026-11-23 (LPC Stage 3,
         // final step) — it only ever rehearsed the old LPC delivery
         // mechanism. The demo-sites box, its WordPress installs, and the SSH

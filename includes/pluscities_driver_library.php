@@ -89,9 +89,7 @@ function pluscities_driver_has_real_data(string $driver_key, string $city_id, st
     if ($row['source']['type'] === 'dataset') {
         $provider = $row['source']['provider'];
         if ($provider === 'noaa_climate') {
-            $oldSlug = PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$niche_id] ?? null;
-            if ($oldSlug === null) return false; // niche not mapped to an old-system chart folder yet
-            $provider = 'noaa_climate:' . $oldSlug;
+            $provider = 'noaa_climate:' . pluscities_climate_chart_folder($niche_id);
         } elseif ($provider === 'soil_sda') {
             require_once __DIR__ . '/../admin/infra/lib/soil_data.php';
         }

@@ -492,20 +492,19 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
     if (empty($n['climate_chart_ids'])) {
         $items[] = ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => 'N/A — no climate charts configured for this niche.'];
     } else {
-        $oldSlug = PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$n['niche_id']] ?? null;
-        if ($oldSlug === null) {
-            $items[] = ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'fail',
-                'detail' => "climate_chart_ids is set but \"{$n['niche_id']}\" isn't in PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS — every chart will silently render nothing."];
-        } else {
-            $missingChart = null;
-            foreach ($n['climate_chart_ids'] as $chartId) {
-                $defFile = BASE_DIR . "/plugins/image-data-chart/niches/$oldSlug/$chartId.json";
-                if (!file_exists($defFile)) { $missingChart = "$chartId (expected at niches/$oldSlug/$chartId.json)"; break; }
-            }
-            $items[] = $missingChart === null
-                ? ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => count($n['climate_chart_ids']) . " chart type(s), mapped to \"$oldSlug\", all definitions present."]
-                : ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'fail', 'detail' => "No chart definition for $missingChart."];
+        // pluscities_climate_chart_folder() always resolves to something now
+        // (falls back to the niche's own id) — the "niche not mapped at all"
+        // failure this used to check for can no longer happen; only a
+        // genuinely missing chart-definition file still can.
+        $oldSlug = pluscities_climate_chart_folder($n['niche_id']);
+        $missingChart = null;
+        foreach ($n['climate_chart_ids'] as $chartId) {
+            $defFile = BASE_DIR . "/plugins/image-data-chart/niches/$oldSlug/$chartId.json";
+            if (!file_exists($defFile)) { $missingChart = "$chartId (expected at niches/$oldSlug/$chartId.json)"; break; }
         }
+        $items[] = $missingChart === null
+            ? ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'pass', 'detail' => count($n['climate_chart_ids']) . " chart type(s), mapped to \"$oldSlug\", all definitions present."]
+            : ['id' => 'climate_chart', 'label' => 'Climate chart mapping', 'status' => 'fail', 'detail' => "No chart definition for $missingChart."];
     }
 
     // "Diagram choice reviewed" item removed 2026-12-01 along with
