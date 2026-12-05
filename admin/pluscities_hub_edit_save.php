@@ -30,6 +30,7 @@ $client  = $clients[$clientId];
 // silently blank out the other.
 $hub = $client['hub_content'] ?? [];
 $which = (string) ($_POST['which'] ?? '');
+$alertOverride = null;
 
 if ($which === 'content') {
     $cityFormat = (string) ($_POST['hub_city_format'] ?? 'simple');
@@ -38,6 +39,60 @@ if ($which === 'content') {
     $hub['footer_text']            = (string) ($_POST['footer_text'] ?? '');
     $hub['hub_city_format']        = $cityFormat;
     $hub['hub_city_format_custom'] = (string) ($_POST['hub_city_format_custom'] ?? '');
+} elseif ($which === 'locations') {
+    // Locations are a pure display-grouping label, deliberately NOT the same
+    // thing as identity.hubs (a client's real physical address/phone) —
+    // location_label is the one editable word choice for the overall concept
+    // (default "Location"); each individual location's own name is separate.
+    $ids   = (array) ($_POST['loc_id'] ?? []);
+    $names = (array) ($_POST['loc_name'] ?? []);
+    $locations = [];
+    $validIds  = [];
+    foreach ($ids as $i => $id) {
+        $id   = trim((string) $id);
+        $name = trim((string) ($names[$i] ?? ''));
+        if ($id === '' || $name === '') continue; // a row added client-side and left blank
+        $locations[] = ['id' => $id, 'name' => $name];
+        $validIds[$id] = true;
+    }
+    $hub['locations'] = $locations;
+
+    $label = trim((string) ($_POST['location_label'] ?? ''));
+    $hub['location_label'] = $label !== '' ? $label : 'Location';
+
+    // Only this client's real live pages' cities — the exact set the hub page
+    // itself groups, same source $liveCities on the edit screen already uses.
+    // Never silently drop an assignment for a city this screen doesn't show.
+    $stmt = pluscities_db()->prepare('SELECT city_id FROM pages WHERE client_id = ? AND status = "live" GROUP BY city_id');
+    $stmt->execute([$clientId]);
+    $liveCityIds = array_column($stmt->fetchAll(PDO::FETCH_ASSOC), 'city_id');
+
+    $submitted = (array) ($_POST['city_location'] ?? []);
+    $cityLocations = [];
+    $unassigned = [];
+    foreach ($liveCityIds as $cityId) {
+        $locId = trim((string) ($submitted[$cityId] ?? ''));
+        // A stale browser tab could still submit a now-deleted location's id —
+        // treat that exactly like no assignment, not a dangling reference.
+        if ($locId !== '' && !isset($validIds[$locId])) $locId = '';
+        $cityLocations[$cityId] = $locId;
+        if ($locId === '') $unassigned[] = $cityId;
+    }
+    $hub['city_locations'] = $cityLocations;
+
+    $wantsOn = ($_POST['use_locations'] ?? '0') === '1';
+    if ($wantsOn && $unassigned) {
+        // Save everything else the operator just did (locations, label,
+        // whatever assignments DID go through) — only the toggle itself gets
+        // force-refused, named, so nothing typed is lost over one missed city.
+        $hub['use_locations'] = false;
+        $cityNames = array_map('pluscities_city_label', $unassigned);
+        $alertOverride = 'warning:' . rawurlencode(
+            'Not turned on — these cities still need a location: ' . implode(', ', $cityNames)
+        );
+    } else {
+        $hub['use_locations'] = $wantsOn;
+    }
 } else {
     // enabled/pill_enabled arrive as '0'/'1' from a hidden+checkbox pair so an
     // unchecked box is still distinguishable from "this form didn't touch it".
@@ -59,6 +114,6 @@ $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
 pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
 
 $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
-pluscities_log_event($actor, 'edit_hub_content', 'client:' . $clientId, $which === 'content' ? 'content' : 'settings');
+pluscities_log_event($actor, 'edit_hub_content', 'client:' . $clientId, $which === 'content' ? 'content' : ($which === 'locations' ? 'locations' : 'settings'));
 
-header('Location: ' . $back . '&msg=success:Saved'); exit;
+header('Location: ' . $back . '&msg=' . ($alertOverride ?? 'success:Saved')); exit;

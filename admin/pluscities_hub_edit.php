@@ -82,6 +82,12 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     $liveUrl       = 'https://' . trim((string) ($client['domain'] ?? '')) . '/' . trim($urlBasePath, '/') . '/';
     $slugPattern   = (string) ($client['slug_pattern'] ?? '');
     $prefixServicePages = $client['prefix_service_pages'] ?? true;
+
+    $useLocations  = !empty($hub['use_locations']);
+    $locationLabel = trim((string) ($hub['location_label'] ?? '')) !== '' ? (string) $hub['location_label'] : 'Location';
+    $locations     = is_array($hub['locations'] ?? null) ? $hub['locations'] : [];
+    $cityLocations = is_array($hub['city_locations'] ?? null) ? $hub['city_locations'] : [];
+
     pluscities_client_subtabs($clientId, 'hub_edit');
     // "Live" here means someone could actually be looking at this page or
     // have it indexed/bookmarked today — same bar pluscities_page.php uses
@@ -338,6 +344,195 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     <button type="submit" class="btn-open">Save Content</button>
 </div>
 </form>
+
+<form method="post" action="pluscities_hub_edit_save.php" id="pc-locations-form">
+<input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+<input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+<input type="hidden" name="which" value="locations">
+
+<div class="pc-card">
+    <strong style="font-size:.88rem;">Locations</strong>
+    <p style="color:var(--pc-muted,#52607a);font-size:.8rem;margin:4px 0 10px;">
+        An optional extra grouping level above the city list — purely how the page displays, nothing
+        else changes. Off by default; every client with the toggle off keeps today's exact page.
+    </p>
+    <ol style="margin:0 0 16px;padding-left:20px;line-height:1.85;font-size:.84rem;">
+        <li>Add one or more Locations (just a name — e.g. "North Houston," "Dallas Metro").</li>
+        <li>Assign each city to a Location using its dropdown below.</li>
+        <li>Want a different word than "Location"? Rename it below (e.g. "Region," "Branch").</li>
+        <li>Once every city has a Location, turn on "Group cities under Locations."</li>
+        <li>Click Save.</li>
+        <li>Only have one location, or don't need this? Leave the toggle off — the page works exactly
+            as it does today, no setup required.</li>
+    </ol>
+
+    <div class="pc-form-row">
+        <div class="fg" style="min-width:260px;">
+            <label>What do you call these?</label>
+            <input type="text" id="pc-loc-label-input" name="location_label" value="<?= h($locationLabel) ?>"
+                   style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
+            <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
+                Defaults to "Location" — rename it if that word already means something else for this
+                client (e.g. a real physical address on the Business Info tab).
+            </p>
+        </div>
+    </div>
+
+    <strong style="font-size:.84rem;display:block;margin:16px 0 8px;">Manage locations</strong>
+    <div id="pc-loc-rows">
+        <?php foreach ($locations as $loc): ?>
+            <div class="pc-loc-row" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                <input type="hidden" name="loc_id[]" value="<?= h($loc['id']) ?>">
+                <input type="text" name="loc_name[]" value="<?= h($loc['name']) ?>" class="pc-loc-name-input"
+                       oninput="pcLocNameChanged(this)"
+                       style="padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;flex:1;min-width:160px;">
+                <button type="button" class="btn-sm-outline" onclick="pcLocMove(this,-1)" title="Move up">&uarr;</button>
+                <button type="button" class="btn-sm-outline" onclick="pcLocMove(this,1)" title="Move down">&darr;</button>
+                <button type="button" class="btn-sm-outline" onclick="pcLocRemove(this)">Remove</button>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    <p id="pc-loc-empty-note" style="color:var(--pc-muted,#52607a);font-size:.8rem;" <?= $locations ? 'hidden' : '' ?>>
+        No locations yet — add one below.
+    </p>
+    <button type="button" class="btn-sm-outline" id="pc-loc-add-btn" onclick="pcLocAdd()" style="margin:4px 0 20px;">+ Add <?= h($locationLabel) ?></button>
+
+    <strong style="font-size:.84rem;display:block;margin:0 0 8px;">Assign cities</strong>
+    <?php if (!$liveCities): ?>
+        <p style="color:var(--pc-muted,#52607a);font-size:.8rem;">
+            No live pages yet — there's nothing to assign until this client has at least one live city.
+        </p>
+    <?php else: ?>
+        <table style="width:100%;border-collapse:collapse;font-size:.84rem;margin-bottom:16px;">
+            <thead>
+                <tr style="text-align:left;border-bottom:1px solid #e5e7eb;">
+                    <th style="padding:6px 8px;">City</th>
+                    <th style="padding:6px 8px;" id="pc-loc-table-header"><?= h($locationLabel) ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($liveCities as $cityId):
+                    $cityLabel = pluscities_city_label($cityId);
+                    $assigned  = (string) ($cityLocations[$cityId] ?? '');
+                ?>
+                    <tr style="border-bottom:1px solid #f1f3f6;">
+                        <td style="padding:6px 8px;"><?= h($cityLabel) ?></td>
+                        <td style="padding:6px 8px;">
+                            <select name="city_location[<?= h($cityId) ?>]" class="pc-loc-city-select"
+                                    data-city-label="<?= h($cityLabel) ?>"
+                                    style="padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;">
+                                <option value="" <?= $assigned === '' ? 'selected' : '' ?>>Unassigned</option>
+                                <?php foreach ($locations as $loc): ?>
+                                    <option value="<?= h($loc['id']) ?>" <?= $assigned === $loc['id'] ? 'selected' : '' ?>><?= h($loc['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
+
+    <label style="display:block;margin-bottom:14px;">
+        <input type="hidden" name="use_locations" value="0">
+        <input type="checkbox" name="use_locations" value="1" id="pc-loc-toggle" <?= $useLocations ? 'checked' : '' ?> style="width:auto;margin-right:6px;vertical-align:middle;">
+        Group cities under <span id="pc-loc-toggle-label"><?= h($locationLabel) ?>s</span>
+    </label>
+
+    <button type="submit" class="btn-open">Save Locations</button>
+</div>
+</form>
+
+<script>
+var pcLocCounter = 0;
+function pcLocNewId() {
+    pcLocCounter++;
+    return 'loc_' + Date.now().toString(16) + '_' + pcLocCounter;
+}
+function pcLocCurrentLabel() {
+    var v = document.getElementById('pc-loc-label-input').value.trim();
+    return v || 'Location';
+}
+function pcLocRefreshLabelText() {
+    var label = pcLocCurrentLabel();
+    document.getElementById('pc-loc-add-btn').textContent = '+ Add ' + label;
+    document.getElementById('pc-loc-table-header').textContent = label;
+    document.getElementById('pc-loc-toggle-label').textContent = label + 's';
+}
+document.getElementById('pc-loc-label-input').addEventListener('input', pcLocRefreshLabelText);
+
+function pcLocAdd() {
+    var id = pcLocNewId();
+    var row = document.createElement('div');
+    row.className = 'pc-loc-row';
+    row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:8px;';
+    row.innerHTML = '<input type="hidden" name="loc_id[]" value="' + id + '">'
+        + '<input type="text" name="loc_name[]" value="" class="pc-loc-name-input" oninput="pcLocNameChanged(this)" '
+        + 'style="padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;flex:1;min-width:160px;" placeholder="Location name">'
+        + '<button type="button" class="btn-sm-outline" onclick="pcLocMove(this,-1)" title="Move up">&uarr;</button>'
+        + '<button type="button" class="btn-sm-outline" onclick="pcLocMove(this,1)" title="Move down">&darr;</button>'
+        + '<button type="button" class="btn-sm-outline" onclick="pcLocRemove(this)">Remove</button>';
+    document.getElementById('pc-loc-rows').appendChild(row);
+    document.getElementById('pc-loc-empty-note').hidden = true;
+
+    document.querySelectorAll('.pc-loc-city-select').forEach(function (sel) {
+        var opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = '(new, unsaved name)';
+        opt.dataset.locOption = id;
+        sel.appendChild(opt);
+    });
+    row.querySelector('.pc-loc-name-input').focus();
+}
+function pcLocNameChanged(input) {
+    var row = input.closest('.pc-loc-row');
+    var id = row.querySelector('input[name="loc_id[]"]').value;
+    var name = input.value.trim() || '(unnamed)';
+    document.querySelectorAll('option[data-loc-option="' + id + '"]').forEach(function (opt) {
+        opt.textContent = name;
+    });
+}
+function pcLocRemove(btn) {
+    var row = btn.closest('.pc-loc-row');
+    var id = row.querySelector('input[name="loc_id[]"]').value;
+    row.remove();
+    document.querySelectorAll('.pc-loc-city-select').forEach(function (sel) {
+        if (sel.value === id) sel.value = '';
+        var opt = sel.querySelector('option[data-loc-option="' + id + '"]');
+        if (opt) opt.remove();
+    });
+    if (!document.querySelector('.pc-loc-row')) document.getElementById('pc-loc-empty-note').hidden = false;
+}
+function pcLocMove(btn, dir) {
+    var row = btn.closest('.pc-loc-row');
+    if (dir < 0 && row.previousElementSibling) {
+        row.parentNode.insertBefore(row, row.previousElementSibling);
+    } else if (dir > 0 && row.nextElementSibling) {
+        row.parentNode.insertBefore(row.nextElementSibling, row);
+    }
+}
+// Fast, non-authoritative check — the real gate is server-side
+// (admin/pluscities_hub_edit_save.php), which names the same cities back if
+// this check is ever bypassed.
+document.getElementById('pc-locations-form').addEventListener('submit', function (e) {
+    if (!document.getElementById('pc-loc-toggle').checked) return;
+    var missing = [];
+    document.querySelectorAll('.pc-loc-city-select').forEach(function (sel) {
+        if (!sel.value) missing.push(sel.dataset.cityLabel);
+    });
+    if (missing.length) {
+        alert('These cities still need a ' + pcLocCurrentLabel().toLowerCase() + ' before you can turn this on: ' + missing.join(', '));
+        e.preventDefault();
+    }
+});
+// Mark every existing <option> so pcLocNameChanged()/pcLocRemove() above can
+// find them by id the same way for rows rendered server-side as for ones
+// added by pcLocAdd() — the inline PHP loop above has no reason to set this
+// itself, this is purely a JS-side lookup convenience.
+document.querySelectorAll('.pc-loc-city-select option').forEach(function (opt) {
+    if (opt.value) opt.dataset.locOption = opt.value;
+});
+</script>
 
 <script>
 function pcHubToggleExamples() {

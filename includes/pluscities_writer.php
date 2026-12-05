@@ -471,6 +471,48 @@ function pluscities_hub_default_top_text(): string
     ]);
 }
 
+/** One city's card/row, in whichever City Area Format is active. Shared by
+ *  the flat (no-locations) render and the grouped-by-location render below,
+ *  so the two can never silently drift apart on a format's actual markup. */
+function pluscities_render_hub_city_block(string $cityId, array $cityPages, string $cityFormat, string $cityFormatCustom, array $serviceLabels): string
+{
+    $cityLabel = htmlspecialchars(pluscities_city_label($cityId));
+    $links = [];
+    foreach ($cityPages as $p) {
+        $label = $serviceLabels[$p['service_key']] ?? $p['service_key'];
+        $links[] = '<a href="' . htmlspecialchars($p['slug']) . '">' . htmlspecialchars($label) . '</a>';
+    }
+    $servicesList = '<ul><li>' . implode('</li><li>', $links) . '</li></ul>';
+
+    switch ($cityFormat) {
+        case 'compact':
+            return '<div class="lpc-hub-compact-row"><span class="lpc-hub-compact-city">' . $cityLabel
+                . '</span><span class="lpc-hub-compact-services">' . implode(' &nbsp;&middot;&nbsp; ', $links) . '</span></div>';
+        case 'detailed':
+            $count = count($cityPages);
+            return '<div class="lpc-hub-card"><h3>' . $cityLabel . '</h3>'
+                . '<p class="lpc-hub-card-count">' . $count . ' service' . ($count === 1 ? '' : 's') . ' available</p>'
+                . $servicesList . '</div>';
+        case 'custom':
+            $filled = str_replace(['{{city}}', '{{services}}'], [$cityLabel, $servicesList], $cityFormatCustom);
+            return '<div class="lpc-hub-custom">' . $filled . '</div>';
+        default: // simple
+            return '<div class="lpc-hub-card"><h3>' . $cityLabel . '</h3>' . $servicesList . '</div>';
+    }
+}
+
+/** The grid/compact-list wrapper around a given ordered subset of city ids —
+ *  a subset so the grouped-by-location render can call this once per
+ *  location, passing just that location's cities, instead of every city. */
+function pluscities_render_hub_city_grid(array $cityIds, array $byCity, string $cityFormat, string $cityFormatCustom, array $serviceLabels): string
+{
+    $html = $cityFormat === 'compact' ? '<div class="lpc-hub-compact-list">' : '<div class="lpc-hub-grid">';
+    foreach ($cityIds as $cityId) {
+        $html .= pluscities_render_hub_city_block($cityId, $byCity[$cityId], $cityFormat, $cityFormatCustom, $serviceLabels);
+    }
+    return $html . '</div>';
+}
+
 /**
  * Renders the hub/listing page body: every one of this client's LIVE pages,
  * grouped by city, linking out to each. This is a client-level aggregate (no
@@ -478,6 +520,17 @@ function pluscities_hub_default_top_text(): string
  * migration in memory for why this page didn't exist in PlusCities until now.
  * A client with zero live pages yet (freshly onboarded) gets a "coming soon"
  * state rather than an empty or broken page.
+ *
+ * Optional extra grouping level, added 2026-12-05: a client with
+ * hub_content.use_locations on gets its cities grouped under named
+ * "Locations" (hub_content.locations[] + a city_id->location_id map in
+ * hub_content.city_locations) — purely a display grouping, no relation to
+ * identity.hubs (a client's real physical address). A city with no
+ * assignment (added after the toggle was turned on, since turning it on
+ * requires every city assigned AT THAT MOMENT — see admin/
+ * pluscities_hub_edit_save.php) lands in a plain "Unassigned" group rather
+ * than silently vanishing from the page. Off (the default, and every
+ * existing client) renders byte-identical to before this feature existed.
  */
 function pluscities_render_hub_blocks(array $client, ?array $niche): string
 {
@@ -512,42 +565,47 @@ function pluscities_render_hub_blocks(array $client, ?array $niche): string
         $byCity[$p['city_id']][] = $p;
     }
 
+    $locations   = is_array($hub['locations'] ?? null) ? $hub['locations'] : [];
+    $useLocations = !empty($hub['use_locations']) && $locations;
+
     $html = '<section class="lpc-hub">';
     if ($topText !== '') $html .= '<div class="lpc-hub-intro">' . $topText . '</div>';
 
     if (!$byCity) {
         $html .= '<p class="lpc-hub-empty">Service areas coming soon.</p>';
-    } else {
-        $html .= $cityFormat === 'compact' ? '<div class="lpc-hub-compact-list">' : '<div class="lpc-hub-grid">';
-        foreach ($byCity as $cityId => $cityPages) {
-            $cityLabel = htmlspecialchars(pluscities_city_label($cityId));
-            $links = [];
-            foreach ($cityPages as $p) {
-                $label = $serviceLabels[$p['service_key']] ?? $p['service_key'];
-                $links[] = '<a href="' . htmlspecialchars($p['slug']) . '">' . htmlspecialchars($label) . '</a>';
-            }
-            $servicesList = '<ul><li>' . implode('</li><li>', $links) . '</li></ul>';
-
-            switch ($cityFormat) {
-                case 'compact':
-                    $html .= '<div class="lpc-hub-compact-row"><span class="lpc-hub-compact-city">' . $cityLabel
-                        . '</span><span class="lpc-hub-compact-services">' . implode(' &nbsp;&middot;&nbsp; ', $links) . '</span></div>';
-                    break;
-                case 'detailed':
-                    $count = count($cityPages);
-                    $html .= '<div class="lpc-hub-card"><h3>' . $cityLabel . '</h3>'
-                        . '<p class="lpc-hub-card-count">' . $count . ' service' . ($count === 1 ? '' : 's') . ' available</p>'
-                        . $servicesList . '</div>';
-                    break;
-                case 'custom':
-                    $filled = str_replace(['{{city}}', '{{services}}'], [$cityLabel, $servicesList], $cityFormatCustom);
-                    $html .= '<div class="lpc-hub-custom">' . $filled . '</div>';
-                    break;
-                default: // simple
-                    $html .= '<div class="lpc-hub-card"><h3>' . $cityLabel . '</h3>' . $servicesList . '</div>';
+    } elseif ($useLocations) {
+        $cityLocations = is_array($hub['city_locations'] ?? null) ? $hub['city_locations'] : [];
+        $byLocation = [];
+        foreach ($locations as $loc) $byLocation[$loc['id']] = [];
+        $unassigned = [];
+        foreach (array_keys($byCity) as $cityId) {
+            $locId = (string) ($cityLocations[$cityId] ?? '');
+            if ($locId !== '' && isset($byLocation[$locId])) {
+                $byLocation[$locId][] = $cityId;
+            } else {
+                $unassigned[] = $cityId;
             }
         }
-        $html .= '</div>';
+        foreach ($locations as $loc) {
+            $cityIds = $byLocation[$loc['id']];
+            $html .= '<section class="lpc-hub-location"><h2 class="lpc-hub-location-heading">'
+                . htmlspecialchars((string) $loc['name']) . '</h2>';
+            $html .= $cityIds
+                ? pluscities_render_hub_city_grid($cityIds, $byCity, $cityFormat, $cityFormatCustom, $serviceLabels)
+                : '<p class="lpc-hub-location-empty">No cities assigned yet.</p>';
+            $html .= '</section>';
+        }
+        // Only a city added after the toggle went on lands here — turning the
+        // toggle on itself requires every city already assigned at that
+        // moment (admin/pluscities_hub_edit_save.php) — so this group is
+        // absent entirely on the common path, not a permanent fixture.
+        if ($unassigned) {
+            $html .= '<section class="lpc-hub-location lpc-hub-location-unassigned"><h2 class="lpc-hub-location-heading">Unassigned</h2>'
+                . pluscities_render_hub_city_grid($unassigned, $byCity, $cityFormat, $cityFormatCustom, $serviceLabels)
+                . '</section>';
+        }
+    } else {
+        $html .= pluscities_render_hub_city_grid(array_keys($byCity), $byCity, $cityFormat, $cityFormatCustom, $serviceLabels);
     }
 
     if ($footerText !== '') $html .= '<div class="lpc-hub-footer">' . $footerText . '</div>';
