@@ -39,6 +39,7 @@ $TABS = [
     'building_niche_blueprint' => 'Building a Niche Blueprint',
     'niche_to_page_architecture' => 'Niche to Page Architecture',
     'research'             => 'Research',
+    'plugin'               => 'Plug-in',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -49,7 +50,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -2341,6 +2342,308 @@ function platform_info_content_flow_data(): array {
         update, and confirming the banners render. That click-through hasn't happened yet. Treat this
         tab as "built and code/DB-verified," not "walked through live," until someone actually does that
         and a Use Case entry says so.
+    </p>
+<?php endif; ?>
+
+<?php if ($tab === 'plugin'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">The PlusCities Delivery Plugin</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <code>wp-plugin/pluscities-delivery/pluscities-delivery.php</code> &mdash; a single-file
+        WordPress plugin, currently <strong>v0.3.2</strong>. It is the only thing standing between
+        a client's generated pages (built and stored entirely on this platform) and that client's
+        own WordPress site. Deliberately a NEW plugin, not a patch to the old "Landing Page Client"
+        plugin (deactivated, left installed, Stage 3 retirement 2026-11-23) &mdash; see
+        <code>docs/PLUSCITIES_FEATURE_SPEC.md</code> Section 9, "thin plugin, server renders."
+    </p>
+
+    <h4 style="margin-bottom:4px;">Objective: thin client, not a renderer</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The plugin does <strong>no rendering of its own</strong>. Every page's HTML, head tags
+        (title/meta/canonical), inline style, and JSON-LD schema arrive already fully assembled
+        from this platform's server (<code>admin/pluscities_sync.php</code>). The plugin's entire
+        job is fetch &rarr; cache &rarr; place: pull the bundle down, cache it, and drop it inside
+        the site's own active theme (<code>get_header()</code> / <code>get_footer()</code> either
+        side of the content). This keeps every client site's look-and-feel fully theirs (whatever
+        WordPress theme they already run) while every byte of actual page content, SEO data, and
+        business logic stays centralized and server-owned &mdash; a client never has page content
+        that only exists on their own site, and a platform-wide content/SEO change never requires
+        touching installed code on a single WordPress site.
+    </p>
+
+    <h4 style="margin-bottom:4px;">How a request is routed</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        On <code>init</code>, the plugin registers one <strong>catch-all</strong> rewrite rule per
+        client &mdash; <code>^{base}/(.+)/?$</code> &rarr; <code>pluscities_slug</code> &mdash;
+        not a fixed two-segment city/service pattern, since a client's slug pattern (set
+        server-side) can produce either a flat single segment
+        (<code>botox-corpus-christi-tx</code>) or a nested path of any depth
+        (<code>lufkin-tx/bankruptcy</code>). The captured string is looked up directly against
+        whatever's cached under that exact URL, never split into city/service pieces by the
+        plugin itself. A second rule, the bare base path, routes to the hub/listing page
+        (<code>pluscities_hub</code>). A third route exists for a client with "Service pages
+        live under <code>/{base}/</code>" turned off (<code>prefix_service_pages=false</code>,
+        set on the admin's Service Area tab) &mdash; since no rewrite rule can safely claim an
+        arbitrary root-level slug without risking every real page/post on the site, this one only
+        ever engages on a genuine WordPress 404, checking as a fallback whether the unmatched
+        path happens to be a known PlusCities URL before letting WordPress's real 404 stand.
+    </p>
+
+    <h4 style="margin-bottom:4px;">The caching model</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Two separate pieces of WordPress state back every servable page:
+    </p>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li>A <strong>persistent option</strong>, <code>pluscities_page_url_{md5(url)}</code>
+            &rarr; <code>page_id</code> &mdash; "this URL belongs to this page." Written once and
+            never expires on its own.</li>
+        <li>A <strong>transient</strong>, <code>pluscities_page_{page_id}</code> &mdash; the
+            actual rendered bundle (HTML/head/schema) for that page. This is the one that can
+            expire (see the bug below).</li>
+    </ul>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Content is pulled via <code>pluscities_delivery_sync_if_needed()</code>, triggered at
+        request time (on every <code>template_redirect</code> for a PlusCities URL, and on every
+        <code>wp_footer</code> for the footer pill &mdash; see below) rather than on a WP-cron
+        schedule; a documented Phase-1 simplification, not the final design. It calls this
+        client's manifest endpoint (<code>?action=manifest&amp;site_rev=...</code>), and only
+        pulls new page content when the returned <code>site_rev</code> has advanced past the
+        last one this install has seen &mdash; <code>site_rev</code> bumps on literally any admin
+        edit to that client (business info, page content, styling, hub settings, page delete,
+        etc.), so an actively-edited client's site refreshes itself promptly and automatically.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <strong>Cancellation</strong> is a separate, dedicated mechanism, not tied to the content
+        cache at all: every request for a PlusCities URL checks
+        <code>pluscities_cancelled_redirect</code> (an option kept current by the same manifest
+        check-in) and 301s the whole site immediately if set &mdash; so a cancelled-past-grace
+        client's pages actually stop being reachable on the very next request, regardless of
+        whatever is still sitting in any content cache.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The <strong>footer pill</strong> (<code>pluscities_delivery_render_pill()</code>, fixed
+        bottom-right, "All Service Areas" by default) is the one piece of the retired LPC plugin's
+        design carried forward &mdash; fixed positioning rather than an in-flow
+        <code>wp_footer()</code> link, after two failed in-flow attempts landed buried under a
+        theme's own fixed-position elements. It also calls <code>sync_if_needed()</code>, since
+        it's the only hook that fires on pages neither PlusCities route ever touches (a theme's
+        own homepage, blog, etc.) &mdash; without it, the pill's enabled/text options and
+        cancellation state would only ever update when a visitor happened to land on a
+        PlusCities page first.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Use cases &mdash; what actually happens, end to end</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The architecture above in the shape of concrete scenarios &mdash; what a real visitor,
+        admin action, or billing event actually triggers, request by request.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>1. A visitor loads an
+        already-cached service page</strong> (the common case &mdash; most traffic, most of the
+        time).</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <code>template_redirect</code> fires &rarr; <code>sync_if_needed()</code> checks the
+        manifest (one small HTTP call to the platform, every request) &rarr; <code>site_rev</code>
+        hasn't moved, so it returns immediately without touching page content &rarr; the URL's
+        <code>page_id</code> option and its content transient are both already there &rarr; the
+        cached bundle renders inside the theme. One lightweight manifest call per request; zero
+        full content re-fetches unless something actually changed.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>2. An admin edits that
+        client's content</strong> (business info, a page's copy, hub settings, styling &mdash;
+        anything).</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The save handler bumps <code>site_rev</code> by 1 as part of the same write. The very next
+        request to that client's site &mdash; from anyone, not a special "admin preview" path
+        &mdash; has its manifest call report the new, higher <code>site_rev</code>; the plugin
+        re-fetches every live page listed in <code>changed_pages</code> (the full current set, not
+        a true diff) and updates <code>pluscities_site_rev_seen</code>. No cache-clearing step, no
+        waiting on a schedule &mdash; the first real visitor after an edit is the one who triggers
+        the refresh.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>3. A page's cached content
+        goes missing with nobody editing anything</strong> (today's bug, now closed by the
+        self-heal added in v0.3.2).</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <code>site_rev</code> hasn't moved, so the bulk sync path never runs &mdash; but the
+        specific route handling this request now checks: is there a known <code>page_id</code> for
+        this URL with no cached content behind it? If so, it fetches just that one page, live,
+        right now, caches it, and serves it &mdash; the visitor never sees a 404. Before v0.3.2
+        this same situation (content transient expired, nothing to re-trigger it) served a false
+        404 for a page that was genuinely still live.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>4. A client's subscription
+        gets cancelled</strong> (the use case specifically worth tracing through, since it's the
+        one case where "stop showing this" has to actually be reliable).</p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The platform marks the client cancelled (grace period handling lives server-side, outside
+        this plugin). From that point on, <strong>every single manifest response</strong> this
+        client's site receives &mdash; not just the next one after a change &mdash; reports
+        <code>cancelled: true</code> plus a <code>redirect_to</code> URL. The plugin checks this
+        on every request, deliberately <em>before</em> the <code>site_rev</code> "did anything
+        change" gate, since a cancelled client's status has to take effect on every check-in, not
+        just the next time content happens to change. Once set, <code>pluscities_cancelled_redirect</code>
+        is read at the very top of both PlusCities routes (before any URL lookup even happens) and
+        301s the entire site to that URL &mdash; the hub page, every service page, everything.
+        Belt-and-suspenders: the same sync pass also wipes every cached page (an empty
+        <code>live_page_ids</code> reconciles away every cached URL/content pair), so even if the
+        redirect check were somehow bypassed, there's nothing left to serve anyway.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>5. A cancelled client's
+        subscription is reactivated.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The next manifest response reports <code>cancelled</code> absent/false &rarr; the plugin
+        deletes <code>pluscities_cancelled_redirect</code> &rarr; the site stops redirecting on the
+        very next request. Content itself comes back the normal way (use case 2 above) once
+        <code>site_rev</code> reflects whatever's live.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>6. A page is unpublished or
+        deleted, or its slug is renamed.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Both bump <code>site_rev</code>, so the next sync's reconciliation step runs: any cached
+        <code>pluscities_page_url_*</code> option whose URL hash isn't in the current valid set
+        gets deleted outright. For an unpublish/delete, the page's content transient is dropped too
+        (the <code>page_id</code> itself is gone from <code>live_page_ids</code>). For a rename,
+        only the stale option is dropped &mdash; the transient survives under the
+        <code>page_id</code>, since that's still correct content for whatever URL <em>is</em>
+        current. Deliberately <strong>no redirect</strong> from an old slug to a new one: the old
+        URL just starts 404ing, by design (confirmed in a 2026-11-27 fix after the opposite bug
+        &mdash; a renamed page's old URL kept serving its content forever, because the original
+        reconciliation check only asked "is this page_id still live," never "is this URL still
+        that page's current one").
+    </p>
+
+    <h4 style="margin-bottom:4px;">The bug found and fixed, 2026-12-05</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Surfaced by Scott reporting a 404'd city/service page on a demo site. Investigation
+        (reading the plugin and <code>admin/pluscities_sync.php</code> directly, then confirmed
+        live via <code>curl</code> against all 4 demo sites) found it was systemic: every single
+        city/service page on <strong>every</strong> demo client 404'd, across both URL styles
+        (flat and nested), while the hub/listing page and every ordinary page (homepage, about,
+        contact) stayed at 200 on all of them. A competing theory &mdash; that WordPress's
+        rewrite rules had simply never been flushed on these installs &mdash; was ruled out,
+        since that would have broken the hub route too (registered by the exact same mechanism),
+        and it hadn't.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <strong>Root cause:</strong> the page-content transient carried a finite expiry &mdash;
+        the platform setting <code>plugin_cache_ttl_hours</code> (<code>admin/settings.php</code>,
+        default 24h), sent on every manifest as <code>cache_ttl_seconds</code>. The persistent
+        url&rarr;page_id option never expires, but the content transient behind it did &mdash;
+        and nothing re-fetches that content until <code>site_rev</code> advances, which only
+        happens on an admin edit. Any client left untouched in the admin for longer than the TTL
+        &mdash; exactly what a "demo" site that isn't actively being worked on looks like &mdash;
+        had every page's content silently time out with nothing to refill it. The hub page never
+        showed the symptom because its own transient was already cached with TTL 0 (forever),
+        a deliberate earlier fix (v0.3.1, 2026-11-25: "hub cache now clears on a disabled/failed
+        fetch instead of serving a stale copy forever") that never got applied to individual
+        page content.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The TTL's original intent was a cancellation backstop &mdash; "a finite expiry is what
+        actually lets a cancelled client's content stop being servable even if this specific
+        check-in is somehow missed." But cancellation already has its own dedicated,
+        always-checked mechanism (the redirect described above, checked on <em>every</em>
+        request independent of any cache) &mdash; so the TTL was never actually load-bearing for
+        that job. It was simply the wrong tool serving two different concerns (fast/resilient
+        content delivery vs. timely cancellation enforcement) with one timer, and the demo sites
+        were the first clients to sit idle long enough to land on the wrong side of it.
+    </p>
+
+    <h4 style="margin-bottom:4px;">The fix &mdash; v0.3.1 &rarr; v0.3.2</h4>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li>Page content now caches <strong>forever</strong> (TTL 0), the same way the hub page
+            already did &mdash; replaced only when the real content actually changes (a
+            <code>site_rev</code> advance), never on a clock.</li>
+        <li>A new shared helper, <code>pluscities_delivery_fetch_page($pageId)</code>, fetches +
+            caches one page by its known <code>page_id</code>; both the bulk sync loop and the
+            two request-time routes now call it.</li>
+        <li><strong>Cache-miss self-heal:</strong> if a URL's <code>page_id</code> is known but
+            its content transient is missing for any other reason (e.g. an object-cache
+            eviction), the route fetches that one page live, on the spot, instead of falling
+            straight to a 404.</li>
+        <li>Cancellation enforcement is untouched &mdash; it never depended on this cache in the
+            first place.</li>
+    </ul>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Version history, as carried in the plugin's own docblock: <strong>0.1.0</strong> "Phase 1"
+        &mdash; initial fetch/cache/place implementation. <strong>0.3.0</strong> (2026-11-24) &mdash;
+        plugin reports its own version, active theme, and active SEO plugin on every manifest
+        check-in, so the Platform Admin can see which clients are running an outdated plugin.
+        <strong>0.3.1</strong> (2026-11-25) &mdash; hub cache clears on a disabled/failed fetch
+        instead of serving a stale copy forever. <strong>0.3.2</strong> (2026-12-05, today) &mdash;
+        this fix. (The docblock's own history has a gap between 0.1.0 and 0.3.0 &mdash;
+        the cancellation-redirect feature and the base-path rewrite-rule rename fix both landed
+        in that window per inline code comments, 2026-11-24 and 2026-11-27 respectively, but
+        neither was logged as its own version line.)
+    </p>
+
+    <h4 style="margin-bottom:4px;">How a new version actually reaches an installed site &mdash; there's no auto-update</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        <code>admin/pluscities_plugin_download.php</code> is the only distribution mechanism: a
+        super_admin/agency admin downloads a freshly-zipped copy of
+        <code>wp-plugin/pluscities-delivery/</code>, with <code>"PlusCities"</code> text-replaced
+        with the agency's own branding throughout the source (including the
+        <code>Plugin Name:</code>/<code>Description:</code> header) for white-label resale, then
+        manually uploads it via that client site's own <code>/wp-admin</code> Plugins screen.
+        There is no <code>Update URI:</code> header and no <code>site_transient_update_plugins</code>
+        filter anywhere in the plugin &mdash; a fixed version, once installed, stays exactly as
+        installed until someone repeats that manual step. The plugin only <em>reports</em> its
+        version back (visible on <code>admin/pluscities_clients.php</code>), it never receives a
+        push.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The one exception: this platform's own dedicated demo-sites box
+        (<code>2.24.196.58</code>, see <code>includes/lpc_demo_box.php</code>) keeps a
+        narrowly-scoped provisioning SSH key for exactly this kind of WordPress-specific step. A
+        near-identical function already existed for the old, retired LPC plugin
+        (<code>lpc_demo_redeploy_plugin()</code>) but was itself dead code &mdash; never called
+        from anywhere &mdash; and targeted the wrong plugin directory besides. Today's session
+        added its sibling, <code>lpc_demo_redeploy_pluscities_plugin()</code>, which
+        <code>rsync</code>s the repo's current plugin source onto a given domain's real install
+        path on that box.
+    </p>
+
+    <h4 style="margin-bottom:4px;">What actually happened today, step by step</h4>
+    <ol style="margin:0 0 14px;padding-left:22px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Diagnosed</strong> the 404 as systemic across all 4 demo sites (Lumina Med
+            Spa, Lawyer, Insurance Agency, Foundation Repair) and both URL styles, by direct
+            <code>curl</code> testing plus reading the plugin/sync code &mdash; not guessed.</li>
+        <li><strong>Immediate workaround:</strong> bumped <code>site_rev</code> by 1 on each of
+            the 4 affected clients' JSON records, through the real write path
+            (<code>pluscities_atomic_write_json()</code> + <code>pluscities_log_event()</code>,
+            no content actually changed, no hand-edited JSON) &mdash; this alone forced each
+            site's already-installed plugin to refetch and come back live within one request,
+            confirmed by re-<code>curl</code>ing every previously-404'd URL.</li>
+        <li><strong>Wrote the real fix</strong> described above, bumped the plugin to 0.3.2,
+            committed + pushed (<code>0ea272be</code>).</li>
+        <li><strong>Deployed it</strong> to all 4 demo sites via the new
+            <code>lpc_demo_redeploy_pluscities_plugin()</code> function; confirmed the new
+            version on disk and re-verified every previously-broken URL at 200 on all 4.</li>
+        <li><strong>Also deployed to <code>meaderestoration.com</code></strong> (a real, live
+            paying client, also hosted on this same demo box) on request. Found it was running a
+            much older <strong>v0.1.0</strong> &mdash; installed 2026-11-23, predating even the
+            0.3.0 version-self-report feature (its client record's <code>plugin_version</code>
+            field had always been blank because of this). A 2-month version gap meant a plain
+            file overwrite was a real risk &mdash; WordPress rewrite rules and options are set up
+            at plugin activation and aren't automatically rebuilt by just replacing files on
+            disk. Flagged this explicitly before touching it; proceeded once confirmed (low-
+            traffic site). Took the safer path: recorded 3 live URLs as a before baseline,
+            synced the new files, then explicitly ran <code>wp-cli plugin deactivate</code> +
+            <code>activate</code> (forcing WordPress to rebuild routing/options cleanly, the same
+            as a fresh install would), then re-verified all 3 original URLs still 200 and the
+            on-disk version reading 0.3.2. No regression found.</li>
+    </ol>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Current state:</strong> all 5 PlusCities WordPress installs reachable from the
+        demo box (the 4 demo clients + meaderestoration.com) are now on v0.3.2. Any other real
+        client sites live on different, unrelated hosting &mdash; those have no deploy mechanism
+        built yet and would need either the manual zip-reinstall path above, or a new
+        site-specific deploy mechanism written for wherever they're actually hosted.
     </p>
 <?php endif; ?>
 
