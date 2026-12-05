@@ -11,11 +11,13 @@
  * pluscities_register_visual() at the bottom of it, not touching this file
  * or pluscities_driver_library.php.
  *
- * Scope note: this is only for the 3 visuals gated by a niche's driver plan
- * (pluscities_resolve_page_drivers()) and anchored to a specific pickable
- * block type, at most 1-2 per page. Area Map and City Info are a different
+ * Scope note: this is only for the 3 visuals anchored to a specific
+ * pickable block type — each one renders whenever its anchor block is on
+ * the page (no further gating; the 2026-12-05 driver-plan ranking/capping
+ * that used to sit in front of this was retired, see pluscities_driver_
+ * library.php's docblock). Area Map and City Info are a different
  * category — always-on city furniture called directly from the page
- * renderer, not anchor/driver-plan gated — so they don't belong in this
+ * renderer, not anchor-gated at all — so they don't belong in this
  * registry; there's no switch-statement duplication to fix for those two.
  *
  * Every render callable takes the SAME four arguments (string $city_id,

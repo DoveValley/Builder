@@ -198,48 +198,19 @@ table.pc-info-table th{color:#52607a;font-weight:600;font-size:.72rem;text-trans
         </div>
     </div>
 
-    <?php
-    $pcDriverLib = pluscities_driver_library();
-    $pcServicesWithDrivers = array_filter($resolved['services'], fn($s) => !empty($s['drivers']));
-    ?>
-    <?php if ($pcServicesWithDrivers): ?>
+    <?php if ($resolved['services']): ?>
     <div class="pc-card">
-        <h3 style="margin-top:0;">Service drivers (docs/pluscities-niche-to-page-architecture.md)</h3>
-        <p style="font-size:.78rem;color:#6b7280;margin:0 0 10px;">
-            For a service listed here, its drivers REPLACE the block composition above — city blocks
-            come from this list (only the ones with real data for a given city), not the family's
-            Always/Default/Optional pool. Every driver with a chart shows its chart, if that driver has
-            real data for the city — no cap, no "favorite" picker (removed 2026-12-01, the thing that
-            used to cap this at 1-2 and silently suppressed charts that had real data to show). Any
-            service NOT listed here still uses the old free-pick/happy-path composition above, unaffected.
-        </p>
-        <?php foreach ($resolved['services'] as $svc): if (empty($svc['drivers'])) continue; ?>
-            <div class="pc-bucket" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;">
-                <strong><?= h($svc['label'] ?: $svc['slug']) ?></strong>
-                <?php if (!empty($svc['main'])): ?><span class="pc-score pc-score-hi">MAIN</span><?php endif; ?>
-                <table class="pc-info-table" style="margin-top:6px;">
-                    <tr><th style="width:160px;">Driver</th><th>Block</th><th>Visual</th><th>Angle for this service</th></tr>
-                    <?php foreach ($svc['drivers'] as $d):
-                        $libRow = $pcDriverLib[$d['key'] ?? ''] ?? null; ?>
-                        <tr>
-                            <td><code><?= h($d['key'] ?? '—') ?></code></td>
-                            <td><?= h($libRow['block'] ?? 'unknown driver key') ?></td>
-                            <td><?= h($libRow['visual'] ?? '—') ?></td>
-                            <td><?= h($d['angle'] ?: '—') ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            </div>
-        <?php endforeach; ?>
-        <?php
-        $pcLegacyServices = array_filter($resolved['services'], fn($s) => empty($s['drivers']));
-        if ($pcLegacyServices):
-        ?>
-        <p style="font-size:.82rem;color:#6b7280;margin:10px 0 0;">
-            Still on the old free-pick/happy-path composition (no drivers authored):
-            <?= h(implode(', ', array_map(fn($s) => $s['label'] ?: $s['slug'], $pcLegacyServices))) ?>.
-        </p>
-        <?php endif; ?>
+        <h3 style="margin-top:0;">Services</h3>
+        <table class="pc-info-table">
+            <tr><th>Service</th><th>Primary keyword</th><th></th></tr>
+            <?php foreach ($resolved['services'] as $svc): ?>
+                <tr>
+                    <td><?= h($svc['label'] ?: $svc['slug']) ?></td>
+                    <td><?= h($svc['primary_keyword'] ?: '—') ?></td>
+                    <td><?php if (!empty($svc['main'])): ?><span class="pc-score pc-score-hi">MAIN</span><?php endif; ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
     </div>
     <?php endif; ?>
 

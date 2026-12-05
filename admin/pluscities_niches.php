@@ -257,8 +257,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--pc-line,#e2e8f2);">
         <h4 style="margin:0 0 8px;">Build Checklist — <?= h($editingNiche['label'] ?: $editingNiche['niche_id']) ?></h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
-            Applies the same way to every real niche — a niche that hasn't adopted the newer driver
-            system shows those items as a real warning, not hidden.
+            Applies the same way to every real niche.
         </p>
         <?php foreach ($pcChecklist as $pcItem): ?>
             <div class="pc-row">
@@ -322,31 +321,9 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             </select>
         </div>
 
-        <h4 style="flex-basis:100%;margin:10px 0 0;">Service Drivers</h4>
-        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
-            For each service, list 3+ local-fact drivers that actually explain that service's problem —
-            in order (first qualifying driver with a chart wins the page's one visual; see the "Niche to
-            Page Architecture" tab). One per line: <code>service_slug|driver_key|angle</code> — angle is
-            optional, but required whenever two services share the same driver key (so the two don't read
-            identically). Driver keys: soil, climate, house-age, permits, hoa, seasons, hazards,
-            neighborhoods, utilities.
-        </p>
-        <div class="fg" style="flex-basis:100%;">
-            <textarea name="service_drivers_lines" style="min-height:100px;" placeholder="foundation-repair|soil|general shrink-swell clay movement as the root cause of most calls"><?php
-                foreach (($editingNiche['services'] ?? []) as $svc) {
-                    foreach (($svc['drivers'] ?? []) as $d) {
-                        echo h(($svc['slug'] ?? '') . '|' . ($d['key'] ?? '') . '|' . ($d['angle'] ?? '')) . "\n";
-                    }
-                }
-            ?></textarea>
-        </div>
-        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
-            No separate chart/diagram picker — every driver a service lists above that has real data for a
-            given city shows its own chart, simple as that. A service with no real data for a driver just
-            doesn't get that one's chart; nothing to configure here (removed 2026-12-01 — a per-service
-            "favorite" picker used to cap this at 1-2, which is exactly what kept foundation-repair pages
-            from showing their housing/climate charts even when the data existed).
-        </p>
+        <!-- "Service Drivers" (per-service block/visual override + content-angle hints) removed
+             2026-12-05 — see docs/pluscities-block-library-redesign.md step 4. Per-service block
+             control now lives on Block Library's Service Overrides section instead. -->
 
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"

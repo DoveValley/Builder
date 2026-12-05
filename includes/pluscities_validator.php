@@ -385,37 +385,18 @@ function pluscities_check_items(array $blocks): array
 
 /**
  * Page recipe word-count floor (docs/pluscities-niche-to-page-architecture.md
- * §6) — sums the real body words across every block (the same text a
- * visitor actually reads). Only engages for a drivers-equipped service
- * (pluscities_resolve_page_drivers()'s legacy=false) — a legacy niche/
- * service was never sized against this target, so nothing here applies to
- * it, same opt-in discipline as the rest of this mechanism. Overridable,
- * not a hard exception — a short page is a quality signal to review, not
- * evidence of an invented/false claim the way the hard exceptions are.
+ * §6) — retired 2026-12-05 (Block Library redesign step 4) along with the
+ * "driver-authoritative" mechanism this check only ever engaged for. It
+ * only ever ran for the 3 niches on that system, never for anything else —
+ * removing that system without ALSO extending this floor to every niche
+ * (a real behavior change for niches that never had it, not a pure removal)
+ * means this now always passes, the exact same as it already did for every
+ * other niche. Kept as a function (not deleted outright) since the
+ * aggregator below still calls it positionally — a real word-count floor
+ * for every page, if wanted later, is a separate, deliberate ask.
  */
 function pluscities_check_word_count(array $page, array $blocks, array $client): array
 {
-    $driverPlan = pluscities_resolve_page_drivers($client['niche_id'] ?? '', $page['service_key'], $page['city_id']);
-    if ($driverPlan['legacy']) return ['check' => 'word_count', 'result' => 'pass', 'detail' => ''];
-
-    $words = 0;
-    foreach ($blocks as $b) {
-        $content = json_decode($b['content_json'], true) ?: [];
-        if (isset($content['body'])) $words += str_word_count((string) $content['body']);
-        if (isset($content['intro'])) $words += str_word_count((string) $content['intro']);
-        foreach ($content['items'] ?? [] as $item) $words += str_word_count((string) ($item['body'] ?? ''));
-        foreach ($content['faqs'] ?? [] as $faq) $words += str_word_count((string) ($faq['answer'] ?? ''));
-    }
-
-    // Floor is ~70% of the low end of the recipe's target range (main
-    // ~1,000-1,300 words, secondary ~700-950) — a ceiling isn't enforced
-    // here, only a protection against a page that came out too thin.
-    $target = $driverPlan['is_main'] ? 1000 : 700;
-    $floor = (int) round($target * 0.7);
-    if ($words < $floor) {
-        return ['check' => 'word_count', 'result' => 'fail', 'detail' => "Page body is $words words — "
-            . "below the $floor-word floor for a " . ($driverPlan['is_main'] ? 'main' : 'secondary') . ' service page.'];
-    }
     return ['check' => 'word_count', 'result' => 'pass', 'detail' => ''];
 }
 

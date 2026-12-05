@@ -1,23 +1,23 @@
 <?php
 /**
- * includes/pluscities_driver_library.php — the shared, platform-wide list of
- * "drivers" (docs/pluscities-niche-to-page-architecture.md). A driver is one
- * local-fact source, reusable by any niche: one city-pool block type, one
- * real data source (a dataset provider or a research topic), and optionally
- * one furniture "visual" it can produce.
+ * includes/pluscities_driver_library.php — the shared, platform-wide map of
+ * "drivers": one city-pool block type, tied to one real data source (a
+ * dataset provider or a research topic), and optionally one furniture
+ * "visual" it can produce.
  *
- * This is the one place that previously lived as 3 separate, niche-flag-
- * shaped mechanisms (wants_soil_snapshot, climate_chart_ids +
- * PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS, "housing_stock block present ->
- * Housing Snapshot furniture renders") — those still exist underneath
- * (pluscities_ensure_X()/pluscities_render_X() per piece, unchanged), but a
- * niche's own driver list (services[].drivers[]) now decides which single
- * visual actually shows, instead of each piece deciding independently.
+ * Narrowed 2026-12-05 (Block Library redesign step 4): this used to ALSO
+ * back a per-service override system (services[].drivers[]) that let 3
+ * niches pick which single visual shows and override block composition —
+ * retired once Block Library's Service Overrides gave every niche that
+ * same precision the plain way. What's left is just the one real job every
+ * niche still needs: pluscities_block_has_real_data() — "does real data
+ * actually exist for this city, for this block" — the safety net that
+ * stops an always-on block from showing empty/invented content. This isn't
+ * a ranking or selection decision, just basic content honesty, so it
+ * stayed when the rest of the mechanism didn't.
  *
  * Pure, side-effect-free functions — no DB writes, safe to call from
- * anywhere (preview UI, the hard gate in pluscities_create_page(), the bulk
- * CLI's pre-check). Never add a driver for one niche only — see
- * docs/pluscities-niche-to-page-architecture.md.
+ * anywhere.
  */
 
 require_once __DIR__ . '/pluscities_visual_registry.php';
@@ -120,41 +120,26 @@ function pluscities_block_has_real_data(string $block_type, string $city_id, str
  * real production renderer) and admin/pluscities_page_styling.php (the
  * admin preview) — previously each hardcoded its own 3 independent
  * per-visual-type conditions, so a page could show the housing chart AND
- * the climate chart AND the soil snapshot simultaneously. For a LEGACY
- * service (no drivers[] authored), this falls back to that exact old
- * independent-gating behavior, unchanged — every non-adopting niche's
- * render output is provably identical to before this function existed. For
- * a drivers-equipped service, only the visual(s) in the resolved
- * visual_plan render, at most 1 (or 2 if the service is flagged
- * dual_visual) — see pluscities_resolve_page_drivers().
+ * the climate chart AND the soil snapshot simultaneously, with no single
+ * place deciding that on purpose.
+ *
+ * Simplified 2026-12-05 (Block Library redesign step 4): every registered
+ * visual is independently gated (each checks its own niche/city data
+ * internally) and dispatched purely by matching this anchor — the same
+ * behavior every niche has always had. A separate "driver-authoritative"
+ * mode used to let 3 niches' services pick a different, capped subset of
+ * visuals per service; retired once step 3's Service Overrides (Block
+ * Library) made that same per-service precision available the plain way
+ * every other niche already gets it — by simply not including the anchor
+ * block on that service's pages at all, rather than a second visual-
+ * selection layer on top. See docs/pluscities-block-library-redesign.md.
  */
 function pluscities_render_page_visuals(string $anchor_block_type, string $niche_id, string $service_key, string $city_id, array $client): string
 {
-    $plan = pluscities_resolve_page_drivers($niche_id, $service_key, $city_id);
     $registry = pluscities_visual_registry();
-
-    if ($plan['legacy']) {
-        // Pre-drivers niches: every registered visual is independently
-        // gated (each checks its own niche flag internally), so matching
-        // purely on anchor (falling back to 'legacy_anchor' where a visual
-        // moved — soil_snapshot's did, from 'service_area' to
-        // 'soils_geology') reproduces the old 3-independent-`if`s behavior
-        // exactly, without hand-naming each visual here.
-        $html = '';
-        foreach ($registry as $def) {
-            if (($def['legacy_anchor'] ?? $def['anchor']) !== $anchor_block_type) continue;
-            $html .= ($def['render'])($city_id, $niche_id, $service_key, $client);
-        }
-        return $html;
-    }
-
-    // Drivers-equipped service: at most 1-2 visuals already chosen by
-    // pluscities_resolve_page_drivers(), in priority order — just dispatch
-    // whichever of those is anchored to this specific block.
     $html = '';
-    foreach ($plan['visual_plan'] as $visualKey) {
-        $def = $registry[$visualKey] ?? null;
-        if ($def === null || $def['anchor'] !== $anchor_block_type) continue;
+    foreach ($registry as $def) {
+        if (($def['legacy_anchor'] ?? $def['anchor']) !== $anchor_block_type) continue;
         $html .= ($def['render'])($city_id, $niche_id, $service_key, $client);
     }
     return $html;

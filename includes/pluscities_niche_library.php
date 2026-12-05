@@ -265,15 +265,11 @@ function pluscities_niche_defaults(): array
         // Keyword-validated service list — spec Section 2's "each service
         // carries a real keyword profile, not a fill-in-the-blank pattern".
         // [{slug, label, primary_keyword, primary_keyword_data:{volume,kd,cpc,score,checked_at}, secondary_keywords:[]}]
-        // Driver-authoritative fields (docs/pluscities-niche-to-page-architecture.md, all optional,
-        // absent = today's exact pre-existing behavior):
-        //   drivers: [{key, angle}]           — which local-fact drivers this service uses; see
-        //                                        pluscities_driver_library(). Every listed driver that
-        //                                        has real data for a given city shows its own chart, no
-        //                                        cap, no override — dual_visual/chosen_visual_drivers
-        //                                        (a per-service "favorite chart" picker capped at 1-2)
-        //                                        removed 2026-12-01, the thing that was silently
-        //                                        suppressing charts that had real data to show.
+        // (A per-service "drivers" field — block/visual override + content-
+        // angle hints — used to live here too; retired 2026-12-05 once Block
+        // Library's Service Overrides gave every niche the same per-service
+        // precision the plain way. See docs/pluscities-block-library-
+        // redesign.md step 4.)
         //   main: bool                        — exactly one per niche
         //   photo: {default_image_path}       — this service's OWN fallback photo (distinct from the
         //                                        niche-wide image_slots[] 'hero' — see
@@ -352,43 +348,21 @@ function pluscities_niche_load(string $niche_id): ?array
 }
 
 /**
- * Save-time validation for the driver-authoritative model (docs/pluscities-
- * niche-to-page-architecture.md). Pure function — no I/O, just inspects the
- * $services array as it's about to be saved.
+ * Save-time validation for a niche's service list — reduced 2026-12-05
+ * (Block Library redesign step 4) to just the one rule that survives the
+ * "driver" system's retirement: exactly one service must be marked Main
+ * (bigger page-recipe target). The driver-specific checks this function
+ * used to also run (a shared driver needing a disambiguating angle, 3+
+ * drivers recommended per service) are gone along with the system they
+ * validated — see docs/pluscities-block-library-redesign.md.
  *
  * Errors block the save outright (shown as msg=error:, nothing written).
- * Warnings are shown (msg=warning:) but don't block — niches are authored
- * incrementally across multiple saves, so a temporarily-thin driver list is
- * a normal mid-edit state, not a mistake to lock someone out over.
  *
  * @return array{errors: string[], warnings: string[]}
  */
-function pluscities_niche_validate_drivers(array $services): array
+function pluscities_niche_validate_main_service(array $services): array
 {
     $errors = [];
-    $warnings = [];
-
-    // Which services share each driver key, and which of those have an
-    // angle — a driver key used by only one service in the niche needs no
-    // angle at all (there's nothing for it to disambiguate against).
-    $servicesByDriverKey = [];
-    foreach ($services as $svc) {
-        foreach (($svc['drivers'] ?? []) as $d) {
-            $key = $d['key'] ?? '';
-            if ($key === '') continue;
-            $servicesByDriverKey[$key][] = ['slug' => $svc['slug'] ?? '', 'angle' => trim((string) ($d['angle'] ?? ''))];
-        }
-    }
-    foreach ($servicesByDriverKey as $driverKey => $uses) {
-        if (count($uses) < 2) continue;
-        foreach ($uses as $u) {
-            if ($u['angle'] === '') {
-                $slugs = implode(', ', array_column($uses, 'slug'));
-                $errors[] = "Driver \"$driverKey\" is shared by services ($slugs) but \"{$u['slug']}\" has no angle — add one so these pages don't read identically.";
-            }
-        }
-    }
-
     $mainCount = 0;
     foreach ($services as $svc) {
         if (!empty($svc['main'])) $mainCount++;
@@ -397,21 +371,7 @@ function pluscities_niche_validate_drivers(array $services): array
         if ($mainCount === 0) $errors[] = 'No service is marked as the Main Service — pick exactly one.';
         if ($mainCount > 1) $errors[] = 'More than one service is marked as the Main Service — pick exactly one.';
     }
-
-    foreach ($services as $svc) {
-        $count = count($svc['drivers'] ?? []);
-        if ($count > 0 && $count < 3) {
-            $warnings[] = "\"{$svc['slug']}\" has only $count driver(s) listed — 3+ is recommended before this service is ready to build real pages.";
-        }
-    }
-
-    // Explicit diagram choice (chosen_visual_drivers/dual_visual) removed
-    // 2026-12-01 — every driver with a chart now just shows it when the
-    // driver has real data, so there's nothing left here to validate against.
-
-    // Dedupe (a shared-driver error can otherwise repeat once per offending
-    // service, which reads as noisier than it needs to).
-    return ['errors' => array_values(array_unique($errors)), 'warnings' => array_values(array_unique($warnings))];
+    return ['errors' => $errors, 'warnings' => []];
 }
 
 /**
@@ -443,18 +403,14 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         'detail' => ($n['niche_id'] && $n['family_id'] && $n['schema_subtype'])
             ? 'niche_id, family_id, schema_subtype all set.' : 'One or more of niche_id/family_id/schema_subtype is empty.'];
 
-    $driverServices = array_filter($n['services'], fn($s) => !empty($s['drivers']));
-    $driverValidation = pluscities_niche_validate_drivers($n['services']);
-    if (!$driverServices) {
-        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'warn',
-            'detail' => 'No services have drivers yet — recommended for every niche (docs/pluscities-niche-to-page-architecture.md).'];
-    } elseif ($driverValidation['errors']) {
-        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'fail', 'detail' => implode(' ', $driverValidation['errors'])];
-    } elseif ($driverValidation['warnings']) {
-        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'warn', 'detail' => implode(' ', $driverValidation['warnings'])];
-    } else {
-        $items[] = ['id' => 'drivers', 'label' => 'Drivers + angles + main service', 'status' => 'pass', 'detail' => count($driverServices) . ' of ' . count($n['services']) . ' services have drivers, all valid.'];
-    }
+    // "Drivers + angles + main service" reduced to just "Main service"
+    // 2026-12-05 — the driver system this checklist item used to also
+    // validate was retired (see docs/pluscities-block-library-redesign.md
+    // step 4); exactly-one-Main-Service is the one rule that survives it.
+    $mainValidation = pluscities_niche_validate_main_service($n['services']);
+    $items[] = $mainValidation['errors']
+        ? ['id' => 'main_service', 'label' => 'Main service', 'status' => 'fail', 'detail' => implode(' ', $mainValidation['errors'])]
+        : ['id' => 'main_service', 'label' => 'Main service', 'status' => 'pass', 'detail' => 'Exactly one service marked Main.'];
 
 
     $noKeyword = array_filter($n['services'], fn($s) => empty($s['primary_keyword_data']));

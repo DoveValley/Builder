@@ -124,32 +124,21 @@ if ($action === 'save_niche') {
         ];
     }
 
-    // Service drivers: "service_slug|driver_key|angle" per line, grouped by
-    // service, preserving line order within each group. Order is no longer
-    // a visual-selection priority (removed 2026-12-01, along with dual_visual/
-    // chosen_visual_drivers) — every driver listed here that has real data
-    // for a given city shows its own chart, full stop; see
-    // pluscities_resolve_page_drivers().
-    $driversBySlug = [];
-    foreach (explode("\n", (string) ($_POST['service_drivers_lines'] ?? '')) as $line) {
-        $line = trim($line);
-        if ($line === '') continue;
-        $parts = array_pad(array_map('trim', explode('|', $line, 3)), 3, '');
-        [$svcSlug, $driverKey, $angle] = $parts;
-        if ($svcSlug === '' || $driverKey === '') continue;
-        $driversBySlug[$svcSlug][] = ['key' => $driverKey, 'angle' => $angle];
-    }
+    // Per-service "drivers" (block/visual override + content-angle hints)
+    // removed 2026-12-05 — see docs/pluscities-block-library-redesign.md
+    // step 4. Actively cleared (not just stopped-writing) on every save, so
+    // a niche's stale driver data gets cleaned up the next time someone
+    // edits it here, rather than lingering as unread, confusing leftovers.
     $mainServiceSlug = trim((string) ($_POST['main_service_slug'] ?? ''));
     foreach ($services as &$svc) {
-        $svc['drivers'] = $driversBySlug[$svc['slug']] ?? [];
-        $svc['main']    = $svc['slug'] === $mainServiceSlug;
-        unset($svc['dual_visual'], $svc['chosen_visual_drivers']);
+        $svc['main'] = $svc['slug'] === $mainServiceSlug;
+        unset($svc['drivers'], $svc['dual_visual'], $svc['chosen_visual_drivers']);
     }
     unset($svc);
 
-    $driverValidation = pluscities_niche_validate_drivers($services);
-    if ($driverValidation['errors']) {
-        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:' . urlencode(implode('; ', $driverValidation['errors'])));
+    $mainValidation = pluscities_niche_validate_main_service($services);
+    if ($mainValidation['errors']) {
+        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:' . urlencode(implode('; ', $mainValidation['errors'])));
         exit;
     }
 
