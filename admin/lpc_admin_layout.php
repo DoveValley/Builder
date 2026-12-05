@@ -212,15 +212,13 @@ function lpc_admin_nav_items(): array {
         // niche library below is unaffected — always was a separate system.
         $items[] = ['key' => 'pluscities_niches', 'href' => 'pluscities_niches.php', 'label' => 'Niche Library',
             'icon' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15Z"/>'];
-        // Read-only per-niche info sheet (2026-11-26) — every real niche's
-        // full built-out content (services + keyword data, niche_table,
-        // trust bar, safety toolkit, resolved block composition, compliance
-        // preset in effect) in one view, grouped by family. Separate from
-        // the Niche Library's own edit form on purpose: that screen is for
-        // authoring raw fields, this one is for seeing what a niche actually
-        // amounts to once built.
-        $items[] = ['key' => 'pluscities_niche_info', 'href' => 'pluscities_niche_info.php', 'label' => 'Niche Information',
-            'icon' => '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'];
+        // "Niche Information" (read-only per-niche info sheet, 2026-11-26)
+        // retired 2026-12-05 (docs/pluscities-block-library-redesign.md step
+        // 5) — its one genuinely unique section (resolved block composition)
+        // is now redundant with Block Library's own niche-level view, and
+        // everything else it showed read-only (keyword data, niche_table,
+        // trust bar, compliance preset) was always also editable on the
+        // Niche Library screen below.
         // Block-first view/edit of the same family pool data Niche Library edits
         // family-first — 2026-11-28, closing a real gap: editing block membership
         // meant typing slugs into a free-text field with no visible catalog.
