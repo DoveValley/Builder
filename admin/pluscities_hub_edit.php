@@ -56,6 +56,9 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
 .pc-form-row .fg{flex:1;min-width:280px;}
 .pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
 .pc-form-row textarea{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;min-height:90px;}
+.pc-info-btn{background:none;border:none;color:#2563eb;font-size:1rem;cursor:pointer;padding:0 0 0 4px;vertical-align:middle;}
+.pc-info-popup{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin:6px 0 12px;font-size:.8rem;line-height:1.6;color:#1e3a5f;}
+.pc-info-popup pre{background:#1e293b;color:#e2e8f0;border-radius:6px;padding:10px 12px;font-size:.76rem;overflow-x:auto;margin:6px 0;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -88,6 +91,9 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     $locations     = is_array($hub['locations'] ?? null) ? $hub['locations'] : [];
     $cityLocations = is_array($hub['city_locations'] ?? null) ? $hub['city_locations'] : [];
 
+    $layoutMode    = (string) ($hub['layout_mode'] ?? 'builtin');
+    $customHtmlVal = (string) ($hub['custom_html'] ?? '');
+
     pluscities_client_subtabs($clientId, 'hub_edit');
     // "Live" here means someone could actually be looking at this page or
     // have it indexed/bookmarked today — same bar pluscities_page.php uses
@@ -96,6 +102,28 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     // risky fields below are safe to change freely in that case.
     $hubIsLive = $enabled && trim((string) ($client['domain'] ?? '')) !== '';
 ?>
+<div class="pc-card">
+    <strong style="font-size:.88rem;">How this page works</strong>
+    <ol style="margin:8px 0 0;padding-left:20px;line-height:1.85;font-size:.84rem;">
+        <li>The city and service list below is automatic — it's built from whatever pages are actually
+            live. You don't type it in.</li>
+        <li>Want to group cities under named locations (branches, regions, whatever fits)? Add locations
+            and assign cities to them further down. This is optional and always available, whether or
+            not you use it yet.</li>
+        <li>By default, the page uses the <strong>Built-in Layout</strong> — pick a format (Simple List,
+            Compact Grid, etc.), and if you've set up locations, they'll be grouped automatically.</li>
+        <li>Need something the built-in layout can't do? Switch to <strong>Custom Layout</strong> — write
+            your own HTML, using shortcodes for cities, services, and locations to pull in the real
+            data.</li>
+        <li>Only one applies at a time: Built-in or Custom — not both. Switching to Custom turns off the
+            Format and Location-grouping settings, since your own HTML replaces them.</li>
+        <li>In Custom Layout, grouping by location is your choice, not a setting — use the location
+            shortcode if you want grouping, or the plain city shortcode if you don't.</li>
+        <li>Don't need any of this? Leave everything at its defaults — the page looks exactly like a
+            simple list of cities and services, no setup required.</li>
+    </ol>
+</div>
+
 <form method="post" action="pluscities_hub_edit_save.php" id="pc-settings-form">
 <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
 <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
@@ -259,7 +287,12 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
 </div>
 
 <div class="pc-card">
-    <strong style="font-size:.88rem;">2. City Area Format</strong>
+    <strong style="font-size:.88rem;">2. City Area Format (Built-in Layout)</strong>
+    <button type="button" class="pc-info-btn" onclick="pcHubToggleInfo('pc-info-builtin')" title="Example">&#9432;</button>
+    <div id="pc-info-builtin" class="pc-info-popup" style="display:none;">
+        <strong>No setup needed.</strong> Example: live pages for Dallas, Austin, and Houston
+        automatically show up as a plain list — no steps required to get this.
+    </div>
     <p style="color:var(--pc-muted,#52607a);font-size:.8rem;margin:4px 0 10px;">
         Controls how each city is shown in the grid below the intro text. <strong>Simple List</strong>
         (the default) is a card per city with its name and a plain list of service links.
@@ -267,7 +300,8 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
         services running inline — reads better once there are a lot of cities. <strong>Detailed Card</strong>
         is the same card as Simple List, plus a one-line "N services available" count above the links.
         <strong>Custom HTML</strong> lets you write your own markup for the card instead of picking one of
-        the three above.
+        the three above. (This is per-city only — see Custom Layout further down for control over the
+        whole page's structure.)
     </p>
 
     <button type="button" class="btn-sm-outline" onclick="pcHubToggleExamples()" style="margin-bottom:10px;">Show Format Examples</button>
@@ -352,19 +386,19 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
 
 <div class="pc-card">
     <strong style="font-size:.88rem;">Locations</strong>
+    <button type="button" class="pc-info-btn" onclick="pcHubToggleInfo('pc-info-locations')" title="Example">&#9432;</button>
+    <div id="pc-info-locations" class="pc-info-popup" style="display:none;">
+        <strong>Setup:</strong> add locations "North Texas" and "Coastal," assign Dallas + Austin to
+        North Texas, Houston to Coastal.<br>
+        <strong>Result:</strong> the page shows two headings — "North Texas" with Dallas and Austin
+        under it, "Coastal" with Houston under it — instead of one flat list.
+    </div>
     <p style="color:var(--pc-muted,#52607a);font-size:.8rem;margin:4px 0 10px;">
         An optional extra grouping level above the city list — purely how the page displays, nothing
-        else changes. Off by default; every client with the toggle off keeps today's exact page.
+        else changes. Off by default; every client with the toggle off keeps today's exact page. This
+        list stays available and editable even if you end up using Custom Layout below instead of the
+        toggle here. Full steps are in "How this page works" at the top of this screen.
     </p>
-    <ol style="margin:0 0 16px;padding-left:20px;line-height:1.85;font-size:.84rem;">
-        <li>Add one or more Locations (just a name — e.g. "North Houston," "Dallas Metro").</li>
-        <li>Assign each city to a Location using its dropdown below.</li>
-        <li>Want a different word than "Location"? Rename it below (e.g. "Region," "Branch").</li>
-        <li>Once every city has a Location, turn on "Group cities under Locations."</li>
-        <li>Click Save.</li>
-        <li>Only have one location, or don't need this? Leave the toggle off — the page works exactly
-            as it does today, no setup required.</li>
-    </ol>
 
     <div class="pc-form-row">
         <div class="fg" style="min-width:260px;">
@@ -532,6 +566,76 @@ document.getElementById('pc-locations-form').addEventListener('submit', function
 document.querySelectorAll('.pc-loc-city-select option').forEach(function (opt) {
     if (opt.value) opt.dataset.locOption = opt.value;
 });
+</script>
+
+<form method="post" action="pluscities_hub_edit_save.php" id="pc-custom-layout-form">
+<input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+<input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+<input type="hidden" name="which" value="custom_layout">
+
+<div class="pc-card">
+    <strong style="font-size:.88rem;">Custom Layout</strong>
+    <button type="button" class="pc-info-btn" onclick="pcHubToggleInfo('pc-info-custom')" title="Example">&#9432;</button>
+    <div id="pc-info-custom" class="pc-info-popup" style="display:none;">
+        <strong>Setup</strong> — you type something like:
+        <pre>{{city_loop}}
+&lt;div class="my-city"&gt;&lt;h3&gt;{{city}}&lt;/h3&gt;{{services}}&lt;/div&gt;
+{{/city_loop}}</pre>
+        <strong>Result</strong> — the real data fills in:
+        <pre>&lt;div class="my-city"&gt;&lt;h3&gt;Dallas, TX&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;a href="..."&gt;Water Damage Restoration&lt;/a&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/div&gt;
+&lt;div class="my-city"&gt;&lt;h3&gt;Austin, TX&lt;/h3&gt;...&lt;/div&gt;</pre>
+        Your markup and classes stay exactly as you wrote them — only the shortcodes get replaced.
+    </div>
+    <p style="color:var(--pc-muted,#52607a);font-size:.8rem;margin:4px 0 10px;">
+        For an agency with explicit requirements who wants full control over the page's structure, not
+        just a per-city card. Off by default — switching this on replaces the City Area Format and any
+        automatic Location-grouping above with your own HTML. The Locations list itself (names and city
+        assignments) stays exactly as you set it up and is still available to use below; it's just no
+        longer applied automatically.
+    </p>
+
+    <label style="display:block;margin-bottom:12px;">
+        <input type="hidden" name="layout_mode" value="builtin">
+        <input type="checkbox" name="layout_mode" value="custom" id="pc-custom-toggle" <?= $layoutMode === 'custom' ? 'checked' : '' ?> style="width:auto;margin-right:6px;vertical-align:middle;">
+        Use Custom Layout instead of the Format/Locations above
+    </label>
+
+    <div class="form-group" style="margin-bottom:10px;">
+        <label style="font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;">Custom HTML</label>
+        <textarea id="pc-custom-html" name="custom_html" rows="10" style="width:100%;font-family:monospace;font-size:.82rem;" placeholder="{{city_loop}}<div>{{city}}{{services}}</div>{{/city_loop}}"><?= h($customHtmlVal) ?></textarea>
+        <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:6px 0 0;">
+            Left blank, Custom Layout falls back to the Built-in Layout above, same as leaving City Area
+            Format's own Custom HTML blank falls back to Simple List.
+        </p>
+    </div>
+
+    <div class="pc-info-popup" style="margin-top:4px;">
+        <strong>Available shortcodes</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;line-height:1.8;">
+            <li><code>{{city_loop}}...{{/city_loop}}</code> — repeats once per city. Use at the top
+                level for every city, flat.</li>
+            <li><code>{{city}}</code> — that city's name (inside a city loop).</li>
+            <li><code>{{services}}</code> — the ready-made service-link list for that city (inside a
+                city loop) — the quick option if you don't need to restyle each link individually.</li>
+            <li><code>{{service_loop}}...{{/service_loop}}</code> — repeats once per service, nested
+                inside a city loop, for full control over each individual service link.</li>
+            <li><code>{{service_name}}</code>, <code>{{service_url}}</code> — inside a service loop.</li>
+            <li><code>{{location_loop}}...{{/location_loop}}</code> — repeats once per Location. Put a
+                <code>{{city_loop}}</code> inside it to get that location's cities grouped underneath —
+                leave it out entirely if you don't want location grouping at all.</li>
+            <li><code>{{location_name}}</code> — that location's name (inside a location loop).</li>
+        </ul>
+    </div>
+
+    <button type="submit" class="btn-open" style="margin-top:14px;">Save Custom Layout</button>
+</div>
+</form>
+
+<script>
+function pcHubToggleInfo(id) {
+    var el = document.getElementById(id);
+    el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+}
 </script>
 
 <script>

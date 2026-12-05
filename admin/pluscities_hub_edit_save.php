@@ -93,6 +93,14 @@ if ($which === 'content') {
     } else {
         $hub['use_locations'] = $wantsOn;
     }
+} elseif ($which === 'custom_layout') {
+    // Deliberately no "every city must be assigned" style gate here, unlike
+    // Locations above — once an agency owns the whole layout, how (or
+    // whether) to handle an unassigned city is their own markup's choice,
+    // not a rule the built-in render needs to protect itself with.
+    $mode = (string) ($_POST['layout_mode'] ?? 'builtin');
+    $hub['layout_mode'] = $mode === 'custom' ? 'custom' : 'builtin';
+    $hub['custom_html'] = (string) ($_POST['custom_html'] ?? '');
 } else {
     // enabled/pill_enabled arrive as '0'/'1' from a hidden+checkbox pair so an
     // unchecked box is still distinguishable from "this form didn't touch it".
@@ -114,6 +122,7 @@ $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
 pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
 
 $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
-pluscities_log_event($actor, 'edit_hub_content', 'client:' . $clientId, $which === 'content' ? 'content' : ($which === 'locations' ? 'locations' : 'settings'));
+$detail = in_array($which, ['content', 'locations', 'custom_layout'], true) ? $which : 'settings';
+pluscities_log_event($actor, 'edit_hub_content', 'client:' . $clientId, $detail);
 
 header('Location: ' . $back . '&msg=' . ($alertOverride ?? 'success:Saved')); exit;

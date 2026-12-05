@@ -471,6 +471,20 @@ function pluscities_hub_default_top_text(): string
     ]);
 }
 
+/** The ready-made "<ul><li><a>" service-links list for one city — shared by
+ *  every built-in City Area Format AND the Custom Layout engine's
+ *  {{services}} token, so there is exactly one place that decides what a
+ *  service link actually looks like. */
+function pluscities_hub_services_list_html(array $cityPages, array $serviceLabels): string
+{
+    $links = [];
+    foreach ($cityPages as $p) {
+        $label = $serviceLabels[$p['service_key']] ?? $p['service_key'];
+        $links[] = '<a href="' . htmlspecialchars($p['slug']) . '">' . htmlspecialchars($label) . '</a>';
+    }
+    return '<ul><li>' . implode('</li><li>', $links) . '</li></ul>';
+}
+
 /** One city's card/row, in whichever City Area Format is active. Shared by
  *  the flat (no-locations) render and the grouped-by-location render below,
  *  so the two can never silently drift apart on a format's actual markup. */
@@ -482,7 +496,7 @@ function pluscities_render_hub_city_block(string $cityId, array $cityPages, stri
         $label = $serviceLabels[$p['service_key']] ?? $p['service_key'];
         $links[] = '<a href="' . htmlspecialchars($p['slug']) . '">' . htmlspecialchars($label) . '</a>';
     }
-    $servicesList = '<ul><li>' . implode('</li><li>', $links) . '</li></ul>';
+    $servicesList = pluscities_hub_services_list_html($cityPages, $serviceLabels);
 
     switch ($cityFormat) {
         case 'compact':
@@ -511,6 +525,134 @@ function pluscities_render_hub_city_grid(array $cityIds, array $byCity, string $
         $html .= pluscities_render_hub_city_block($cityId, $byCity[$cityId], $cityFormat, $cityFormatCustom, $serviceLabels);
     }
     return $html . '</div>';
+}
+
+/**
+ * Custom Layout engine (added 2026-12-05) — lets an agency write their own
+ * HTML for the Service Area Page body, using loop shortcodes instead of
+ * being limited to one of the built-in City Area Formats. Deliberately a
+ * small, bounded template language, not a general one: exactly two loop
+ * tags (location_loop, city_loop, each with a matching {{/tag}} close) plus
+ * a handful of plain tokens — no conditionals, no arbitrary expressions, no
+ * script execution. That's enough to control structure/layout fully while
+ * staying inside the "thin plugin, server renders everything" design (see
+ * the Plug-in tab) — nothing here ever reaches a client's WordPress site as
+ * anything but plain HTML.
+ *
+ * Finds the FIRST top-level `{{$tag}}...{{/$tag}}` pair in $template,
+ * correctly skipping past any NESTED pair with the same tag name (depth-
+ * counted, not a naive first-open/first-close match), and calls $fillFn once
+ * per item in $items with that pair's inner template. Repeats for every
+ * further occurrence of the same tag later in $template. A tag opened but
+ * never closed is the one malformed case this has to survive without
+ * crashing the page: everything from that unclosed tag onward is appended
+ * back literally, same spirit as the existing "blank Custom HTML falls back
+ * to Simple List" safety net on the per-city format above.
+ */
+function pluscities_hub_expand_loop(string $template, string $tag, array $items, callable $fillFn): string
+{
+    $openTag  = '{{' . $tag . '}}';
+    $closeTag = '{{/' . $tag . '}}';
+    $result = '';
+    $pos = 0;
+    while (($start = strpos($template, $openTag, $pos)) !== false) {
+        $result .= substr($template, $pos, $start - $pos);
+        $cursor = $start + strlen($openTag);
+        $depth = 1;
+        while ($depth > 0) {
+            $nextOpen  = strpos($template, $openTag, $cursor);
+            $nextClose = strpos($template, $closeTag, $cursor);
+            if ($nextClose === false) {
+                // Unclosed — nothing safe to loop over past this point. Keep
+                // everything from the opening tag onward as literal text
+                // rather than silently dropping the rest of the page.
+                return $result . substr($template, $start);
+            }
+            if ($nextOpen !== false && $nextOpen < $nextClose) {
+                $depth++;
+                $cursor = $nextOpen + strlen($openTag);
+            } else {
+                $depth--;
+                $cursor = $nextClose + strlen($closeTag);
+            }
+        }
+        $innerStart = $start + strlen($openTag);
+        $inner = substr($template, $innerStart, $cursor - strlen($closeTag) - $innerStart);
+        foreach ($items as $item) {
+            $result .= $fillFn($item, $inner);
+        }
+        $pos = $cursor;
+    }
+    return $result . substr($template, $pos);
+}
+
+/** Expands {{city_loop}}...{{/city_loop}} over exactly the given city ids —
+ *  ALL of them for a flat/top-level loop, or just one location's cities when
+ *  called from inside {{location_loop}} below. Inside the loop:
+ *  {{city}}, {{services}} (the same ready-made list every built-in format
+ *  uses), and a nested {{service_loop}}...{{/service_loop}} for anyone who
+ *  wants to restyle individual service links from scratch rather than take
+ *  the pre-built list. */
+function pluscities_hub_render_city_loop(string $template, array $cityIds, array $byCity, array $serviceLabels): string
+{
+    return pluscities_hub_expand_loop($template, 'city_loop', $cityIds, function ($cityId, $inner) use ($byCity, $serviceLabels) {
+        $cityPages = $byCity[$cityId] ?? [];
+        $withServiceLoop = pluscities_hub_expand_loop($inner, 'service_loop', $cityPages, function ($page, $svcInner) use ($serviceLabels) {
+            $label = $serviceLabels[$page['service_key']] ?? $page['service_key'];
+            return str_replace(
+                ['{{service_name}}', '{{service_url}}'],
+                [htmlspecialchars($label), htmlspecialchars($page['slug'])],
+                $svcInner
+            );
+        });
+        return str_replace(
+            ['{{city}}', '{{services}}'],
+            [htmlspecialchars(pluscities_city_label($cityId)), pluscities_hub_services_list_html($cityPages, $serviceLabels)],
+            $withServiceLoop
+        );
+    });
+}
+
+/** Expands {{location_loop}}...{{/location_loop}}, each iteration getting
+ *  {{location_name}} plus its OWN nested {{city_loop}} scoped to just that
+ *  location's cities (via pluscities_hub_render_city_loop above) — the
+ *  mechanism that makes grouping "a shortcode you choose to use" instead of
+ *  a setting this engine has to coordinate with the use_locations toggle. */
+function pluscities_hub_render_location_loop(string $template, array $locations, array $byLocation, array $byCity, array $serviceLabels): string
+{
+    return pluscities_hub_expand_loop($template, 'location_loop', $locations, function ($loc, $inner) use ($byLocation, $byCity, $serviceLabels) {
+        $cityIds = $byLocation[$loc['id']] ?? [];
+        $filled = pluscities_hub_render_city_loop($inner, $cityIds, $byCity, $serviceLabels);
+        return str_replace('{{location_name}}', htmlspecialchars((string) $loc['name']), $filled);
+    });
+}
+
+/**
+ * Entry point: renders a client's Custom Layout template against their real
+ * data. Processes {{location_loop}} first — which, via
+ * pluscities_hub_render_city_loop(), fills in any NESTED {{city_loop}} using
+ * just that location's cities — then processes any remaining TOP-LEVEL
+ * {{city_loop}} (outside any location_loop) against every city. An agency
+ * that only ever writes a flat {{city_loop}} gets a flat page; one that
+ * writes {{location_loop}} gets grouping; nothing stops them writing both.
+ * Locations that exist but carry no cities, and cities with no location,
+ * are intentionally NOT filtered out of either loop's input here — the
+ * built-in render's own rules about that (always show an empty location,
+ * show unassigned cities somewhere) are that render's choice, not a rule
+ * this engine enforces on someone else's markup.
+ */
+function pluscities_render_hub_custom_template(string $template, array $byCity, array $locations, array $cityLocations, array $serviceLabels): string
+{
+    $byLocation = [];
+    foreach ($locations as $loc) $byLocation[$loc['id']] = [];
+    foreach (array_keys($byCity) as $cityId) {
+        $locId = (string) ($cityLocations[$cityId] ?? '');
+        if ($locId !== '' && isset($byLocation[$locId])) $byLocation[$locId][] = $cityId;
+    }
+
+    $html = pluscities_hub_render_location_loop($template, $locations, $byLocation, $byCity, $serviceLabels);
+    $html = pluscities_hub_render_city_loop($html, array_keys($byCity), $byCity, $serviceLabels);
+    return $html;
 }
 
 /**
@@ -567,14 +709,25 @@ function pluscities_render_hub_blocks(array $client, ?array $niche): string
 
     $locations   = is_array($hub['locations'] ?? null) ? $hub['locations'] : [];
     $useLocations = !empty($hub['use_locations']) && $locations;
+    $cityLocationsAll = is_array($hub['city_locations'] ?? null) ? $hub['city_locations'] : [];
+
+    // Custom Layout (added 2026-12-05) replaces the whole built-in Format/
+    // Locations render below with an agency's own HTML — but only once
+    // there's actually a template to use; blank falls back to the built-in
+    // render, same safety net as City Area Format's own Custom option above.
+    $layoutMode = (string) ($hub['layout_mode'] ?? 'builtin');
+    $customHtml = (string) ($hub['custom_html'] ?? '');
+    $useCustomLayout = $layoutMode === 'custom' && trim($customHtml) !== '';
 
     $html = '<section class="lpc-hub">';
     if ($topText !== '') $html .= '<div class="lpc-hub-intro">' . $topText . '</div>';
 
     if (!$byCity) {
         $html .= '<p class="lpc-hub-empty">Service areas coming soon.</p>';
+    } elseif ($useCustomLayout) {
+        $html .= pluscities_render_hub_custom_template($customHtml, $byCity, $locations, $cityLocationsAll, $serviceLabels);
     } elseif ($useLocations) {
-        $cityLocations = is_array($hub['city_locations'] ?? null) ? $hub['city_locations'] : [];
+        $cityLocations = $cityLocationsAll;
         $byLocation = [];
         foreach ($locations as $loc) $byLocation[$loc['id']] = [];
         $unassigned = [];
