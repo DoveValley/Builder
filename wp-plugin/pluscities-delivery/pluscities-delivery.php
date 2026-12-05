@@ -2,11 +2,18 @@
 /**
  * Plugin Name: PlusCities Delivery
  * Description: Fetches, caches, and places PlusCities-generated pages inside this site's own theme. Does no rendering of its own — see docs/PLUSCITIES_FEATURE_SPEC.md Section 9 ("thin plugin, server renders").
- * Version: 0.3.1 (hub cache now clears on a disabled/failed fetch instead of
- * serving a stale cached copy forever — 2026-11-25; 0.3.0 reports its own
- * version, active theme, and active SEO plugin back to the server on every
- * manifest check-in, so the Platform Admin can see which clients are running
- * an outdated plugin — 2026-11-24)
+ * Version: 0.3.2 (page content no longer expires on a timer — a quiet client
+ * with no admin edit in 24h+ had every one of its pages silently 404 even
+ * though they were still live, because the url->page_id mapping never
+ * expired but the content behind it did; cancellation already has its own
+ * always-checked redirect, so the content cache doesn't need to double as a
+ * backstop for it. A cache miss for any other reason now self-heals with
+ * one live fetch instead of serving a false 404 — 2026-12-05; 0.3.1 hub
+ * cache now clears on a disabled/failed fetch instead of serving a stale
+ * cached copy forever — 2026-11-25; 0.3.0 reports its own version, active
+ * theme, and active SEO plugin back to the server on every manifest
+ * check-in, so the Platform Admin can see which clients are running an
+ * outdated plugin — 2026-11-24)
  *
  * Deliberately a NEW plugin, not a patch to the old "Landing Page Client"
  * plugin — Section 9 changes the plugin's fundamental job from renderer (the
@@ -26,7 +33,7 @@ if (!defined('ABSPATH')) exit;
 // Kept in sync with the "Version:" header above by hand — a real constant so
 // the health check-in below can report it, rather than parsing our own
 // docblock at runtime.
-const PLUSCITIES_DELIVERY_VERSION = '0.3.1';
+const PLUSCITIES_DELIVERY_VERSION = '0.3.2';
 
 // A real option, not a hardcoded constant — this plugin now runs on more than
 // one install (the local test-wordpress site AND a real remote client site),
@@ -269,6 +276,37 @@ function pluscities_delivery_settings_page() {
     <?php
 }
 
+/**
+ * Fetches and caches ONE page's rendered bundle by its already-known page_id.
+ * Shared by the bulk sync loop below and, as of 2026-12-05, by the two
+ * request-time routes as a cache-miss self-heal: a page's content transient
+ * used to carry a finite expiry (manifest's cache_ttl_seconds, default 24h)
+ * so that a client with no admin edit (no site_rev bump) in longer than that
+ * window had every one of its pages silently 404 — the url->page_id option
+ * that pointed at it never expires, but the content behind it had quietly
+ * timed out, and nothing re-fetched it since sync_if_needed() only pulls
+ * page content on a site_rev advance. Cancellation already has its own
+ * dedicated, always-checked mechanism (pluscities_cancelled_redirect, read
+ * on every request below) — the content cache no longer needs to double as
+ * a weak backstop for that, so it's now cached forever, same as the hub
+ * page already was, and replaced only when the real content actually
+ * changes. A miss here (expired some other way — e.g. an object-cache
+ * eviction) heals itself with one live fetch instead of serving a false 404.
+ */
+function pluscities_delivery_fetch_page($pageId) {
+    $key = get_option('pluscities_api_key', '');
+    if ($key === '') return false;
+    $resp = wp_remote_get(pluscities_delivery_base() . '?action=page&page_id=' . urlencode($pageId), [
+        'headers' => ['Authorization' => 'Bearer ' . $key],
+        'timeout' => 10,
+    ]);
+    if (is_wp_error($resp)) return false;
+    $page = json_decode(wp_remote_retrieve_body($resp), true);
+    if (!is_array($page) || empty($page['html'])) return false;
+    set_transient('pluscities_page_' . $pageId, $page, 0);
+    return $page;
+}
+
 /** Fetches the manifest + any changed pages, caching each page's rendered
  *  bundle as a transient keyed by page_id. Real poll-based contract (spec
  *  Section 9) — Phase 1 just triggers it at request time instead of WP-cron. */
@@ -355,22 +393,12 @@ function pluscities_delivery_sync_if_needed() {
     if ((int) $manifest['site_rev'] <= $seenRev && empty($manifest['cancelled'])) return;
 
     foreach ($manifest['changed_pages'] ?? [] as $cp) {
-        $pageResp = wp_remote_get(pluscities_delivery_base() . '?action=page&page_id=' . urlencode($cp['page_id']), [
-            'headers' => ['Authorization' => 'Bearer ' . $key],
-            'timeout' => 10,
-        ]);
-        if (is_wp_error($pageResp)) continue;
-        $page = json_decode(wp_remote_retrieve_body($pageResp), true);
-        if (!is_array($page) || empty($page['html'])) continue;
-        // Real expiry as of 2026-11-24 (platform setting, sent as
-        // cache_ttl_seconds on every manifest — defaults to 0/forever only
-        // if an old server response doesn't include it). This transient is
-        // still the offline-cache fallback (spec Section 9) for however long
-        // it lives, but it no longer lives forever by default — a finite
-        // expiry is what actually lets a cancelled client's content stop
-        // being servable even if this specific check-in is somehow missed.
-        set_transient('pluscities_page_' . $cp['page_id'], $page, (int) ($manifest['cache_ttl_seconds'] ?? 0));
-        update_option('pluscities_page_url_' . md5($cp['url']), $cp['page_id']);
+        // cache_ttl_seconds (manifest/platform setting) no longer governs
+        // page content — see pluscities_delivery_fetch_page()'s docblock for
+        // why a finite expiry here was the actual bug, not a safety net.
+        if (pluscities_delivery_fetch_page($cp['page_id'])) {
+            update_option('pluscities_page_url_' . md5($cp['url']), $cp['page_id']);
+        }
     }
 
     // Reconciliation — delete anything cached earlier that's no longer
@@ -544,6 +572,7 @@ add_action('template_redirect', function () {
     $url    = '/' . $base . '/' . trim($slug, '/') . '/';
     $pageId = get_option('pluscities_page_url_' . md5($url));
     $page   = $pageId ? get_transient('pluscities_page_' . $pageId) : false;
+    if ($pageId && !$page) $page = pluscities_delivery_fetch_page($pageId);
 
     pluscities_delivery_output_page($page);
 });
@@ -591,6 +620,7 @@ add_action('template_redirect', function () {
     $url    = '/' . $path . '/';
     $pageId = get_option('pluscities_page_url_' . md5($url));
     $page   = $pageId ? get_transient('pluscities_page_' . $pageId) : false;
+    if ($pageId && !$page) $page = pluscities_delivery_fetch_page($pageId);
     if (!$page) return; // genuinely not ours either — leave WordPress's real 404 alone
 
     // WordPress already flagged this request 404 (that's the only reason

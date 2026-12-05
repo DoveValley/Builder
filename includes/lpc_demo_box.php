@@ -421,6 +421,35 @@ function lpc_demo_redeploy_plugin(string $domain): array
     return ['ok' => $ok, 'message' => $ok ? 'Plugin redeployed from the repo' : ('Redeploy failed: ' . $r['output'])];
 }
 
+/** Same shape as lpc_demo_redeploy_plugin() above, for the current PlusCities
+ *  delivery plugin instead of the retired LPC one — this box's demo sites run
+ *  pluscities-delivery under its real repo slug (no agency-branding rename,
+ *  unlike a real client's downloaded zip), so a straight directory sync is
+ *  all a version bump needs here. */
+function lpc_demo_redeploy_pluscities_plugin(string $domain): array
+{
+    $siteUser = LPC_DEMO_BOX_SITE_USER;
+    $destDir  = '/home/' . $siteUser . '/web/' . $domain . '/public_html/wp-content/plugins/pluscities-delivery';
+    $src = rtrim(__DIR__ . '/../wp-plugin/pluscities-delivery', '/');
+    if (!is_dir($src)) return ['ok' => false, 'message' => 'Plugin source not found in repo'];
+
+    $stageCmd = sprintf(
+        'rsync -az --delete -e %s %s %s@%s:/tmp/pluscities_plugin_stage/',
+        escapeshellarg('ssh -i ' . LPC_DEMO_BOX_SSH_KEY . ' -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no'),
+        escapeshellarg($src . '/'),
+        escapeshellarg(LPC_DEMO_BOX_SSH_USER),
+        escapeshellarg(LPC_DEMO_BOX_HOST)
+    );
+    shell_exec($stageCmd . ' 2>&1');
+
+    $applyCmd = 'rsync -a --delete /tmp/pluscities_plugin_stage/ ' . escapeshellarg($destDir . '/')
+              . ' && chown -R ' . escapeshellarg($siteUser . ':www-data') . ' ' . escapeshellarg($destDir)
+              . ' && echo REDEPLOY_OK';
+    $r = lpc_demo_box_ssh($applyCmd);
+    $ok = strpos($r['output'], 'REDEPLOY_OK') !== false;
+    return ['ok' => $ok, 'message' => $ok ? 'PlusCities plugin redeployed from the repo' : ('Redeploy failed: ' . $r['output'])];
+}
+
 /**
  * Deploy the internal-only "back to Site Factory" badge as an mu-plugin — mu-plugins
  * autoload with no activation step, so this can't be left switched off like a
