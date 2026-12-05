@@ -40,6 +40,7 @@ $TABS = [
     'niche_to_page_architecture' => 'Niche to Page Architecture',
     'research'             => 'Research',
     'plugin'               => 'Plug-in',
+    'service_area_page'    => 'Service Area Page',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -50,7 +51,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -1199,9 +1200,10 @@ function platform_info_content_flow_data(): array {
             published to a separate delivery server their WordPress plugin fetches from — a thin,
             stateless proxy that renders inside <strong>their own theme's header/footer</strong>, so it
             inherits their real site's look with no custom CSS to fight against. A small floating badge
-            the plugin injects site-wide links back to a public "Service Cities" hub page, grouped
-            State &gt; Hub Area &gt; City &gt; Services, with real nearby-city cross-linking between
-            pages.</li>
+            the plugin injects site-wide links back to a public Service Area listing page, grouped
+            City &gt; Services by default — or, optionally, Location &gt; City &gt; Services for a
+            client with more than one (see the Service Area Page tab) — with real nearby-city
+            cross-linking between pages.</li>
         <li><strong>Each industry has its own template for what a page should cover.</strong> A niche
             profile (Niche Profiles, sidebar) defines content slots and a default service list
             per industry vertical — a new client's wizard offers these as checkboxes, never auto-copied.</li>
@@ -2380,7 +2382,9 @@ function platform_info_content_flow_data(): array {
         (<code>lufkin-tx/bankruptcy</code>). The captured string is looked up directly against
         whatever's cached under that exact URL, never split into city/service pieces by the
         plugin itself. A second rule, the bare base path, routes to the hub/listing page
-        (<code>pluscities_hub</code>). A third route exists for a client with "Service pages
+        (<code>pluscities_hub</code>) &mdash; its HTML (including any optional Location grouping,
+        see the Service Area Page tab) is assembled entirely server-side; this plugin just places
+        whatever comes back, same as any other page. A third route exists for a client with "Service pages
         live under <code>/{base}/</code>" turned off (<code>prefix_service_pages=false</code>,
         set on the admin's Service Area tab) &mdash; since no rewrite rule can safely claim an
         arbitrary root-level slug without risking every real page/post on the site, this one only
@@ -2644,6 +2648,149 @@ function platform_info_content_flow_data(): array {
         client sites live on different, unrelated hosting &mdash; those have no deploy mechanism
         built yet and would need either the manual zip-reinstall path above, or a new
         site-specific deploy mechanism written for wherever they're actually hosted.
+    </p>
+<?php endif; ?>
+
+<?php if ($tab === 'service_area_page'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">The Service Area Page</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        One client-level listing page — not a block on a client's individual city/service pages, which
+        is the different "Service Area block" described on the City Page tab. This is the single page
+        every one of those real pages links back to: "all the places and services we offer, in one
+        place." Admin screen: <code>admin/pluscities_hub_edit.php</code>
+        (<code>admin/pluscities_hub_edit_save.php</code> saves it); real rendering:
+        <code>pluscities_render_hub_blocks()</code> in <code>includes/pluscities_writer.php</code>, the
+        exact same function whether an operator is looking at this client's live URL or the plugin is
+        fetching it for real (<code>admin/pluscities_sync.php</code>'s <code>?action=hub</code>) — see
+        the Plug-in tab for how a request actually reaches it.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Objective</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Give every client one page that honestly lists what's actually live right now, with zero
+        chance of drifting out of sync with reality. It isn't manually typed or manually kept up to
+        date — the city/service list is <strong>derived automatically</strong> from whatever pages are
+        currently published for that client (<code>pages</code> table, <code>status = 'live'</code>).
+        Publish a new page, or unpublish one, and this listing is already correct on the very next
+        request — nothing to remember to go update by hand. This screen only edits the
+        <em>settings, text, and format</em> around that auto-derived list, never the list's actual
+        contents.
+    </p>
+
+    <h4 style="margin-bottom:4px;">What the admin screen actually controls</h4>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Page Settings</strong> — whether the page exists at all (<code>enabled</code>; off
+            404s it immediately), its URL slug (<code>url_base_path</code>, default
+            <code>service-area</code>), the slug <em>pattern</em> new pages get built with
+            (<code>slug_pattern</code> — only affects pages built after the change, never an existing
+            one), whether new service pages nest under this page's URL or sit at the site root
+            (<code>prefix_service_pages</code>), and the floating "All Service Areas" pill shown
+            site-wide (on/off, and its text). Deliberately split into its own form/Save button from
+            Content below — two fields here (disabling the page, changing its slug) can break a real
+            live URL immediately, so each carries its own JS <code>confirm()</code> guard, and a risky
+            structural change is never bundled into the same one click as a harmless text edit.</li>
+        <li><strong>Content</strong> — the top intro text and footer text (plain HTML, with
+            <code>{{business_name}}</code> substitution), and the City Area Format: Simple List,
+            Compact Grid, Detailed Card, or fully Custom HTML (<code>{{city}}</code>/
+            <code>{{services}}</code> tokens). A live, no-Save-needed JS preview mocks up one example
+            city in whichever format is currently selected — not the client's real theme, just a quick
+            gut-check of the text/format choice itself.</li>
+        <li><strong>Locations</strong> (added 2026-12-05) — an optional extra grouping level above the
+            city list, covered in full below.</li>
+    </ul>
+
+    <h4 style="margin-bottom:4px;">Locations — optional grouping above the city list</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Off by default, and every client that doesn't touch it keeps today's exact flat City &rarr;
+        Services listing, byte-for-byte unchanged. A client can instead group their cities under named
+        <strong>Locations</strong> &mdash; purely a display label with a name and nothing else (no
+        address, no phone) &mdash; rendering as Location &rarr; City &rarr; Services instead. Built
+        deliberately distinct from <code>identity.hubs</code> (a client's real physical business
+        address/phone, edited on the Business Info tab) precisely because the two concepts could
+        otherwise collide in an operator's head under the same word — so the word itself is editable
+        (<code>location_label</code>, defaults to "Location"; each individual location also has its own
+        separately-editable name) rather than hardcoded.
+    </p>
+    <ul style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li>Locations are managed as a simple add/rename/remove/reorder list; a client assigns each of
+            its live cities to one from a dropdown.</li>
+        <li><strong>Turning the toggle on is blocked until every live city has an assignment</strong> —
+            the save handler names the specific cities still missing one rather than a generic refusal,
+            and still saves everything else typed (the location list, the label, whatever assignments
+            did go through) even when the toggle itself gets refused.</li>
+        <li><strong>Deleting a location auto-unassigns its cities</strong> rather than blocking the
+            delete or cascading anything destructive — they simply fall back to unassigned.</li>
+        <li><strong>An empty location still renders its own heading</strong> on the live page (with a
+            plain "No cities assigned yet" placeholder) rather than silently disappearing.</li>
+        <li><strong>A city added later</strong> (via Add Page or Research, after the toggle's already
+            on) lands in a generic "Unassigned" group on the live page rather than vanishing from the
+            listing entirely — turning the toggle on only guarantees full coverage <em>at that
+            moment</em>, not forever.</li>
+    </ul>
+
+    <h4 style="margin-bottom:4px;">Use cases</h4>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>1. A typical single-location
+        client (the common case, and every client before 2026-12-05).</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Locations toggle stays off. The page shows exactly one flat grid: every live city, each with its
+        own card/row of service links, in whichever City Area Format is chosen. Nothing about this
+        screen changed for these clients at all.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>2. A multi-branch client wants
+        their cities grouped by branch.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The operator adds a location per branch (e.g. "North Houston," "Dallas Metro"), assigns each
+        live city to one from its dropdown, confirms every city has an assignment, then turns the
+        toggle on and saves. The live page now shows each branch as its own heading, with that branch's
+        cities and their services underneath — in the order the locations list was arranged (reorder
+        with the up/down controls, no page reload needed).
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>3. Trying to turn Locations on
+        before every city is assigned.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        A fast client-side check fires an immediate <code>alert()</code> naming the unassigned cities
+        before the form even submits. The server-side check is the real, authoritative one regardless
+        (same check, same city names) &mdash; the toggle is force-saved back off and a warning banner
+        names exactly which cities still need one, while every other edit on the form (new locations,
+        renamed label, whatever assignments were made) still saves.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>4. Deleting a location that
+        still has cities assigned to it.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Those cities simply become unassigned, not deleted or orphaned. If Locations is already on and
+        this leaves any city with no group, the live page shows them under "Unassigned" until someone
+        reassigns them &mdash; it does not quietly turn Locations back off or hide those cities.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>5. The word "Location" already
+        means something else for this client.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        The operator retypes the "What do you call these?" field to "Region," "Branch," or whatever
+        fits &mdash; every label on this screen (the Add button, the table column header, the toggle
+        text) updates live via JS as it's typed, and the live page's own group headings were always each
+        location's own individual name anyway, never the generic word.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 4px;"><strong>6. Turning the whole Service
+        Area Page off entirely.</strong></p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0 0 14px;">
+        Unrelated to Locations &mdash; the Page Settings "enabled" checkbox. The page 404s immediately
+        (confirmed with a JS warning first, since this can break real live traffic), and the floating
+        pill linking to it disappears site-wide at the same time, since there's nothing left to send
+        visitors to.
+    </p>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Honest status:</strong> the Locations feature above is verified by direct function
+        calls against real code (confirmed the no-Locations render is byte-identical to before this
+        existed; confirmed the grouped render across named/empty/unassigned branches; confirmed the
+        save handler's validation for all three save-time behaviors) and a disposable QA client, not a
+        real client clicking through it in a live browser yet &mdash; same honesty bar as the Research
+        tab. Treat this as "built and code-verified," not "walked through live," until a real client
+        actually turns it on.
     </p>
 <?php endif; ?>
 
