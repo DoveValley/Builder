@@ -263,13 +263,22 @@ if ($action === 'create') {
     // hardcoded slice ONLY if the form submitted zero picks (e.g. JS
     // disabled) — client creation must never silently fail to produce a
     // working first page just because the picker didn't run client-side.
+    // Service-aware (fixed 2026-12-05, Block Library redesign step 8) — a
+    // real, previously-live bug: $niche above is the plain niche-level
+    // resolve, so a block this one service has excluded via its own Service
+    // Override (step 3) could pass validation here (niche-level pool still
+    // contains it) only for pluscities_create_page() — which IS service-
+    // aware internally — to reject the whole page, leaving a freshly-
+    // created client with zero working pages. Re-resolving per the one real
+    // service this first page is actually for closes the gap at the source.
+    $pageNiche = pluscities_niche_resolved_for_service($nicheId, $validServices[0]) ?? $niche;
     $picks = pluscities_validate_block_picks(
-        $niche,
+        $pageNiche,
         (array) ($_POST['city_block_picks'] ?? []),
         (array) ($_POST['service_block_picks'] ?? [])
     );
-    $cityPicks    = $picks['city']    ?: array_slice($niche['city_blocks'] ?? [], 0, 6);
-    $servicePicks = $picks['service'] ?: array_slice($niche['service_blocks'] ?? [], 0, 4);
+    $cityPicks    = $picks['city']    ?: array_slice($pageNiche['city_blocks'] ?? [], 0, 6);
+    $servicePicks = $picks['service'] ?: array_slice($pageNiche['service_blocks'] ?? [], 0, 4);
     $result = pluscities_create_page($clientId, $cities[0], $validServices[0], $cityPicks, $servicePicks, $actor);
     if (!$result['ok']) {
         header('Location: pluscities_clients.php?msg=warning:' . urlencode('Client created, but the first page failed: ' . $result['msg'])); exit;

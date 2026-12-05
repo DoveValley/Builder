@@ -84,8 +84,17 @@ $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] 
 // Client wizard uses. Only the real combo count decides this, not a choice
 // made on the form.
 if (count($validCities) === 1 && count($validServices) === 1) {
-    $cityPicks    = $niche['happy_path_city_blocks'] ?? [];
-    $servicePicks = $niche['happy_path_service_blocks'] ?? [];
+    // Service-aware (fixed 2026-12-05, Block Library redesign step 8) — a
+    // real, previously-live bug: $niche above is the plain niche-level
+    // resolve, so a happy-path block this one service has excluded via its
+    // own Service Override (step 3) would still get picked here, then
+    // pluscities_create_page() — which IS service-aware internally — would
+    // reject it outright, leaving a freshly-added page silently never
+    // created. Re-resolving per the one real service this page is actually
+    // for closes the gap at the source instead of just catching the reject.
+    $pageNiche = pluscities_niche_resolved_for_service($client['niche_id'] ?? '', $validServices[0]) ?? $niche;
+    $cityPicks    = $pageNiche['happy_path_city_blocks'] ?? [];
+    $servicePicks = $pageNiche['happy_path_service_blocks'] ?? [];
     $result = pluscities_create_page($clientId, $validCities[0], $validServices[0], $cityPicks, $servicePicks, $actor);
     if (!$result['ok']) {
         header('Location: pluscities_page_add.php?client_id=' . urlencode($clientId) . '&msg=' . urlencode('error:' . $result['msg'])); exit;
