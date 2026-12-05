@@ -95,6 +95,11 @@ if ($action === 'create') {
     // never a choice the agency has to make themselves.
     $cities = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['cities'] ?? ''))), fn($v) => $v !== ''));
     $services = (array) ($_POST['services'] ?? []);
+    // Per-combo exclusion grid (step 6, docs/pluscities-block-library-
+    // redesign.md) — "city_id|service_slug" pairs, one per line, from the
+    // wizard's own grid. Validated below once $cities/$validServices are
+    // known, same "never trust blindly" discipline as everything else here.
+    $excludedComboLines = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['excluded_combos'] ?? ''))), fn($v) => $v !== ''));
 
     if ($businessName === '' || $domain === '' || $agencyId === '' || $nicheId === '' || $hubAddress === '' || $hubPhone === ''
         || !$cities || !$services) {
@@ -116,6 +121,17 @@ if ($action === 'create') {
     $validServices = array_values(array_intersect($services, array_column($niche['services'] ?? [], 'slug')));
     if (!$validServices) {
         header('Location: pluscities_clients.php?msg=error:No+valid+services+selected'); exit;
+    }
+    // Drop any exclusion pair whose city or service isn't actually part of
+    // this request — a stale/tampered pair just silently doesn't exclude
+    // anything, rather than being trusted at face value.
+    $excludedCombos = [];
+    foreach ($excludedComboLines as $line) {
+        if (!str_contains($line, '|')) continue;
+        [$exCity, $exService] = explode('|', $line, 2);
+        if (in_array($exCity, $cities, true) && in_array($exService, $validServices, true)) {
+            $excludedCombos[] = $exCity . '|' . $exService;
+        }
     }
 
     // Domain uniqueness — checked against every active client, not just this
@@ -234,7 +250,7 @@ if ($action === 'create') {
         // path (see below for why single-page mode still gets one).
         $launch = pluscities_bulk_create_pages_launch(
             $clientId, $cities, $validServices,
-            (int) ($_POST['first_city_drive_minutes'] ?? 15), $actor
+            (int) ($_POST['first_city_drive_minutes'] ?? 15), $actor, $excludedCombos
         );
         header('Location: pluscities_bulk_progress.php?client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
             . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . 'Client "' . $businessName . '" created. ' . ($launch['msg'] ?: 'Building ' . count($cities) . ' x ' . count($validServices) . ' pages in the background…'))

@@ -75,6 +75,11 @@ lpc_admin_open('pluscities_clients', 'Add Page');
 .pc-near-row small{color:var(--pc-muted,#52607a);}
 .pc-selected-chip{display:inline-flex;align-items:center;gap:6px;background:#eef2f7;border-radius:999px;padding:4px 6px 4px 12px;font-size:.82rem;margin:0 6px 6px 0;}
 .pc-selected-chip button{border:none;background:#d1d9e6;color:#334155;border-radius:50%;width:18px;height:18px;line-height:1;cursor:pointer;font-size:.74rem;}
+#pc-combo-grid-table{border-collapse:collapse;}
+#pc-combo-grid-table th,#pc-combo-grid-table td{border:1px solid var(--pc-line,#e2e8f2);padding:6px 10px;font-size:.82rem;text-align:center;}
+#pc-combo-grid-table th{background:#f8fafc;font-weight:600;}
+#pc-combo-grid-table td.pc-combo-city{text-align:left;font-weight:600;white-space:nowrap;}
+#pc-combo-grid-table input[type=checkbox]{accent-color:#16a34a;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -161,6 +166,15 @@ lpc_admin_open('pluscities_clients', 'Add Page');
             <?php endforeach; ?>
         </div>
 
+        <div id="pc-combo-grid-wrap" style="flex-basis:100%;display:none;margin-bottom:10px;">
+            <div class="pc-section-label" style="margin:0 0 4px;">Fine-tune which city × service combinations to build</div>
+            <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
+                Starts fully checked — uncheck a box when a service genuinely doesn't belong in that city.
+            </p>
+            <div style="overflow-x:auto;"><table id="pc-combo-grid-table"></table></div>
+        </div>
+        <textarea name="excluded_combos" id="pc-excluded-combos" style="display:none;"></textarea>
+
         <div id="pc-combo-hint" style="flex-basis:100%;font-size:.78rem;color:#6b7280;margin:0 0 8px;"></div>
 
         <div style="flex-basis:100%;">
@@ -171,17 +185,76 @@ lpc_admin_open('pluscities_clients', 'Add Page');
 <script>
 (function() {
     var comboHintEl = document.getElementById('pc-combo-hint');
-    function updateCombo() {
+    // Per-combo exclusion grid (step 6, docs/pluscities-block-library-
+    // redesign.md) — keyed "cityId|serviceSlug", only ever holds combos a
+    // human explicitly unchecked. Starts empty (today's full-cross-product
+    // behavior, unchanged) and is pruned to currently-selected city/service
+    // pairs on every rebuild so a removed city/service can never leave a
+    // stale exclusion silently affecting a future, unrelated combo.
+    var excludedCombos = new Set();
+    var gridWrapEl   = document.getElementById('pc-combo-grid-wrap');
+    var gridTableEl  = document.getElementById('pc-combo-grid-table');
+    var excludedField = document.getElementById('pc-excluded-combos');
+
+    function comboKey(cityId, svcSlug) { return cityId + '|' + svcSlug; }
+    function syncExcludedField() { excludedField.value = Array.from(excludedCombos).join('\n'); }
+
+    function checkedServices() {
+        return Array.prototype.slice.call(document.querySelectorAll('.pc-service-cb:checked'))
+            .map(function(cb) { return { slug: cb.value, label: cb.parentElement.textContent.trim() }; });
+    }
+
+    function rebuildComboGrid() {
+        var services = checkedServices();
+        var cities = selectedCities;
+        var validKeys = new Set();
+        cities.forEach(function(c) { services.forEach(function(s) { validKeys.add(comboKey(c.id, s.slug)); }); });
+        Array.from(excludedCombos).forEach(function(k) { if (!validKeys.has(k)) excludedCombos.delete(k); });
+
+        if (cities.length < 1 || services.length < 1 || cities.length * services.length <= 1) {
+            gridWrapEl.style.display = 'none';
+            gridTableEl.innerHTML = '';
+            return;
+        }
+        gridWrapEl.style.display = 'block';
+        var html = '<thead><tr><th></th>' + services.map(function(s) { return '<th>' + s.label.replace(/</g, '&lt;') + '</th>'; }).join('') + '</tr></thead><tbody>';
+        cities.forEach(function(c) {
+            html += '<tr><td class="pc-combo-city">' + (c.city + ', ' + c.ss).replace(/</g, '&lt;') + '</td>';
+            services.forEach(function(s) {
+                var key = comboKey(c.id, s.slug);
+                html += '<td><input type="checkbox" class="pc-combo-cb" data-key="' + key + '" ' + (excludedCombos.has(key) ? '' : 'checked') + '></td>';
+            });
+            html += '</tr>';
+        });
+        html += '</tbody>';
+        gridTableEl.innerHTML = html;
+        gridTableEl.querySelectorAll('.pc-combo-cb').forEach(function(cb) {
+            cb.addEventListener('change', function() {
+                if (cb.checked) excludedCombos.delete(cb.dataset.key); else excludedCombos.add(cb.dataset.key);
+                syncExcludedField();
+                refreshComboCountText();
+            });
+        });
+        syncExcludedField();
+    }
+
+    function refreshComboCountText() {
         var serviceCount = document.querySelectorAll('.pc-service-cb:checked').length;
         var cityCount = selectedCities.length;
         if (!cityCount || !serviceCount) {
             comboHintEl.textContent = '';
-        } else {
-            var n = cityCount * serviceCount;
-            comboHintEl.textContent = 'This creates ' + n + ' page' + (n === 1 ? '' : 's') + ' ('
-                + cityCount + ' cit' + (cityCount === 1 ? 'y' : 'ies') + ' × ' + serviceCount + ' service' + (serviceCount === 1 ? '' : 's')
-                + '), each using the default blocks above' + (n === 1 ? '.' : ' — built as a background job with live progress.');
+            return;
         }
+        var raw = cityCount * serviceCount;
+        var n = raw - excludedCombos.size;
+        comboHintEl.textContent = 'This creates ' + n + ' page' + (n === 1 ? '' : 's')
+            + (excludedCombos.size ? ' (' + raw + ' minus ' + excludedCombos.size + ' excluded combo' + (excludedCombos.size === 1 ? '' : 's') + ')' : ' (' + cityCount + ' cit' + (cityCount === 1 ? 'y' : 'ies') + ' × ' + serviceCount + ' service' + (serviceCount === 1 ? '' : 's') + ')')
+            + ', each using the default blocks above' + (raw === 1 ? '.' : ' — built as a background job with live progress.');
+    }
+
+    function updateCombo() {
+        rebuildComboGrid();
+        refreshComboCountText();
     }
     var serviceBoxes = document.querySelectorAll('.pc-service-cb');
     serviceBoxes.forEach(function(b) { b.addEventListener('change', updateCombo); });
@@ -345,7 +418,7 @@ lpc_admin_open('pluscities_clients', 'Add Page');
             if (anchorCb) { anchorCb.setCustomValidity('Pick at least one service.'); anchorCb.reportValidity(); }
             return;
         }
-        var n = selectedCities.length * serviceCount;
+        var n = selectedCities.length * serviceCount - excludedCombos.size;
         if (!confirm('Create ' + n + ' page' + (n === 1 ? '' : 's') + ' using the default blocks?')) e.preventDefault();
     });
 })();

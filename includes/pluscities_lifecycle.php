@@ -554,9 +554,14 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
  * happens in the detached script, includes/pluscities_bulk_pages_cli.php —
  * this function only launches it and hands back the run_id to poll.
  *
+ * $excluded_combos (added 2026-12-05, Block Library redesign step 6): a flat
+ * list of "city_id|service_key" pairs to skip — the per-combo exclusion grid
+ * on the New Client wizard / Add Page screens. Empty by default, same full
+ * cross-product behavior as before this existed.
+ *
  * @return array{run_id:string,started:bool,msg:string}
  */
-function pluscities_bulk_create_pages_launch(string $client_id, array $cities, array $services, int $drive_minutes, string $actor): array
+function pluscities_bulk_create_pages_launch(string $client_id, array $cities, array $services, int $drive_minutes, string $actor, array $excluded_combos = []): array
 {
     require_once __DIR__ . '/multisite/batch.php';
 
@@ -565,7 +570,7 @@ function pluscities_bulk_create_pages_launch(string $client_id, array $cities, a
         return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
     }
 
-    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $client_id, $cities, $services, $drive_minutes, $actor) {
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $client_id, $cities, $services, $drive_minutes, $actor, $excluded_combos) {
         // One bulk job at a time per client — same "is one already running"
         // guard every other detached job in this codebase uses, scoped to
         // this client's own runs dir rather than a shared one.
@@ -583,6 +588,7 @@ function pluscities_bulk_create_pages_launch(string $client_id, array $cities, a
             '--drive-minutes=' . $drive_minutes,
             '--actor=' . $actor,
         ];
+        if ($excluded_combos) $args[] = '--exclude=' . implode(',', $excluded_combos);
         ms_launch_job_now($dir, '__PC_BULK_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];
     });

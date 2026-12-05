@@ -25,6 +25,13 @@
  *
  * Usage: php includes/pluscities_bulk_pages_cli.php <client_id> --run-id=X
  *   --cities=city1,city2 --services=slug1,slug2 --actor=foo
+ *   [--exclude=city1|slug1,city2|slug2]
+ *
+ * --exclude (added 2026-12-05, Block Library redesign step 6): specific
+ * city×service combos to skip, from the New Client wizard / Add Page
+ * screens' per-combo exclusion grid. Skipped combos are recorded with
+ * status 'skipped' (not 'failed') — they were never attempted, not a
+ * build error.
  */
 if (PHP_SAPI !== 'cli') { fwrite(STDERR, "pluscities_bulk_pages_cli.php is CLI only\n"); exit(2); }
 
@@ -33,11 +40,12 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/multisite/batch.php'; // ms_pid_start_time() — liveness bookkeeping, shared not reinvented
 
 $clientId = $argv[1] ?? '';
-$runId = ''; $citiesArg = ''; $servicesArg = ''; $actor = 'system:bulk'; $driveMinutes = 15;
+$runId = ''; $citiesArg = ''; $servicesArg = ''; $excludeArg = ''; $actor = 'system:bulk'; $driveMinutes = 15;
 foreach (array_slice($argv, 2) as $a) {
     if (str_starts_with($a, '--run-id='))  $runId = substr($a, 9);
     if (str_starts_with($a, '--cities='))  $citiesArg = substr($a, 9);
     if (str_starts_with($a, '--services=')) $servicesArg = substr($a, 11);
+    if (str_starts_with($a, '--exclude=')) $excludeArg = substr($a, 10);
     if (str_starts_with($a, '--actor='))   $actor = substr($a, 8);
     if (str_starts_with($a, '--drive-minutes=')) $driveMinutes = (int) substr($a, 16);
 }
@@ -46,6 +54,7 @@ if ($clientId === '' || $runId === '' || !preg_match('/^[A-Za-z0-9._-]{1,64}$/',
 }
 $cities   = array_values(array_filter(array_map('trim', explode(',', $citiesArg))));
 $services = array_values(array_filter(array_map('trim', explode(',', $servicesArg))));
+$excludedCombos = array_fill_keys(array_values(array_filter(array_map('trim', explode(',', $excludeArg)))), true);
 
 $runsDir = PLUSCITIES_BULK_RUNS_DIR . $clientId . '/runs/';
 if (!is_dir($runsDir)) mkdir($runsDir, 0775, true);
@@ -104,6 +113,17 @@ $servicePicks = $niche['happy_path_service_blocks'] ?? [];
 $results = [];
 foreach ($cities as $cityId) {
     foreach ($services as $serviceKey) {
+        if (isset($excludedCombos[$cityId . '|' . $serviceKey])) {
+            $results[] = [
+                'city_id'     => $cityId,
+                'service_key' => $serviceKey,
+                'status'      => 'skipped',
+                'msg'         => 'Excluded by the city/service selection grid — never attempted.',
+                'page_id'     => null,
+            ];
+            $writeStatus('running', $results);
+            continue;
+        }
         // The old ≥3-real-driver pre-check SKIP was removed 2026-11-29 — it
         // was throwing away pages with solid, reliable dataset content
         // (climate/soil/house-age) just because 1-2 of the flakier

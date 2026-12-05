@@ -64,6 +64,19 @@ if (!$validCities) {
     header('Location: pluscities_page_add.php?client_id=' . urlencode($clientId) . '&msg=error:' . urlencode('None of the picked cities are real — pick from the search dropdown.')); exit;
 }
 
+// Per-combo exclusion grid (step 6, docs/pluscities-block-library-redesign.md)
+// — "city_id|service_slug" pairs, one per line, from the form's own grid.
+// Dropped if the city or service isn't actually part of this request — a
+// stale/tampered pair just silently doesn't exclude anything.
+$excludedCombos = [];
+foreach (array_filter(array_map('trim', explode("\n", (string) ($_POST['excluded_combos'] ?? '')))) as $line) {
+    if (!str_contains($line, '|')) continue;
+    [$exCity, $exService] = explode('|', $line, 2);
+    if (in_array($exCity, $validCities, true) && in_array($exService, $validServices, true)) {
+        $excludedCombos[] = $exCity . '|' . $exService;
+    }
+}
+
 $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
 
 // Exactly one page to build -> create it inline and land on it directly;
@@ -102,7 +115,7 @@ if (count($validCities) === 1 && count($validServices) === 1) {
 // creating each one inline. Every combo uses its service's family
 // happy-path blocks automatically, same as the wizard's own bulk path; the
 // CLI job adds each real city to target_cities itself as it goes.
-$launch = pluscities_bulk_create_pages_launch($clientId, $validCities, $validServices, $driveMinutes, $actor);
+$launch = pluscities_bulk_create_pages_launch($clientId, $validCities, $validServices, $driveMinutes, $actor, $excludedCombos);
 header('Location: pluscities_bulk_progress.php?client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
     . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . ($launch['msg'] ?: 'Building ' . count($validCities) . ' x ' . count($validServices) . ' pages in the background…'))
 ); exit;
