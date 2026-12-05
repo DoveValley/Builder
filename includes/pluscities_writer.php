@@ -578,8 +578,13 @@ function pluscities_hub_expand_loop(string $template, string $tag, array $items,
         }
         $innerStart = $start + strlen($openTag);
         $inner = substr($template, $innerStart, $cursor - strlen($closeTag) - $innerStart);
+        $i = 0;
         foreach ($items as $item) {
-            $result .= $fillFn($item, $inner);
+            // $i passed as a 3rd arg — ignored by closures that don't declare
+            // it (e.g. city_loop/service_loop), used by location_loop below
+            // for {{location_index}} (map-pin colors, alternating styles).
+            $result .= $fillFn($item, $inner, $i);
+            $i++;
         }
         $pos = $cursor;
     }
@@ -590,9 +595,13 @@ function pluscities_hub_expand_loop(string $template, string $tag, array $items,
  *  ALL of them for a flat/top-level loop, or just one location's cities when
  *  called from inside {{location_loop}} below. Inside the loop:
  *  {{city}}, {{services}} (the same ready-made list every built-in format
- *  uses), and a nested {{service_loop}}...{{/service_loop}} for anyone who
- *  wants to restyle individual service links from scratch rather than take
- *  the pre-built list. */
+ *  uses), {{city_lat}}/{{city_lng}} (real coordinates, same `cities` table
+ *  lookup pluscities_city_label() itself already relies on — added
+ *  2026-12-05 for a map example; plain numbers, not escaped, since they're
+ *  never placed as HTML text, only JS/attribute numeric literals), and a
+ *  nested {{service_loop}}...{{/service_loop}} for anyone who wants to
+ *  restyle individual service links from scratch rather than take the
+ *  pre-built list. */
 function pluscities_hub_render_city_loop(string $template, array $cityIds, array $byCity, array $serviceLabels): string
 {
     return pluscities_hub_expand_loop($template, 'city_loop', $cityIds, function ($cityId, $inner) use ($byCity, $serviceLabels) {
@@ -605,25 +614,37 @@ function pluscities_hub_render_city_loop(string $template, array $cityIds, array
                 $svcInner
             );
         });
+        $cityRecord = function_exists('infra_city_get') ? infra_city_get($cityId) : null;
         return str_replace(
-            ['{{city}}', '{{services}}'],
-            [htmlspecialchars(pluscities_city_label($cityId)), pluscities_hub_services_list_html($cityPages, $serviceLabels)],
+            ['{{city}}', '{{services}}', '{{city_lat}}', '{{city_lng}}'],
+            [
+                htmlspecialchars(pluscities_city_label($cityId)),
+                pluscities_hub_services_list_html($cityPages, $serviceLabels),
+                (string) ($cityRecord['lat'] ?? ''),
+                (string) ($cityRecord['lng'] ?? ''),
+            ],
             $withServiceLoop
         );
     });
 }
 
 /** Expands {{location_loop}}...{{/location_loop}}, each iteration getting
- *  {{location_name}} plus its OWN nested {{city_loop}} scoped to just that
- *  location's cities (via pluscities_hub_render_city_loop above) — the
- *  mechanism that makes grouping "a shortcode you choose to use" instead of
- *  a setting this engine has to coordinate with the use_locations toggle. */
+ *  {{location_name}}, {{location_index}} (0-based position — added
+ *  2026-12-05, e.g. for picking a map-pin color from a fixed palette) plus
+ *  its OWN nested {{city_loop}} scoped to just that location's cities (via
+ *  pluscities_hub_render_city_loop above) — the mechanism that makes
+ *  grouping "a shortcode you choose to use" instead of a setting this
+ *  engine has to coordinate with the use_locations toggle. */
 function pluscities_hub_render_location_loop(string $template, array $locations, array $byLocation, array $byCity, array $serviceLabels): string
 {
-    return pluscities_hub_expand_loop($template, 'location_loop', $locations, function ($loc, $inner) use ($byLocation, $byCity, $serviceLabels) {
+    return pluscities_hub_expand_loop($template, 'location_loop', $locations, function ($loc, $inner, $index) use ($byLocation, $byCity, $serviceLabels) {
         $cityIds = $byLocation[$loc['id']] ?? [];
         $filled = pluscities_hub_render_city_loop($inner, $cityIds, $byCity, $serviceLabels);
-        return str_replace('{{location_name}}', htmlspecialchars((string) $loc['name']), $filled);
+        return str_replace(
+            ['{{location_name}}', '{{location_index}}'],
+            [htmlspecialchars((string) $loc['name']), (string) $index],
+            $filled
+        );
     });
 }
 
