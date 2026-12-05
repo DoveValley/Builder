@@ -34,7 +34,10 @@ require_once __DIR__ . '/pluscities_color_detect.php';
 require_once __DIR__ . '/pluscities_research.php';
 require_once __DIR__ . '/pluscities_visual_registry.php';
 require_once __DIR__ . '/pluscities_area_map.php';
-require_once __DIR__ . '/pluscities_data_chart.php';
+// pluscities_data_chart.php (the old bespoke Housing Snapshot, Census stat
+// tiles) retired 2026-12-05 — housing content now reuses the climate chart
+// engine below (homes_by_decade), one mechanism for every data-driven
+// chart instead of two. See docs/pluscities-block-library-redesign.md.
 require_once __DIR__ . '/pluscities_climate_chart.php';
 require_once __DIR__ . '/pluscities_soil_snapshot.php';
 require_once __DIR__ . '/pluscities_driver_library.php';

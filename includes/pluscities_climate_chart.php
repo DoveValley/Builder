@@ -94,6 +94,20 @@ function pluscities_climate_chart_folder(string $niche_id): string
     return PLUSCITIES_CLIMATE_CHART_NICHE_SLUGS[$niche_id] ?? $niche_id;
 }
 
+/**
+ * Which chart_id(s) render at the housing_stock anchor instead of the
+ * usual climate_data one — added 2026-12-05 (Block Library redesign step
+ * 2) when the old bespoke Housing Snapshot (Census stat tiles,
+ * includes/pluscities_data_chart.php, now deleted) was retired in favor of
+ * reusing this same shared chart engine for housing content too, so there
+ * is genuinely one mechanism for every data-driven chart, not two. Still
+ * just an entry in a niche's ordinary climate_chart_ids list — this
+ * constant only decides WHERE on the page it renders, same split
+ * pluscities_render_climate_chart()/pluscities_render_housing_chart()
+ * below implement.
+ */
+const PLUSCITIES_HOUSING_ANCHORED_CHART_IDS = ['homes_by_decade'];
+
 function pluscities_climate_chart_paths(string $city_id, string $chart_id): array
 {
     $base = PLUSCITIES_UPLOADS_DIR . 'climate_charts/' . $city_id . '_' . $chart_id;
@@ -497,16 +511,26 @@ function pluscities_ensure_climate_chart(string $city_id, string $niche_id, bool
 }
 
 /**
- * Renders every configured climate chart for a city as one shared section —
- * cache READ only, never triggers generation (same split as every other
- * chart this engine draws). Each chart_id degrades independently; returns
- * '' only if NONE of them have been generated yet.
+ * Renders a niche's configured charts as one shared section — cache READ
+ * only, never triggers generation (same split as every other chart this
+ * engine draws). Each chart_id degrades independently; returns '' only if
+ * NONE of the relevant ones have been generated yet.
+ *
+ * $onlyIds, added 2026-12-05: null (the climate_data anchor's own call,
+ * below) means "every configured chart EXCEPT the housing-anchored ones" —
+ * exactly today's behavior, unchanged, since no real niche has a housing-
+ * anchored chart_id yet. An explicit list (pluscities_render_housing_chart()
+ * passes PLUSCITIES_HOUSING_ANCHORED_CHART_IDS) restricts to just those —
+ * same cache, same images, just placed at a different anchor on the page.
  */
-function pluscities_render_climate_chart(string $city_id, string $niche_id, string $domain = ''): string
+function pluscities_render_climate_chart(string $city_id, string $niche_id, string $domain = '', ?array $onlyIds = null, string $eyebrow = 'Local Climate Data'): string
 {
     $oldSlug = pluscities_climate_chart_folder($niche_id);
     $niche = pluscities_niche_resolved($niche_id);
     $chartIds = array_filter((array) ($niche['climate_chart_ids'] ?? []));
+    $chartIds = $onlyIds === null
+        ? array_diff($chartIds, PLUSCITIES_HOUSING_ANCHORED_CHART_IDS)
+        : array_intersect($chartIds, $onlyIds);
     if (!$chartIds) return '';
 
     $images = '';
@@ -524,9 +548,22 @@ function pluscities_render_climate_chart(string $city_id, string $niche_id, stri
     if ($images === '') return '';
 
     return '<section class="lpc-climate-chart lpc-fullbleed"><div class="lpc-band-inner">'
-        . '<p class="lpc-eyebrow">Local Climate Data</p>'
+        . '<p class="lpc-eyebrow">' . htmlspecialchars($eyebrow) . '</p>'
         . '<div class="lpc-climate-chart-grid">' . $images . '</div>'
         . '</div></section>';
+}
+
+/**
+ * Renders just the housing-anchored chart(s) (homes_by_decade) at the
+ * housing_stock anchor — same shared engine/cache pluscities_render_
+ * climate_chart() uses above, just filtered and placed differently (and
+ * labeled differently — "Local Housing Data", not "Local Climate Data"), so
+ * the retired bespoke Housing Snapshot's old page position/framing doesn't
+ * shift.
+ */
+function pluscities_render_housing_chart(string $city_id, string $niche_id, string $domain = ''): string
+{
+    return pluscities_render_climate_chart($city_id, $niche_id, $domain, PLUSCITIES_HOUSING_ANCHORED_CHART_IDS, 'Local Housing Data');
 }
 
 require_once __DIR__ . '/pluscities_visual_registry.php';
@@ -534,4 +571,9 @@ pluscities_register_visual('climate_chart', [
     'anchor' => 'climate_data',
     'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
         pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? ''),
+]);
+pluscities_register_visual('housing_chart', [
+    'anchor' => 'housing_stock',
+    'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
+        pluscities_render_housing_chart($city_id, $niche_id, $client['domain'] ?? ''),
 ]);

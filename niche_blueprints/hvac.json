@@ -129,9 +129,11 @@
         "freeze_days",
         "wet_days",
         "heavy_rain_days",
-        "flood_decades"
+        "flood_decades",
+        "homes_by_decade"
     ],
     "niche_id": "hvac",
-    "updated_at": "2026-11-26T04:59:29+00:00",
-    "created_at": "2026-11-21T20:34:15+00:00"
+    "updated_at": "2026-12-05T20:25:27+00:00",
+    "created_at": "2026-11-21T20:34:15+00:00",
+    "wants_soil_snapshot": false
 }
