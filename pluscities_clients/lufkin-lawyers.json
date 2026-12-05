@@ -3,10 +3,10 @@
     "agency_id": "coastal-marketing",
     "niche_id": "lawyer",
     "domain": "demo-lawyer.q111.xyz",
-    "site_rev": 31,
+    "site_rev": 36,
     "plugin_rev": 0,
-    "plugin_version": "0.3.1",
-    "last_seen_at": "2026-12-01T03:31:13+00:00",
+    "plugin_version": "0.3.2",
+    "last_seen_at": "2026-12-05T17:17:34+00:00",
     "class_prefix": "lpc-lufkinlawyers",
     "radius_minutes": 30,
     "identity": {
@@ -80,8 +80,29 @@
         "top_text": "",
         "footer_text": "",
         "hub_city_format": "simple",
-        "hub_city_format_custom": ""
+        "hub_city_format_custom": "",
+        "locations": [
+            {
+                "id": "loc_1a247387616_1",
+                "name": "East Texas - South"
+            },
+            {
+                "id": "loc_1a24738d876_1",
+                "name": "East Texas - North"
+            }
+        ],
+        "location_label": "Location",
+        "city_locations": {
+            "lufkin-tx": "loc_1a247387616_1",
+            "nacogdoches-tx": "loc_1a24738d876_1"
+        },
+        "use_locations": true,
+        "enabled": true,
+        "pill_enabled": true,
+        "pill_text": ""
     },
     "theme": "GeneratePress",
-    "seo_plugin": "Rank Math"
+    "seo_plugin": "Rank Math",
+    "slug_pattern": "",
+    "prefix_service_pages": true
 }
