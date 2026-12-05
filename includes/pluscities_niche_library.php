@@ -676,6 +676,44 @@ function pluscities_niche_resolved(string $niche_id): ?array
 }
 
 /**
+ * Same as pluscities_niche_resolved() above, narrowed one level further for
+ * one specific service — added 2026-12-05 (Block Library redesign step 3).
+ * A service can only NARROW its niche's resolved pool (its own blocks_off/
+ * service_blocks_off, set on its own services[] entry), the exact same
+ * subtract-only relationship a niche already has to its family — never add
+ * a block the niche doesn't already carry, and never touch an Always-on
+ * block (those are family-only and immutable at every level below it, by
+ * design — see docs/pluscities-block-library-redesign.md).
+ *
+ * Deliberately flip-off-only, not a full Always/Default/Optional/Off
+ * override: a service's own blocks_off/service_blocks_off can only remove a
+ * block from the niche's pool, never promote one between Default and
+ * Optional — a real, deliberate scope decision (Scott: option 1, "flip-off
+ * only"), not an oversight.
+ */
+function pluscities_niche_resolved_for_service(string $niche_id, string $service_key): ?array
+{
+    $niche = pluscities_niche_resolved($niche_id);
+    if ($niche === null) return null;
+
+    $svc = null;
+    foreach ($niche['services'] ?? [] as $s) {
+        if (($s['slug'] ?? '') === $service_key) { $svc = $s; break; }
+    }
+    if ($svc === null) return $niche; // unknown service — nothing to narrow, same as today
+
+    $cityBlocks    = array_values(array_diff($niche['city_blocks'], $svc['blocks_off'] ?? []));
+    $serviceBlocks = array_values(array_diff($niche['service_blocks'], $svc['service_blocks_off'] ?? []));
+
+    return array_merge($niche, [
+        'city_blocks'    => $cityBlocks,
+        'service_blocks' => $serviceBlocks,
+        'happy_path_city_blocks'    => array_values(array_intersect($niche['happy_path_city_blocks'], $cityBlocks)),
+        'happy_path_service_blocks' => array_values(array_intersect($niche['happy_path_service_blocks'], $serviceBlocks)),
+    ]);
+}
+
+/**
  * Validates one service's primary keyword against real search data, using
  * the SAME shared module the fleet already uses for its own city-expansion
  * decisions (admin/infra/lib/keywords.php) — per CLAUDE.md's "one module per

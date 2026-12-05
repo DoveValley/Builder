@@ -38,25 +38,41 @@ foreach (platform_info_city_page_blocks_data() as $section) {
     }
 }
 
-$postedCity    = (array) ($_POST['city'] ?? []);
-$postedService = (array) ($_POST['service'] ?? []);
+/** Turns the posted {slug: 'off'|'optional'|'default'|'always'} map for one
+ *  family into the 3 arrays pluscities_family_save() actually stores —
+ *  single control in, 3 real fields out (added 2026-12-05, step 3: this
+ *  used to be a plain pool checkbox here plus separate Always/Default
+ *  text-field edits on a different page entirely). */
+function pcb_status_map_to_arrays(array $statusMap, array $catalogSlugs): array
+{
+    $pool = $always = $happy = [];
+    foreach ($catalogSlugs as $slug) {
+        $status = $statusMap[$slug] ?? 'off';
+        if (!in_array($status, ['off', 'optional', 'default', 'always'], true)) $status = 'off';
+        if ($status === 'off') continue;
+        $pool[] = $slug;
+        if ($status === 'always') $always[] = $slug;
+        if ($status === 'default') $happy[] = $slug;
+    }
+    return [$pool, $always, $happy];
+}
+
+$postedCityStatus    = (array) ($_POST['city_status'] ?? []);
+$postedServiceStatus = (array) ($_POST['service_status'] ?? []);
 
 foreach (PLUSCITIES_FAMILY_IDS as $familyId) {
     $family = pluscities_family_load($familyId);
     if (!$family) continue;
 
-    $newCityBlocks    = array_values(array_intersect((array) ($postedCity[$familyId] ?? []), $cityCatalogSlugs));
-    $newServiceBlocks = array_values(array_intersect((array) ($postedService[$familyId] ?? []), $serviceCatalogSlugs));
+    [$cityPool, $cityAlways, $cityHappy] = pcb_status_map_to_arrays((array) ($postedCityStatus[$familyId] ?? []), $cityCatalogSlugs);
+    [$servicePool, $serviceAlways, $serviceHappy] = pcb_status_map_to_arrays((array) ($postedServiceStatus[$familyId] ?? []), $serviceCatalogSlugs);
 
-    // Strip anything from always-on/happy-path that's no longer in the pool
-    // at all, so unchecking a block here can't leave a stale "always on"
-    // entry pointing at a block this family no longer offers.
-    $family['default_city_blocks']       = $newCityBlocks;
-    $family['default_service_blocks']    = $newServiceBlocks;
-    $family['always_city_blocks']        = array_values(array_intersect($family['always_city_blocks'] ?? [], $newCityBlocks));
-    $family['always_service_blocks']     = array_values(array_intersect($family['always_service_blocks'] ?? [], $newServiceBlocks));
-    $family['happy_path_city_blocks']    = array_values(array_intersect($family['happy_path_city_blocks'] ?? [], $newCityBlocks));
-    $family['happy_path_service_blocks'] = array_values(array_intersect($family['happy_path_service_blocks'] ?? [], $newServiceBlocks));
+    $family['default_city_blocks']       = $cityPool;
+    $family['always_city_blocks']        = $cityAlways;
+    $family['happy_path_city_blocks']    = $cityHappy;
+    $family['default_service_blocks']    = $servicePool;
+    $family['always_service_blocks']     = $serviceAlways;
+    $family['happy_path_service_blocks'] = $serviceHappy;
 
     pluscities_family_save($familyId, $family);
 }

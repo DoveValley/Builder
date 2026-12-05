@@ -62,6 +62,19 @@ if ($defaultActiveFamily === null) {
     $defaultActiveFamily = $famIdsWithNiches[0] ?? null;
 }
 
+// Service Overrides (added 2026-12-05, step 3) — GET-based niche/service
+// picker, same simple reload pattern as the Data Charts screen, rather than
+// a third pill-bar/panel JS system to maintain.
+$ovNicheId = trim((string) ($_GET['ov_niche'] ?? ''));
+$ovNiche = $ovNicheId !== '' ? pluscities_niche_resolved($ovNicheId) : null;
+$ovServiceKey = trim((string) ($_GET['ov_service'] ?? ''));
+$ovService = null;
+if ($ovNiche) {
+    foreach ($ovNiche['services'] ?? [] as $s) {
+        if ($s['slug'] === $ovServiceKey) { $ovService = $s; break; }
+    }
+}
+
 // Split the catalog into the 3 sections this page treats differently —
 // Spine (informational only), the two pool sections (editable here), and a
 // hand-written Furniture list below (no catalog entry exists for furniture
@@ -74,6 +87,18 @@ foreach ($catalog as $section) {
 }
 
 function pcb_family_label(array $f): string { return $f['label'] ?: $f['family_id']; }
+
+/** The one 4-state status a block has for a family — off/optional/default/
+ *  always, always derivable from the 3 existing arrays (added 2026-12-05,
+ *  Block Library redesign step 3, so there's one control instead of a pool
+ *  checkbox here plus Always/Default text fields on a different page). */
+function pcb_block_status(string $slug, array $pool, array $always, array $happyPath): string
+{
+    if (!in_array($slug, $pool, true)) return 'off';
+    if (in_array($slug, $always, true)) return 'always';
+    if (in_array($slug, $happyPath, true)) return 'default';
+    return 'optional';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -155,11 +180,11 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
 <div class="pc-card">
     <h3 style="margin-top:0;">City pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">— primary (hub/city) pages</span></h3>
     <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
-        Check a family to make this block available to its pool. <strong>Always</strong> and
-        <strong>Default</strong> badges below show blocks the Niche Library's family form has set to
-        always-render or happy-path-selected for that family — read-only here, edited on that form.
-        Unchecking a block here removes it from the family's pool entirely, including that always-on/
-        happy-path status if it had any.
+        One status per family, set here — the only place this is edited now. <strong>Off</strong>:
+        not available to this family at all. <strong>Optional</strong>: in the pool, not pre-checked.
+        <strong>Default</strong>: in the pool, pre-checked when building pages in bulk.
+        <strong>Always</strong>: forced onto every page in this family, not swappable or excludable by
+        any niche or service under it.
     </p>
     <table class="pcb-table">
         <thead><tr>
@@ -172,16 +197,14 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                 <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                 <td class="pcb-what"><?= h($r['what']) ?></td>
                 <?php foreach ($families as $f):
-                    $pcbChecked = in_array($r['slug'], $f['default_city_blocks'] ?? [], true);
+                    $pcbStatus = pcb_block_status($r['slug'], $f['default_city_blocks'] ?? [], $f['always_city_blocks'] ?? [], $f['happy_path_city_blocks'] ?? []);
                 ?>
-                    <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
-                        <input type="checkbox" name="city[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>" disabled
-                            <?= $pcbChecked ? 'checked' : '' ?>>
-                        <?php if (in_array($r['slug'], $f['always_city_blocks'] ?? [], true)): ?>
-                            <span class="pcb-badge pcb-badge-always">Always</span>
-                        <?php elseif (in_array($r['slug'], $f['happy_path_city_blocks'] ?? [], true)): ?>
-                            <span class="pcb-badge pcb-badge-default">Default</span>
-                        <?php endif; ?>
+                    <td class="pcb-fam<?= $pcbStatus !== 'off' ? ' pcb-checked' : '' ?>">
+                        <select name="city_status[<?= h($f['family_id']) ?>][<?= h($r['slug']) ?>]" disabled class="pcb-status-select">
+                            <?php foreach (['off' => 'Off', 'optional' => 'Optional', 'default' => 'Default', 'always' => 'Always'] as $val => $lbl): ?>
+                                <option value="<?= $val ?>" <?= $pcbStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </td>
                 <?php endforeach; ?>
             </tr>
@@ -193,9 +216,9 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
 <div class="pc-card">
     <h3 style="margin-top:0;">Service pool <span style="font-weight:400;color:var(--pc-muted,#52607a);font-size:.78rem;">— secondary (service) pages</span></h3>
     <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
-        Same rules as the City pool above, scored against this family's <strong>service</strong>-page
-        always-on/happy-path lists instead (a block can be Always/Default on one page type and Optional
-        or Excluded on the other).
+        Same Off/Optional/Default/Always control as the City pool above, scored against this
+        family's own <strong>service</strong>-page settings instead (a block can be Always on one page
+        type and Off on the other).
     </p>
     <table class="pcb-table">
         <thead><tr>
@@ -208,16 +231,14 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                 <td><strong><?= h($r['block']) ?></strong><div class="pcb-class"><?= h(pluscities_block_class_label($r['class'])) ?></div></td>
                 <td class="pcb-what"><?= h($r['what']) ?></td>
                 <?php foreach ($families as $f):
-                    $pcbChecked = in_array($r['slug'], $f['default_service_blocks'] ?? [], true);
+                    $pcbStatus = pcb_block_status($r['slug'], $f['default_service_blocks'] ?? [], $f['always_service_blocks'] ?? [], $f['happy_path_service_blocks'] ?? []);
                 ?>
-                    <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
-                        <input type="checkbox" name="service[<?= h($f['family_id']) ?>][]" value="<?= h($r['slug']) ?>" disabled
-                            <?= $pcbChecked ? 'checked' : '' ?>>
-                        <?php if (in_array($r['slug'], $f['always_service_blocks'] ?? [], true)): ?>
-                            <span class="pcb-badge pcb-badge-always">Always</span>
-                        <?php elseif (in_array($r['slug'], $f['happy_path_service_blocks'] ?? [], true)): ?>
-                            <span class="pcb-badge pcb-badge-default">Default</span>
-                        <?php endif; ?>
+                    <td class="pcb-fam<?= $pcbStatus !== 'off' ? ' pcb-checked' : '' ?>">
+                        <select name="service_status[<?= h($f['family_id']) ?>][<?= h($r['slug']) ?>]" disabled class="pcb-status-select">
+                            <?php foreach (['off' => 'Off', 'optional' => 'Optional', 'default' => 'Default', 'always' => 'Always'] as $val => $lbl): ?>
+                                <option value="<?= $val ?>" <?= $pcbStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                            <?php endforeach; ?>
+                        </select>
                     </td>
                 <?php endforeach; ?>
             </tr>
@@ -233,11 +254,11 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     var unlockBtn = document.getElementById('pcb-unlock-btn');
     var status = document.getElementById('pcb-lock-status');
     var saveBtn = document.getElementById('pcb-save-btn');
-    var boxes = form.querySelectorAll('input[type=checkbox]');
+    var boxes = form.querySelectorAll('select.pcb-status-select');
     var unlocked = false;
 
     boxes.forEach(function (b) {
-        b.addEventListener('change', function () { b.closest('td').classList.toggle('pcb-checked', b.checked); });
+        b.addEventListener('change', function () { b.closest('td').classList.toggle('pcb-checked', b.value !== 'off'); });
     });
 
     function setLocked(locked) {
@@ -245,7 +266,7 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
         boxes.forEach(function (b) { b.disabled = locked; });
         saveBtn.disabled = locked;
         if (locked) {
-            status.textContent = '🔒 Locked — checkboxes below are disabled so a stray click can\'t change a family\'s pool by accident.';
+            status.textContent = '🔒 Locked — the status dropdowns below are disabled so a stray click can\'t change a family\'s pool by accident.';
             status.classList.remove('pcb-unlocked');
             unlockBtn.textContent = 'Unlock to edit';
         } else {
@@ -464,6 +485,70 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     });
 })();
 </script>
+
+<div class="pc-card">
+    <h3 style="margin-top:0;">Service Overrides</h3>
+    <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
+        Same idea one level deeper — a single service can <strong>narrow</strong> its niche's pool
+        further, for itself only. Same flip-off-only rule as Niche Overrides above: a service can
+        never add a block the niche doesn't already carry, and can't touch an Always-on block either.
+    </p>
+    <form method="get" style="margin-bottom:14px;display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+        <div>
+            <label style="font-size:.78rem;font-weight:600;display:block;">Niche</label>
+            <select name="ov_niche" onchange="this.form.submit()" style="padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.86rem;">
+                <option value="">— Choose a niche —</option>
+                <?php foreach ($allNiches as $n): ?>
+                    <option value="<?= h($n['niche_id']) ?>" <?= $ovNicheId === $n['niche_id'] ? 'selected' : '' ?>><?= h($n['label'] ?: $n['niche_id']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php if ($ovNiche): ?>
+        <div>
+            <label style="font-size:.78rem;font-weight:600;display:block;">Service</label>
+            <select name="ov_service" onchange="this.form.submit()" style="padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.86rem;">
+                <option value="">— Choose a service —</option>
+                <?php foreach ($ovNiche['services'] ?? [] as $s): ?>
+                    <option value="<?= h($s['slug']) ?>" <?= $ovServiceKey === $s['slug'] ? 'selected' : '' ?>><?= h($s['label'] ?: $s['slug']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <input type="hidden" name="ov_niche" value="<?= h($ovNicheId) ?>">
+        <?php endif; ?>
+    </form>
+
+    <?php if ($ovNiche && $ovService):
+        $svcCityOff = $ovService['blocks_off'] ?? [];
+        $svcServiceOff = $ovService['service_blocks_off'] ?? [];
+    ?>
+    <form method="post" action="pluscities_service_blocks_save.php">
+        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+        <input type="hidden" name="niche_id" value="<?= h($ovNicheId) ?>">
+        <input type="hidden" name="service_key" value="<?= h($ovServiceKey) ?>">
+        <strong style="font-size:.84rem;display:block;margin:10px 0 6px;">City pool blocks — for <?= h($ovService['label'] ?: $ovServiceKey) ?> only</strong>
+        <?php foreach ($ovNiche['city_blocks'] as $slug): $off = in_array($slug, $svcCityOff, true); ?>
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 8px 0;font-size:.84rem;">
+                <input type="checkbox" name="city_off[]" value="<?= h($slug) ?>" <?= $off ? 'checked' : '' ?> style="width:auto;">
+                Turn off <strong><?= h($slug) ?></strong>
+                <?php if (in_array($slug, $ovNiche['happy_path_city_blocks'] ?? [], true)): ?><span class="pcb-badge pcb-badge-default" style="display:inline-block;">Default</span><?php endif; ?>
+            </label>
+        <?php endforeach; ?>
+        <?php if (!$ovNiche['city_blocks']): ?><p style="color:var(--pc-muted,#52607a);font-size:.82rem;">No pickable city blocks for this niche.</p><?php endif; ?>
+
+        <strong style="font-size:.84rem;display:block;margin:14px 0 6px;">Service pool blocks — for <?= h($ovService['label'] ?: $ovServiceKey) ?> only</strong>
+        <?php foreach ($ovNiche['service_blocks'] as $slug): $off = in_array($slug, $svcServiceOff, true); ?>
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0 16px 8px 0;font-size:.84rem;">
+                <input type="checkbox" name="service_off[]" value="<?= h($slug) ?>" <?= $off ? 'checked' : '' ?> style="width:auto;">
+                Turn off <strong><?= h($slug) ?></strong>
+                <?php if (in_array($slug, $ovNiche['happy_path_service_blocks'] ?? [], true)): ?><span class="pcb-badge pcb-badge-default" style="display:inline-block;">Default</span><?php endif; ?>
+            </label>
+        <?php endforeach; ?>
+        <?php if (!$ovNiche['service_blocks']): ?><p style="color:var(--pc-muted,#52607a);font-size:.82rem;">No pickable service blocks for this niche.</p><?php endif; ?>
+
+        <button type="submit" class="btn-open" style="display:block;margin-top:14px;">Save Service Overrides</button>
+    </form>
+    <?php endif; ?>
+</div>
 
 <div class="pc-card">
     <h3 style="margin-top:0;">Furniture — not editable here</h3>

@@ -474,7 +474,15 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     $clientFile = PLUSCITIES_CLIENTS_DIR . $client_id . '.json';
     $client = json_decode((string) @file_get_contents($clientFile), true);
     if (!$client) return ['ok' => false, 'msg' => 'Client not found.', 'page_id' => null];
-    $niche = pluscities_niche_resolved($client['niche_id'] ?? '');
+    // Service-aware (added 2026-12-05) — narrows the niche's resolved pool by
+    // this one service's own blocks_off/service_blocks_off, if it has any
+    // (every existing service has none yet, so this is a no-op everywhere
+    // until an operator actually sets one via Block Library's new Service
+    // Overrides section). Every caller (Add Page, the bulk wizard, the New
+    // Client wizard) already funnels through this one function, so a
+    // service-level exclusion is enforced here once, not re-checked in each
+    // picker's own UI code.
+    $niche = pluscities_niche_resolved_for_service($client['niche_id'] ?? '', $service_key);
     if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'page_id' => null];
 
     // Driver-authoritative resolution (docs/pluscities-niche-to-page-
