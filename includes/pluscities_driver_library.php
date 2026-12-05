@@ -133,13 +133,35 @@ function pluscities_block_has_real_data(string $block_type, string $city_id, str
  * every other niche already gets it — by simply not including the anchor
  * block on that service's pages at all, rather than a second visual-
  * selection layer on top. See docs/pluscities-block-library-redesign.md.
+ *
+ * Bug found+fixed 2026-12-05, same day: soil_snapshot is the one visual
+ * with BOTH a real anchor ('soils_geology') and a legacy_anchor
+ * ('service_area', from before 'soils_geology' existed as a real block
+ * type) — an initial version of this simplification always preferred
+ * legacy_anchor whenever it was set, which matched on 'service_area' for
+ * EVERY niche regardless and silently stopped rendering Soil Snapshot
+ * entirely on foundation-repair's real, already-live pages (the one niche
+ * that actually uses 'soils_geology'). Fixed by resolving the niche once
+ * and preferring the real anchor whenever it's actually in that niche's
+ * block catalog — a plain, static pool-membership check, not a per-service
+ * resolution step — falling back to legacy_anchor only for a niche whose
+ * catalog never had the real anchor type at all. Confirmed against a real
+ * existing page (test7/keller-tx/foundation-repair): Soil Snapshot renders
+ * again at 'soils_geology', climate/housing charts unaffected (neither
+ * carries a legacy_anchor, so this fix changes nothing for them).
  */
 function pluscities_render_page_visuals(string $anchor_block_type, string $niche_id, string $service_key, string $city_id, array $client): string
 {
     $registry = pluscities_visual_registry();
+    $niche = pluscities_niche_resolved($niche_id);
+    $nicheCatalog = array_merge($niche['city_blocks'] ?? [], $niche['always_city_blocks'] ?? []);
     $html = '';
     foreach ($registry as $def) {
-        if (($def['legacy_anchor'] ?? $def['anchor']) !== $anchor_block_type) continue;
+        $effectiveAnchor = $def['anchor'];
+        if (!empty($def['legacy_anchor']) && !in_array($def['anchor'], $nicheCatalog, true)) {
+            $effectiveAnchor = $def['legacy_anchor'];
+        }
+        if ($effectiveAnchor !== $anchor_block_type) continue;
         $html .= ($def['render'])($city_id, $niche_id, $service_key, $client);
     }
     return $html;

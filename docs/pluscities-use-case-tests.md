@@ -2884,3 +2884,105 @@ a direct comparison across all 7 real niches' services). **Not performed**: a re
 of the New Client wizard's or Add Page's new exclusion grid, or of Block Library's 3-level status
 control — every verification is a direct PHP/CLI function call or a direct SQL query against the live
 system, same discipline as UC54-65. 8 commits (`d8db6a43` through `51019b19`), pushed to `origin/main`.
+
+## UC67, 2026-12-05 — Block Library redesign's new HTTP surfaces exercised end to end, closing UC66's own acknowledged gap — ✅ REAL HTTP-POST VERIFIED (no browser click-through)
+
+UC66 was honest that every one of the redesign's 8 steps was verified at the CLI/function/DB level,
+never through an actual HTTP request hitting the real save handlers — asked directly whether the Use
+Cases tab was actually thorough, this gap was real, not just a caveat to note and move past. Closed it
+the one way practical without a working browser in this environment (its sandboxed Chromium snap
+refuses to write a screenshot here): simulated real `$_POST` submissions — CSRF token, exact field
+shapes the real forms send — through the actual save-handler files themselves (`require`'d in their own
+process each time, since every one ends in `header()`+`exit()`), not the underlying functions directly.
+
+**Data Charts** (`admin/pluscities_data_charts_save.php`, step 1) — all 5 real actions run on a
+disposable niche: `assign_charts` (confirmed the definition file gets copied into the niche's own
+folder), `add_chart` (confirmed the new definition's exact JSON shape), `save_chart` (confirmed an edit
+actually persists), `delete_chart` (confirmed both the niche's `climate_chart_ids` AND the definition
+file itself are removed), `toggle_soil`. Also fired one request with a wrong CSRF token — confirmed it
+was silently ignored (the real toggle stayed unchanged), not silently accepted.
+
+**Service Overrides** (`admin/pluscities_service_blocks_save.php`, step 3) — a real narrowing (2 city
+blocks, 1 service block) on a disposable niche's service, confirmed via `pluscities_niche_resolved_
+for_service()` that the narrowed pool actually reflects it. Then posted one bogus, nonexistent slug
+alongside a real one — confirmed the fake slug was silently dropped by the handler's own
+`array_intersect` against the real resolved pool, the real one still applied.
+
+**The exclusion grid, both real call sites** (`admin/pluscities_clients_save.php`'s `create` action and
+`admin/pluscities_page_add_save.php`, step 6) — this was the most load-bearing gap: UC66's own testing
+of `--exclude=` only ever hit the CLI worker directly, never through the save handler that's supposed to
+parse `excluded_combos` out of a real POST and pass it along. Ran both, for real: a 2-city × 2-service
+wizard `create` request and a 2-city × 2-service Add Page request, each excluding one combo, against a
+disposable niche/client. Watched the real detached bulk job launch (`ps aux` showed the actual
+`--exclude=` flag on the running process), waited for it to finish for real (~90 seconds, real AI
+content generation per page, not mocked), and confirmed the run's own result log: exactly 3 `ok` pages
++ 1 `skipped` with the correct reason, for both call sites independently.
+
+**The two higher-blast-radius handlers** (`admin/pluscities_blocks_save.php` — loops **every real
+family**; `admin/pluscities_niche_blocks_save.php` — loops **every real niche**) needed real care, not
+just a disposable fixture: both reconstructed the *exact* current state for every real family/niche
+(matching the handler's own status-derivation logic) as a no-op payload, added one deliberate real
+change (a disposable niche's `blocks_off`; `legal`'s `permits` flipped off), ran the actual handler, then
+diffed every real file before/after. Real finding, not a bug: `pluscities_blocks_save.php` reorders
+every family's block arrays into catalog order on *every* save, even a no-op one — confirmed harmless by
+an order-insensitive set comparison (same membership, different order, for every family except the one
+deliberate change). All 7 real niches backed up before the niche-overrides test and restored byte-
+identical after (confirmed via `git status` showing zero diff), same for all 4 real families.
+
+**Verification performed**: real HTTP-POST-shaped requests through every one of the redesign's 6 save
+handlers that write real data, run against disposable fixtures where one existed and a careful backup/
+reconstruct/restore cycle where it didn't (families and niches can't be disposable — only 4/7 exist).
+**Not performed**: an actual browser click (this environment's headless Chromium is snap-sandboxed and
+can't write output here) — every confirmation is the real file/DB state before and after a real
+simulated request, same discipline as every other UC in this file. All real family/niche files confirmed
+restored byte-identical via `git status`; all disposable fixtures (niche, client, chart folder, DB rows)
+deleted after.
+
+## UC68, 2026-12-05 — a real live regression found and fixed: Soil Snapshot silently stopped rendering on foundation-repair's real pages — ✅ CLI-VERIFIED against a real existing page, no browser click-through
+
+Asked directly whether more testing was warranted beyond UC66/67, a full-codebase grep for leftover
+live references to every symbol the redesign deleted came back clean (3 hits, all historical comments
+or the intentional cleanup line in `pluscities_niches_save.php`) — but checking the 3 niches that
+actually used the retired driver system (`foundation-repair`/`lawyer`/`insurance-agency`) surfaced two
+real things, one of them a genuine bug:
+
+**The bug**: `pluscities_render_page_visuals()`'s step-4 simplification (commit `833f1e14`) collapsed
+two previously-distinct dispatch paths into one rule — `$def['legacy_anchor'] ?? $def['anchor']` —
+which always prefers `legacy_anchor` when a registry entry has one. `soil_snapshot` is the *only*
+visual with both (`anchor: soils_geology`, `legacy_anchor: service_area`, from before `soils_geology`
+existed as a real block type) — so this rule silently matched on `service_area` for every niche,
+`foundation-repair` included, even though `foundation-repair`'s real pages carry a real `soils_geology`
+block row. Confirmed directly against a real, already-live page (`test7`/`keller-tx`/
+`foundation-repair`): calling the real dispatch function read-only showed Soil Snapshot rendering at
+`service_area` (wrong position) and nothing at all at `soils_geology` (where the page's own block
+structure actually expects it) — a real layout/positioning defect on a real existing page, introduced
+same-day by step 4, never caught by step 4's own testing (which confirmed "no exceptions" and "legacy
+niches unaffected" but never specifically re-rendered a real `soils_geology`-anchored page and checked
+*where* the content landed).
+
+**The fix**: resolve the niche once per dispatch call and prefer the real `anchor` whenever it's
+actually in that niche's block catalog (a plain, static pool-membership check — `foundation-repair`/
+`hvac`/`water-damage-restoration` all carry `soils_geology` in their pool, only `foundation-repair` has
+`wants_soil_snapshot` true, so the other two are unaffected either way), falling back to `legacy_anchor`
+only for a niche that never had the real anchor type in its catalog at all. Re-ran the exact same
+real-page test: Soil Snapshot now renders at `soils_geology` (820 bytes) and correctly renders nothing
+at `service_area` (confirmed no double-render) — housing/climate charts (neither carries a
+`legacy_anchor`) unaffected throughout. Full-fleet sweep: all 7 real niches × 4 anchor types, zero
+exceptions.
+
+**The second finding, not a bug, flagged for a decision**: all 3 niches that adopted `drivers[]`
+(`foundation-repair`'s 10 services, `lawyer`'s 2, `insurance-agency`'s 1) still carry their full,
+now-unread `drivers[]`/`angle` authoring data on disk — dead, harmless, but left behind because the
+active cleanup (`unset($svc['drivers'], ...)` in `pluscities_niches_save.php`) only fires on the next
+real save through the Niche Library form, and none of the 3 has been re-saved since step 4 shipped.
+Not fixed here — a content decision (re-save each niche to trigger cleanup, or leave as historical
+record), not a testing finding.
+
+**Verification performed**: full-codebase grep for every retired symbol (not just the files already
+touched); direct, read-only re-render of a real existing page's visuals before and after the fix;
+full-fleet sweep across every real niche; `php -l`. Checked, not just assumed: `test7`'s real client
+record shows `last_seen_at` at 16:06 UTC, a good 4+ hours before the step-4 commit (`833f1e14`,
+20:58 UTC) that introduced the bug — its real WP delivery plugin never actually re-fetched content
+during the exposure window, so this never reached a real visitor, confirmed from the actual timestamp
+rather than assumed from "it's a demo site." **Not performed**: a real browser view (same environment
+limitation as UC67) — no live client's actual rendered page was confirmed by eye.

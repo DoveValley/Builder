@@ -233,3 +233,29 @@ setups reproducing both the failure and the fix directly, full-fleet regression 
 for every removed symbol — no real client/niche data left modified by any of it. No browser click-
 through of the redesign's own new UI (the exclusion grid, Block Library's 3-level control) — same
 CLI/DB-only discipline as UC54-65.
+
+**UC67 (2026-12-05, same doc)**: closed UC66's own acknowledged gap — asked directly whether testing was
+actually thorough, confirmed it wasn't at the HTTP layer. Simulated real POST requests (CSRF token, real
+field shapes) through all 6 of the redesign's save handlers that write real data: Data Charts' 5 actions
+(assign/add/edit/delete/toggle, plus a wrong-CSRF-token rejection check), Service Overrides (a real
+narrowing plus a bogus-slug injection correctly dropped), and — the most load-bearing gap — both real
+call sites of the exclusion grid (wizard `create` and Add Page), watching the actual detached bulk job
+run to completion with the real `--exclude=` flag, not just the CLI worker tested in isolation. The 2
+handlers with real-family/real-niche blast radius (loop over all 4 families / all 7 niches) were tested
+via exact-state reconstruction + one deliberate change + diff + restore, confirming zero unintended
+content change (one real finding: the family handler reorders arrays into catalog order on every save,
+harmless, confirmed via order-insensitive comparison). Still no browser click — not available in this
+environment — every confirmation is real file/DB state before and after a real simulated request.
+
+**UC68 (2026-12-05, same doc)**: asked whether more testing was warranted, found a real live regression
+in the process, not a theoretical one. `pluscities_render_page_visuals()`'s step-4 simplification always
+preferred a visual's `legacy_anchor` over its real `anchor` whenever both were set — true for exactly
+one visual (Soil Snapshot) and exactly one real niche (`foundation-repair`), which silently stopped its
+Soil Snapshot from rendering at the right position on real, already-live pages. Found by re-rendering a
+real existing page (`test7`/keller-tx) read-only and noticing the content landed at the wrong anchor
+point; fixed by preferring the real anchor whenever it's in the niche's own block catalog, a static pool
+check, not a new resolution step. Confirmed the fix against the same real page, confirmed no double-
+render, and confirmed (from `test7`'s own `last_seen_at` timestamp vs. the bug-introducing commit's
+timestamp) that no real visitor ever actually saw the broken version — the one real client's WP plugin
+never re-fetched during the few-hour exposure window. Also flagged, not fixed: all 3 niches that adopted
+`drivers[]` still carry the now-dead authoring data on disk, since the cleanup only fires on next save.
