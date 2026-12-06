@@ -57,6 +57,9 @@ add_action( 'wp_head', function () {
 		:root { --wpb-primary: <?php echo esc_html( $s['primary_color'] ); ?>; --wpb-accent: <?php echo esc_html( $s['accent_color'] ); ?>; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: #1f2937; line-height: 1.6; margin: 0; }
 		.wpb-wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+		.wpb-topbar { display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 8px 24px; background: var(--wpb-primary); color: rgba(255,255,255,.9); font-size: .85rem; }
+		.wpb-topbar a { color: #fff; text-decoration: none; }
+		.wpb-topbar-cta { background: var(--wpb-accent); padding: 6px 16px; border-radius: 5px; font-weight: 600; }
 		.wpb-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; background: #fff; border-bottom: 1px solid #e5e7eb; }
 		.wpb-logo { font-weight: 700; font-size: 1.15rem; color: #1f2937; text-decoration: none; }
 		.wpb-nav a { color: #374151; text-decoration: none; margin-left: 22px; font-size: .92rem; }
@@ -69,6 +72,16 @@ add_action( 'wp_head', function () {
 		.wpb-grid3 { display: flex; gap: 28px; max-width: 1100px; margin: 0 auto; flex-wrap: wrap; }
 		.wpb-grid3 > div { flex: 1 1 280px; }
 		.wpb-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px; flex: 1 1 280px; }
+		.wpb-service-icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--wpb-accent); color: #fff; margin-bottom: 14px; }
+		.wpb-learn-more { display: inline-block; margin-top: 10px; font-size: .85rem; font-weight: 600; color: var(--wpb-accent); text-decoration: none; }
+		.wpb-learn-more:hover { text-decoration: underline; }
+		.wpb-hero { position: relative; min-height: 460px; background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; }
+		.wpb-hero-overlay { position: absolute; inset: 0; background: rgba(15,36,58,.55); }
+		.wpb-hero-inner { position: relative; z-index: 1; max-width: 720px; padding: 24px; }
+		.wpb-hero-inner h1 { font-size: 2.4rem; margin: 0 0 12px; color: #fff; }
+		.wpb-hero-tagline { font-size: 1.15rem; margin: 0 0 28px; }
+		.wpb-hero-ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+		.wpb-btn-outline { background: transparent; border: 2px solid #fff; }
 		.wpb-btn { display: inline-block; background: var(--wpb-accent); color: #fff !important; padding: 12px 26px; border-radius: 6px; text-decoration: none; font-weight: 600; }
 		.wpb-cta-band { background: var(--wpb-accent); color: #fff; text-align: center; padding: 48px 24px; }
 		.wpb-cta-band h2 { margin: 0 0 8px; }
@@ -104,6 +117,11 @@ add_action( 'wp_body_open', function () {
 		return;
 	}
 	$s = wpb_settings();
+	$phoneDigits = preg_replace( '/[^0-9+]/', '', $s['phone'] );
+	if ( $s['phone'] !== '' ) {
+		echo '<div class="wpb-topbar"><a href="tel:' . esc_attr( $phoneDigits ) . '">' . esc_html( $s['phone'] ) . '</a>'
+			. '<a class="wpb-topbar-cta" href="' . esc_url( wpb_page_url( 'contact' ) ) . '">Contact Us</a></div>';
+	}
 	echo '<header class="wpb-header"><a class="wpb-logo" href="' . esc_url( home_url( '/' ) ) . '">' . esc_html( $s['business_name'] ) . '</a><nav class="wpb-nav">';
 	foreach ( wpb_nav_pages() as $slug => $label ) {
 		echo '<a href="' . esc_url( wpb_page_url( $slug ) ) . '">' . esc_html( $label ) . '</a>';

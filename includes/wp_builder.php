@@ -31,6 +31,7 @@ require_once __DIR__ . '/lpc_demo_box.php';
 require_once __DIR__ . '/wp_builder_registry.php';
 require_once __DIR__ . '/wp_builder_gutenberg.php';
 require_once __DIR__ . '/../admin/infra/lib/registrar.php'; // reused for wpb_point_dns_at_box() — the one module for registrar API calls, see CLAUDE.md
+require_once __DIR__ . '/openai_images.php'; // reused for wpb_generate_ai_photo() — the one module for Anthropic/OpenAI calls, see CLAUDE.md
 
 const WPB_SEED_NICHE = 'wpbuilder-seed';
 
@@ -261,22 +262,51 @@ function wpb_normalize_for_profile(array $profile, array $rawInput): array
 }
 
 /**
- * Resolves every photo a profile declares: uploads a new file if one was
- * submitted for that slot, otherwise falls back to whatever URL is already
- * on record (passed in as $existingPhotos — empty on create, since nothing
- * exists yet). This is what lets an update leave untouched photos alone
- * instead of requiring them to be re-uploaded every time.
+ * Generates one photo via openai_images_generate() and writes it to a local
+ * temp file — same bytes-to-file pattern admin/openai_image_generate.php and
+ * includes/multisite/image_ai.php already use, just pointed at a fresh temp
+ * path instead of a static-site media directory. Returns '' on failure (never
+ * fatal — a missing AI photo just means that slot stays empty, same as a
+ * site built before this existed).
  */
-function wpb_resolve_photos(array $profile, string $domain, array $files, array $existingPhotos = []): array
+function wpb_generate_ai_photo(string $prompt): string
+{
+    $r = openai_images_generate($prompt, ['size' => '1536x1024', 'quality' => 'high', 'output_format' => 'webp']);
+    if (empty($r['ok']) || empty($r['bytes'])) {
+        error_log('wp_builder: AI photo generation failed: ' . ($r['error'] ?? 'unknown'));
+        return '';
+    }
+    $tmp = tempnam(sys_get_temp_dir(), 'wpb_ai_') . '.webp';
+    file_put_contents($tmp, $r['bytes']);
+    return $tmp;
+}
+
+/**
+ * Resolves every photo a profile declares: uploads a new file if one was
+ * submitted for that slot, else falls back to whatever's already on record
+ * (passed in as $existingPhotos — empty on create, since nothing exists yet)
+ * — this is what lets an update leave untouched photos alone instead of
+ * requiring them to be re-uploaded every time. If neither applies AND the
+ * profile's photo config declares an 'ai_prompt' callable, generates one
+ * automatically instead of leaving a placeholder site with no photo at all
+ * (opt-in per profile/slot — a profile that never sets 'ai_prompt', like
+ * pluscities, is completely unaffected).
+ */
+function wpb_resolve_photos(array $profile, string $domain, array $files, array $d, array $existingPhotos = []): array
 {
     $photos = [];
     foreach ($profile['photos'] ?? [] as $shortKey => $pCfg) {
         $fieldName = $pCfg['field'];
         $tmpName = $files[$fieldName]['tmp_name'] ?? '';
+        $attachmentId = null;
         if ($tmpName !== '' && is_file($tmpName)) {
-            $attachmentId = null;
             $photos[$shortKey] = wpb_upload_photo($domain, $tmpName, $files[$fieldName]['name'] ?? '', $attachmentId);
             $photos[$shortKey . '_id'] = $attachmentId ?? 0;
+        } elseif (empty($existingPhotos[$shortKey]) && !empty($pCfg['ai_prompt'])) {
+            $aiPath = wpb_generate_ai_photo(call_user_func($pCfg['ai_prompt'], $d));
+            $photos[$shortKey] = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $shortKey . '-ai.webp', $attachmentId) : '';
+            $photos[$shortKey . '_id'] = $attachmentId ?? 0;
+            if ($aiPath !== '') @unlink($aiPath);
         } else {
             $photos[$shortKey] = $existingPhotos[$shortKey] ?? '';
             $photos[$shortKey . '_id'] = $existingPhotos[$shortKey . '_id'] ?? 0;
@@ -468,7 +498,7 @@ function wpb_create_site(string $profileKey, string $domain, array $rawInput, ar
 
     $d = wpb_normalize_for_profile($profile, $rawInput);
     wpb_deploy_profile_chrome($domain, $profile);
-    $photos = wpb_resolve_photos($profile, $domain, $files);
+    $photos = wpb_resolve_photos($profile, $domain, $files, $d);
     $siteTitle = wpb_apply_site_options($domain, $profile, $d, $photos);
     $pageIds = wpb_write_profile_pages($profileKey, $profile, $domain, $d, $photos);
     wpb_set_home_page($domain, $profile, $pageIds);
@@ -518,7 +548,7 @@ function wpb_update_site(string $domain, array $rawInput, array $files): array
 
     $d = wpb_normalize_for_profile($profile, $merged);
     wpb_deploy_profile_chrome($domain, $profile);
-    $photos = wpb_resolve_photos($profile, $domain, $files, $existingPhotos);
+    $photos = wpb_resolve_photos($profile, $domain, $files, $d, $existingPhotos);
     $siteTitle = wpb_apply_site_options($domain, $profile, $d, $photos);
     $pageIds = wpb_write_profile_pages($profileKey, $profile, $domain, $d, $photos);
     wpb_set_home_page($domain, $profile, $pageIds);

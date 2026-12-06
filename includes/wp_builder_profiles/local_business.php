@@ -103,27 +103,36 @@ function wpb_lb_normalize(array $post): array
         $d['why_us_points_list'] = wpb_lb_default_why_us();
     }
 
-    if ($d['primary_color'] === '') $d['primary_color'] = '#1a2b49';
-    if ($d['accent_color'] === '') $d['accent_color'] = '#2563eb';
+    if ($d['primary_color'] === '') $d['primary_color'] = '#16324f';
+    if ($d['accent_color'] === '') $d['accent_color'] = '#e2762e';
 
     return $d;
 }
 
 // ---- Blocks — plain core blocks only, styled via className hooks into wp-builder-site.php's one stylesheet. ----
 
+/** Full-width background-photo hero — uses the wpb_html() escape hatch for the
+ * custom overlay markup, same pattern the richer pluscities profile already
+ * uses for bespoke sections. Degrades to a solid primary-color background
+ * when there's no hero photo (shouldn't happen now that hero has an
+ * 'ai_prompt', but stays graceful if generation ever fails). */
 function wpb_lb_block_hero(array $d, array $ctx): string
 {
     $heroPhotoUrl = $ctx['photos']['hero'] ?? '';
-    $out = wpb_group_open('wpb-section');
-    $out .= '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">';
-    $out .= wpb_heading($d['business_name'], 1);
-    $out .= wpb_paragraph($d['tagline']);
-    $out .= wpb_button('Call ' . $d['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $d['phone']), $d['accent_color']);
-    $out .= "</div><!-- /wp:column --><!-- wp:column --><div class=\"wp-block-column\">";
-    $out .= wpb_image($heroPhotoUrl, $d['business_name']);
-    $out .= "</div><!-- /wp:column --></div><!-- /wp:columns -->\n\n";
-    $out .= wpb_group_close();
-    return $out;
+    $phoneDigits = preg_replace('/[^0-9+]/', '', $d['phone']);
+    $bg = $heroPhotoUrl !== ''
+        ? 'background-image:url(' . h($heroPhotoUrl) . ');'
+        : 'background:var(--wpb-primary);';
+    $html = '<section class="wpb-hero" style="' . $bg . '">'
+        . '<div class="wpb-hero-overlay"></div>'
+        . '<div class="wpb-hero-inner">'
+        . '<h1>' . h($d['business_name']) . '</h1>'
+        . '<p class="wpb-hero-tagline">' . h($d['tagline']) . '</p>'
+        . '<div class="wpb-hero-ctas">'
+        . '<a class="wpb-btn" href="tel:' . h($phoneDigits) . '">Call ' . h($d['phone']) . '</a>'
+        . '<a class="wpb-btn wpb-btn-outline" href="/contact/">Contact Us</a>'
+        . '</div></div></section>';
+    return wpb_html($html);
 }
 
 function wpb_lb_block_why_us(array $d, array $ctx): string
@@ -157,15 +166,22 @@ function wpb_lb_block_services_intro(array $d, array $ctx): string
     return $out;
 }
 
+/** One reused checkmark-in-circle icon per card (not a per-service icon library — keeps this
+ * simple), plus a "Learn More" link to Contact, since there's no per-service page in this
+ * architecture to link to. */
 function wpb_lb_block_services_grid(array $d, array $ctx): string
 {
+    $icon = '<span class="wpb-service-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
+        . 'stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
+        . '<polyline points="20 6 9 17 4 12"></polyline></svg></span>';
     $out = wpb_group_open('wpb-section wpb-section-alt');
     $out .= '<!-- wp:group {"className":"wpb-grid3"} --><div class="wp-block-group wpb-grid3">';
     foreach ($d['services_list'] as $service) {
         $body = $service['description'] !== ''
             ? $service['description']
             : 'Call ' . $d['phone'] . ' to schedule ' . strtolower($service['name']) . ' in ' . $d['city'] . '.';
-        $out .= '<div class="wpb-card">' . wpb_heading($service['name'], 3) . wpb_paragraph($body) . '</div>';
+        $out .= '<div class="wpb-card">' . $icon . wpb_heading($service['name'], 3) . wpb_paragraph($body)
+            . '<a class="wpb-learn-more" href="/contact/">Learn More &rarr;</a></div>';
     }
     $out .= "</div>\n<!-- /wp:group -->\n\n";
     $out .= wpb_group_close();
@@ -182,6 +198,23 @@ function wpb_lb_block_about(array $d, array $ctx): string
     $out .= wpb_paragraph('Call us at ' . $d['phone'] . ' or email ' . $d['email'] . ' to get started.');
     $out .= "</div><!-- /wp:column --><!-- wp:column --><div class=\"wp-block-column\">";
     $out .= wpb_image($aboutPhotoUrl, $d['business_name']);
+    $out .= "</div><!-- /wp:column --></div><!-- /wp:columns -->\n\n";
+    $out .= wpb_group_close();
+    return $out;
+}
+
+/** Short homepage teaser (photo + 1-2 sentences + a button to the full About page) — not a
+ * duplicate of wpb_lb_block_about()'s full content, just an intro pointing there. */
+function wpb_lb_block_about_teaser(array $d, array $ctx): string
+{
+    $photoUrl = $ctx['photos']['about'] ?? ($ctx['photos']['hero'] ?? '');
+    $out = wpb_group_open('wpb-section');
+    $out .= '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">';
+    $out .= wpb_image($photoUrl, $d['business_name']);
+    $out .= "</div><!-- /wp:column --><!-- wp:column --><div class=\"wp-block-column\">";
+    $out .= wpb_heading('About ' . $d['business_name'], 2);
+    $out .= wpb_paragraph($d['business_name'] . ' is a locally owned ' . strtolower($d['niche']) . ' business proudly serving ' . $d['city'] . ', ' . $d['state'] . ' and the surrounding area.');
+    $out .= wpb_button('Learn More About Us', '/about/', $d['accent_color']);
     $out .= "</div><!-- /wp:column --></div><!-- /wp:columns -->\n\n";
     $out .= wpb_group_close();
     return $out;
@@ -284,6 +317,7 @@ foreach ([
     'services_intro'  => 'wpb_lb_block_services_intro',
     'services_grid'   => 'wpb_lb_block_services_grid',
     'about'           => 'wpb_lb_block_about',
+    'about_teaser'    => 'wpb_lb_block_about_teaser',
     'contact'         => 'wpb_lb_block_contact',
     'testimonials'    => 'wpb_lb_block_testimonials',
 ] as $blockKey => $fn) {
@@ -308,12 +342,14 @@ wpb_register_profile(WPB_LB, [
         'services'      => ['required' => false, 'label' => 'Services', 'type' => 'textarea', 'rows' => 4, 'placeholder' => "Drain Cleaning | Fast response for clogged or slow drains...\nWater Heaters", 'hint' => 'one per line: Name, or Name | real description — blank line description = generic boilerplate, blank field = auto from niche'],
         'testimonials'  => ['required' => false, 'label' => 'Testimonials', 'type' => 'textarea', 'rows' => 3, 'placeholder' => 'Fixed our water heater same day. | Donald Hunter | Downtown Lufkin', 'hint' => 'one per line: Quote | Name | City — blank = sample quotes'],
         'why_us_points' => ['required' => false, 'label' => '"Why Us" Points', 'type' => 'textarea', 'rows' => 3, 'placeholder' => "Licensed Medical Staff | Every treatment is performed or supervised by a licensed provider.", 'hint' => 'one per line: Title | Description — blank = generic contractor-style points (Licensed & Insured, Fast Response, Upfront Pricing)'],
-        'primary_color' => ['required' => true, 'default' => '#1a2b49', 'label' => 'Primary Color (footer)', 'type' => 'color'],
-        'accent_color'  => ['required' => true, 'default' => '#2563eb', 'label' => 'Accent Color (buttons/links)', 'type' => 'color'],
+        'primary_color' => ['required' => true, 'default' => '#16324f', 'label' => 'Primary Color (footer)', 'type' => 'color'],
+        'accent_color'  => ['required' => true, 'default' => '#e2762e', 'label' => 'Accent Color (buttons/links)', 'type' => 'color'],
     ],
     'photos' => [
-        'hero'  => ['field' => 'hero_photo', 'label' => 'Hero / Home Photo', 'required_ui' => true],
-        'about' => ['field' => 'about_photo', 'label' => 'About Photo', 'required_ui' => false, 'hint' => 'blank = reuse hero photo'],
+        'hero'  => ['field' => 'hero_photo', 'label' => 'Hero / Home Photo', 'required_ui' => false, 'hint' => 'blank = AI-generated',
+            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph representing a $d[niche] business exterior or job site in $d[city], $d[state]. Natural daylight, clean and trustworthy composition, no visible text or logos, no close-up faces, high quality commercial photography style."],
+        'about' => ['field' => 'about_photo', 'label' => 'About Photo', 'required_ui' => false, 'hint' => 'blank = AI-generated',
+            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph of a friendly $d[niche] technician or team member at work, representing $d[business_name] in $d[city], $d[state]. Natural lighting, trustworthy and approachable, high quality commercial photography style, no visible text or logos."],
     ],
     'tabs' => [
         ['label' => 'Business Info', 'fields' => ['business_name', 'niche', 'phone', 'city', 'state', 'tagline', 'email', 'services', 'why_us_points', 'testimonials']],
@@ -323,7 +359,7 @@ wpb_register_profile(WPB_LB, [
     'site_title' => fn(array $d): string => $d['business_name'],
     'home_page' => 'home',
     'page_types' => [
-        'home'         => ['slug' => 'home', 'title' => 'Home', 'blocks' => ['hero', 'why_us', 'cta_band'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'home')],
+        'home'         => ['slug' => 'home', 'title' => 'Home', 'blocks' => ['hero', 'why_us', 'services_intro', 'services_grid', 'about_teaser', 'testimonials', 'cta_band'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'home')],
         'about'        => ['slug' => 'about', 'title' => 'About', 'blocks' => ['about'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'about')],
         'services'     => ['slug' => 'services', 'title' => 'Services', 'blocks' => ['services_intro', 'services_grid', 'cta_band'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'services')],
         'contact'      => ['slug' => 'contact', 'title' => 'Contact', 'blocks' => ['contact'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'contact')],
