@@ -65,6 +65,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!empty($_POST['note_domain']) && in_array($_POST['note_domain'], $domains, true)) {
         lpc_demo_set_note($_POST['note_domain'], trim((string) ($_POST['note'] ?? '')));
+        lpc_demo_set_meta($_POST['note_domain'], [
+            'wp_login'    => trim((string) ($_POST['wp_login'] ?? '')),
+            'wp_password' => trim((string) ($_POST['wp_password'] ?? '')),
+            'location'    => trim((string) ($_POST['location'] ?? '')),
+            'client_id'   => trim((string) ($_POST['client_id'] ?? '')),
+        ]);
         header('Location: site_demos.php');
         exit;
     }
@@ -81,7 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $layout = lpc_demo_layout($domains);
-$notes = lpc_demo_display_data()['notes'];
+$displayData = lpc_demo_display_data();
+$notes = $displayData['notes'];
+$meta = $displayData['meta'];
 $registry = wpb_registry();
 $checkStatus = !empty($_GET['check_status']);
 $status = $checkStatus ? lpc_demo_check_sites_status() : [];
@@ -148,24 +156,33 @@ $status = $checkStatus ? lpc_demo_check_sites_status() : [];
         $domain = $entry;
         $profile = $registry[$domain]['profile'] ?? null;
         $info = $status[$domain] ?? null;
+        $domainMeta = $meta[$domain] ?? [];
     ?>
-        <div class="pc-demo-row">
-            <?php site_demos_order_buttons('domain', $domain, $isFirst, $isLast) ?>
-            <form method="post" style="display:flex;gap:6px;align-items:center;margin-right:10px;">
+        <div class="pc-demo-row" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;align-items:center;">
+                    <?php site_demos_order_buttons('domain', $domain, $isFirst, $isLast) ?>
+                    <div style="margin-left:4px;">
+                        <a href="http://<?= h($domain) ?>/" target="_blank" rel="noopener"><strong><?= h($domain) ?></strong></a>
+                        <?php if ($profile): ?><span style="color:#6b7280;"> — <?= h(wpb_profiles()[$profile] ?? $profile) ?></span><?php endif; ?>
+                        <?php if ($info): ?><div style="font-size:.76rem;color:#6b7280;">theme: <?= h($info['theme']) ?></div><?php endif; ?>
+                    </div>
+                </div>
+                <?php if ($info): ?>
+                    <span class="pc-demo-badge <?= $info['running'] ? 'pc-demo-up' : 'pc-demo-down' ?>">
+                        <?= $info['running'] ? 'Up' : 'Down' ?>
+                    </span>
+                <?php endif; ?>
+            </div>
+            <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
                 <input type="hidden" name="note_domain" value="<?= h($domain) ?>">
                 <input type="text" name="note" class="pc-demo-note" placeholder="Note…" value="<?= h($notes[$domain] ?? '') ?>">
+                <input type="text" name="wp_login" class="pc-demo-note" placeholder="WP admin login…" value="<?= h($domainMeta['wp_login'] ?? '') ?>">
+                <input type="text" name="wp_password" class="pc-demo-note" placeholder="WP admin password…" value="<?= h($domainMeta['wp_password'] ?? '') ?>">
+                <input type="text" name="location" class="pc-demo-note" placeholder="Location (box/server)…" value="<?= h($domainMeta['location'] ?? '') ?>">
+                <input type="text" name="client_id" class="pc-demo-note" placeholder="PlusCities client ID…" value="<?= h($domainMeta['client_id'] ?? '') ?>">
                 <button type="submit" class="btn-sm-outline">Save</button>
             </form>
-            <div style="flex:1;">
-                <a href="http://<?= h($domain) ?>/" target="_blank" rel="noopener"><strong><?= h($domain) ?></strong></a>
-                <?php if ($profile): ?><span style="color:#6b7280;"> — <?= h(wpb_profiles()[$profile] ?? $profile) ?></span><?php endif; ?>
-                <?php if ($info): ?><div style="font-size:.76rem;color:#6b7280;">theme: <?= h($info['theme']) ?></div><?php endif; ?>
-            </div>
-            <?php if ($info): ?>
-                <span class="pc-demo-badge <?= $info['running'] ? 'pc-demo-up' : 'pc-demo-down' ?>">
-                    <?= $info['running'] ? 'Up' : 'Down' ?>
-                </span>
-            <?php endif; ?>
         </div>
     <?php endif; endforeach; ?>
     <?php if (!$layout): ?><p style="color:#6b7280;font-size:.84rem;">No sites on the box yet.</p><?php endif; ?>

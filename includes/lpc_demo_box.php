@@ -107,6 +107,7 @@ function lpc_demo_display_data(): array
     return [
         'order' => $data['order'] ?? [],
         'notes' => $data['notes'] ?? [],
+        'meta'  => $data['meta'] ?? [],
     ];
 }
 
@@ -190,6 +191,18 @@ function lpc_demo_set_note(string $domain, string $note): void
 {
     $data = lpc_demo_display_data();
     $data['notes'][$domain] = $note;
+    lpc_demo_save_display_data($data);
+}
+
+/** Per-domain reference fields (WP admin login, WP admin password, which box
+ *  it's hosted on, and the PlusCities client_id it maps to) — same flat
+ *  domain-keyed map shape as notes above, just one level deeper since it's
+ *  more than one value per domain. Merges rather than replaces, so saving
+ *  one field never clobbers the others. */
+function lpc_demo_set_meta(string $domain, array $fields): void
+{
+    $data = lpc_demo_display_data();
+    $data['meta'][$domain] = array_merge($data['meta'][$domain] ?? [], $fields);
     lpc_demo_save_display_data($data);
 }
 
