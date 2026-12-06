@@ -66,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!empty($_POST['note_domain']) && in_array($_POST['note_domain'], $domains, true)) {
         lpc_demo_set_note($_POST['note_domain'], trim((string) ($_POST['note'] ?? '')));
         lpc_demo_set_meta($_POST['note_domain'], [
+            'domain_name' => trim((string) ($_POST['domain_name'] ?? '')),
             'wp_login'    => trim((string) ($_POST['wp_login'] ?? '')),
             'wp_password' => trim((string) ($_POST['wp_password'] ?? '')),
             'location'    => trim((string) ($_POST['location'] ?? '')),
@@ -176,6 +177,7 @@ $status = $checkStatus ? lpc_demo_check_sites_status() : [];
                         <?= $info['running'] ? 'Up' : 'Down' ?>
                     </span>
                 <?php endif; ?>
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="Domain Name">D.Name</span><input type="text" name="domain_name" class="pc-demo-note-sm" placeholder="domain…" value="<?= h($domainMeta['domain_name'] ?? '') ?>"></span>
                 <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="WP Admin Login">Usr</span><input type="text" name="wp_login" class="pc-demo-note-sm" placeholder="login…" value="<?= h($domainMeta['wp_login'] ?? '') ?>"></span>
                 <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="WP Admin Password">PW</span><input type="text" name="wp_password" class="pc-demo-note-sm" placeholder="password…" value="<?= h($domainMeta['wp_password'] ?? '') ?>"></span>
                 <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="Location (box/server)">Loc</span><input type="text" name="location" class="pc-demo-note-sm" placeholder="location…" value="<?= h($domainMeta['location'] ?? '') ?>"></span>
