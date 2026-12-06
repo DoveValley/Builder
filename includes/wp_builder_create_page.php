@@ -1,6 +1,6 @@
 <?php
 /**
- * wp eval-file wp_builder_create_page.php <slug> <title> <contentFile> <metaDescription> <seoTitle> <parentId>
+ * wp eval-file wp_builder_create_page.php <slug> <title> <contentFile> <metaDescription> <seoTitle> <parentId> [<postType>] [<category>] [<thumbnailId>]
  * Staged to the box and run once per page by wpb_create_site()/wpb_update_site()
  * — avoids ever passing generated HTML (full of quotes/attributes) through a
  * shell command.
@@ -19,6 +19,10 @@
  * /industries/med-spas/ URL instead of a flat one). Lookup for an existing
  * child has to match on parent too, since two different parents could
  * reuse the same slug.
+ *
+ * <postType>/<category>/<thumbnailId> are optional, added for the Blog page
+ * type's seeded sample posts — a blog post (post_type=post) never nests
+ * under a parent, so $parentId is simply ignored in that branch.
  */
 $slug = $args[0];
 $title = $args[1];
@@ -26,6 +30,9 @@ $contentFile = $args[2];
 $metaDescription = $args[3] ?? '';
 $seoTitle = $args[4] ?? '';
 $parentId = isset( $args[5] ) && ctype_digit( (string) $args[5] ) ? (int) $args[5] : 0;
+$postType = $args[6] ?? 'page';
+$category = $args[7] ?? '';
+$thumbnailId = isset( $args[8] ) && ctype_digit( (string) $args[8] ) ? (int) $args[8] : 0;
 
 $content = file_get_contents( $contentFile );
 if ( $content === false ) {
@@ -33,7 +40,14 @@ if ( $content === false ) {
 	exit( 1 );
 }
 
-if ( $parentId > 0 ) {
+if ( $postType === 'post' ) {
+	$existing = get_posts( [
+		'name'           => $slug,
+		'post_type'      => 'post',
+		'posts_per_page' => 1,
+		'post_status'    => 'any',
+	] )[0] ?? null;
+} elseif ( $parentId > 0 ) {
 	$children = get_posts( [
 		'name'           => $slug,
 		'post_type'      => 'page',
@@ -55,7 +69,7 @@ if ( $existing ) {
 	$postId = wp_insert_post( [
 		'post_title'   => $title,
 		'post_name'    => $slug,
-		'post_type'    => 'page',
+		'post_type'    => $postType,
 		'post_status'  => 'publish',
 		'post_content' => $content,
 		'post_parent'  => $parentId,
@@ -72,6 +86,16 @@ if ( $metaDescription !== '' ) {
 }
 if ( $seoTitle !== '' ) {
 	update_post_meta( $postId, '_wpb_seo_title', $seoTitle );
+}
+if ( $postType === 'post' && $category !== '' ) {
+	$term = get_term_by( 'name', $category, 'category' );
+	$termId = $term ? $term->term_id : ( wp_insert_term( $category, 'category' )['term_id'] ?? 0 );
+	if ( $termId ) {
+		wp_set_post_categories( $postId, [ $termId ], false );
+	}
+}
+if ( $postType === 'post' && $thumbnailId > 0 ) {
+	set_post_thumbnail( $postId, $thumbnailId );
 }
 
 echo $postId . "\n";

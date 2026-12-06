@@ -32,6 +32,7 @@ function wpb_nav_pages(): array {
 		'about'        => 'About',
 		'services'     => 'Services',
 		'testimonials' => 'Testimonials',
+		'blog'         => 'Blog',
 		'contact'      => 'Contact',
 	];
 }

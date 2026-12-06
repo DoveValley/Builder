@@ -239,8 +239,22 @@ function wpb_lb_seo(array $d, string $page): array
             return ['Contact Us | ' . $biz, "Contact $biz at $d[phone] or $d[email]. Serving $loc."];
         case 'testimonials':
             return ['Testimonials | ' . $biz, "See what customers in $loc say about $biz."];
+        case 'blog':
+            return ['Blog | ' . $biz, "News, tips, and recent projects from $biz in $loc."];
     }
     return [$biz, ''];
+}
+
+/** 3 fixed, niche-agnostic categories with one clearly-placeholder sample post each, so the
+ * Blog page isn't empty at launch and its category filter pills have something real to show. */
+function wpb_lb_blog_sample_posts(array $d): array
+{
+    $biz = $d['business_name'];
+    return [
+        ['title' => 'Welcome to the ' . $biz . ' Blog', 'category' => 'Company News', 'body' => "This is a sample post. Replace it with real company news and updates for $biz."],
+        ['title' => 'A Few Tips Before You Call', 'category' => 'Tips & Guides', 'body' => 'This is a sample post. Replace it with a real how-to or FAQ-style article your customers would find useful.'],
+        ['title' => 'Recent Project Spotlight', 'category' => 'Projects', 'body' => "This is a sample post. Replace it with a real recent job $biz completed."],
+    ];
 }
 
 function wpb_lb_site_options(array $d, array $photos = []): array
@@ -314,6 +328,7 @@ wpb_register_profile(WPB_LB, [
         'services'     => ['slug' => 'services', 'title' => 'Services', 'blocks' => ['services_intro', 'services_grid', 'cta_band'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'services')],
         'contact'      => ['slug' => 'contact', 'title' => 'Contact', 'blocks' => ['contact'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'contact')],
         'testimonials' => ['slug' => 'testimonials', 'title' => 'Testimonials', 'blocks' => ['testimonials'], 'seo' => fn(array $d) => wpb_lb_seo($d, 'testimonials')],
+        'blog'         => ['slug' => 'blog', 'title' => 'Blog', 'dynamic' => true, 'samples' => 'wpb_lb_blog_sample_posts', 'seo' => fn(array $d) => wpb_lb_seo($d, 'blog')],
     ],
     'site_options' => 'wpb_lb_site_options',
     'chrome_dir' => null,

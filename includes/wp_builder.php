@@ -115,8 +115,8 @@ function wpb_scp_to_box(string $localPath, string $remotePath): void
     ));
 }
 
-/** Stage a local file onto the box and import it into that site's media library. Returns the attachment URL, or '' on failure. */
-function wpb_upload_photo(string $domain, string $localTmpPath, string $origName): string
+/** Stage a local file onto the box and import it into that site's media library. Returns the attachment URL, or '' on failure. $outId (if passed) receives the attachment's post ID — used to reuse the hero photo as the Blog's sample-post featured images. */
+function wpb_upload_photo(string $domain, string $localTmpPath, string $origName, ?int &$outId = null): string
 {
     if ($localTmpPath === '' || !is_file($localTmpPath)) return '';
     $dir = wpb_site_dir($domain);
@@ -135,6 +135,7 @@ function wpb_upload_photo(string $domain, string $localTmpPath, string $origName
     $r = lpc_demo_box_ssh($cmd);
     $id = wpb_last_line($r['output']);
     if (!ctype_digit($id)) return '';
+    $outId = (int) $id;
 
     $urlR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post get ' . escapeshellarg($id) . ' --field=guid') . ' 2>&1');
     return wpb_last_line($urlR['output']);
@@ -272,9 +273,12 @@ function wpb_resolve_photos(array $profile, string $domain, array $files, array 
         $fieldName = $pCfg['field'];
         $tmpName = $files[$fieldName]['tmp_name'] ?? '';
         if ($tmpName !== '' && is_file($tmpName)) {
-            $photos[$shortKey] = wpb_upload_photo($domain, $tmpName, $files[$fieldName]['name'] ?? '');
+            $attachmentId = null;
+            $photos[$shortKey] = wpb_upload_photo($domain, $tmpName, $files[$fieldName]['name'] ?? '', $attachmentId);
+            $photos[$shortKey . '_id'] = $attachmentId ?? 0;
         } else {
             $photos[$shortKey] = $existingPhotos[$shortKey] ?? '';
+            $photos[$shortKey . '_id'] = $existingPhotos[$shortKey . '_id'] ?? 0;
         }
     }
     return $photos;
@@ -301,14 +305,73 @@ function wpb_apply_site_options(string $domain, array $profile, array $d, array 
  * exactly what makes this one function usable by both create and update.
  * Returns pageKey => post ID.
  */
+/**
+ * Writes (or updates) one real WP post/page via wp_builder_create_page.php's
+ * insert-or-update-by-slug helper — the one place generated content actually
+ * crosses onto the box, shared by every static page_type AND the Blog page
+ * type's own page + sample posts, so there's exactly one "stage content,
+ * scp it, run eval-file, parse the resulting post ID" implementation.
+ */
+function wpb_write_single_page(string $domain, string $helperRemote, string $slug, string $pageTitle, string $content, string $metaDesc, string $seoTitle, int $parentId, string $postType = 'page', string $category = '', int $thumbnailId = 0): int
+{
+    $tmpFile = sys_get_temp_dir() . '/wpb_content_' . bin2hex(random_bytes(6)) . '.html';
+    file_put_contents($tmpFile, $content);
+    $remoteTmp = '/tmp/' . basename($tmpFile);
+    wpb_scp_to_box($tmpFile, $remoteTmp);
+    @unlink($tmpFile);
+
+    $cmd = wpb_wp_cli($domain, 'eval-file ' . escapeshellarg($helperRemote)
+            . ' ' . escapeshellarg($slug) . ' ' . escapeshellarg($pageTitle) . ' ' . escapeshellarg($remoteTmp) . ' ' . escapeshellarg($metaDesc) . ' ' . escapeshellarg($seoTitle) . ' ' . escapeshellarg((string) $parentId)
+            . ' ' . escapeshellarg($postType) . ' ' . escapeshellarg($category) . ' ' . escapeshellarg((string) $thumbnailId))
+        . ' 2>&1 ; rm -f ' . escapeshellarg($remoteTmp);
+    $r = lpc_demo_box_ssh($cmd);
+    $id = wpb_last_line($r['output']);
+    return ctype_digit($id) ? (int) $id : 0;
+}
+
+/**
+ * Builds the dynamic Blog page: a blank page_for_posts page, plus one seeded
+ * sample post per category declared in the page_type's 'samples' callback —
+ * reuses the site's own hero photo as every sample post's featured image, so
+ * the archive isn't empty-looking at launch without a new upload step.
+ */
+function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, array $d, array $photos): int
+{
+    $slug = $pt['slug'] ?? 'blog';
+    $pageTitle = $pt['title'] ?? 'Blog';
+    $seoFn = $pt['seo'] ?? null;
+    [$seoTitle, $metaDesc] = $seoFn ? call_user_func($seoFn, $d) : [$pageTitle, ''];
+
+    $pageId = wpb_write_single_page($domain, $helperRemote, $slug, $pageTitle, '', $metaDesc, $seoTitle, 0);
+    if (!$pageId) {
+        error_log('wp_builder: blog page write failed on ' . $domain);
+        return 0;
+    }
+    lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update page_for_posts ' . $pageId));
+
+    $heroId = (int) ($photos['hero_id'] ?? 0);
+    $samples = !empty($pt['samples']) ? call_user_func($pt['samples'], $d) : [];
+    foreach ($samples as $sample) {
+        $postSlug = wpb_slug($sample['title']);
+        wpb_write_single_page($domain, $helperRemote, $postSlug, $sample['title'], wpb_paragraph($sample['body']), '', '', 0, 'post', $sample['category'], $heroId);
+    }
+
+    return $pageId;
+}
+
 function wpb_write_profile_pages(string $profileKey, array $profile, string $domain, array $d, array $photos): array
 {
-    $dir = wpb_site_dir($domain);
     $helperRemote = '/tmp/wpb_page_helper_' . bin2hex(random_bytes(6)) . '.php';
     wpb_scp_to_box(__DIR__ . '/wp_builder_create_page.php', $helperRemote);
 
     $pageIds = [];
     foreach ($profile['page_types'] as $pageKey => $pt) {
+        if (!empty($pt['dynamic'])) {
+            $id = wpb_write_blog_page($domain, $helperRemote, $pt, $d, $photos);
+            if ($id) $pageIds[$pageKey] = $id;
+            continue;
+        }
+
         $ctx = ['photos' => $photos, 'page' => $pageKey];
         $content = '';
         foreach ($pt['blocks'] as $blockKey) {
@@ -327,21 +390,11 @@ function wpb_write_profile_pages(string $profileKey, array $profile, string $dom
         // page_types than its children.
         $parentId = !empty($pt['parent']) ? ($pageIds[$pt['parent']] ?? 0) : 0;
 
-        $tmpFile = sys_get_temp_dir() . '/wpb_content_' . bin2hex(random_bytes(6)) . '.html';
-        file_put_contents($tmpFile, $content);
-        $remoteTmp = '/tmp/' . basename($tmpFile);
-        wpb_scp_to_box($tmpFile, $remoteTmp);
-        @unlink($tmpFile);
-
-        $cmd = wpb_wp_cli($domain, 'eval-file ' . escapeshellarg($helperRemote)
-                . ' ' . escapeshellarg($slug) . ' ' . escapeshellarg($pageTitle) . ' ' . escapeshellarg($remoteTmp) . ' ' . escapeshellarg($metaDesc) . ' ' . escapeshellarg($title) . ' ' . escapeshellarg((string) $parentId))
-            . ' 2>&1 ; rm -f ' . escapeshellarg($remoteTmp);
-        $r = lpc_demo_box_ssh($cmd);
-        $id = wpb_last_line($r['output']);
-        if (ctype_digit($id)) {
-            $pageIds[$pageKey] = (int) $id;
+        $id = wpb_write_single_page($domain, $helperRemote, $slug, $pageTitle, $content, $metaDesc, $title, $parentId);
+        if ($id) {
+            $pageIds[$pageKey] = $id;
         } else {
-            error_log('wp_builder: page write failed for ' . $pageKey . ' on ' . $domain . ': ' . $r['output']);
+            error_log('wp_builder: page write failed for ' . $pageKey . ' on ' . $domain);
         }
     }
 
