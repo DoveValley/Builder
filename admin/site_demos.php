@@ -116,7 +116,11 @@ $status = $checkStatus ? lpc_demo_check_sites_status() : [];
 .pc-demo-order{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-right:10px;}
 .pc-demo-order button{border:none;background:none;cursor:pointer;color:#6b7280;font-size:.72rem;line-height:1.6;padding:1px 4px;}
 .pc-demo-order button:disabled{opacity:.25;cursor:default;}
-.pc-demo-note{border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.8rem;padding:3px 7px;width:180px;}
+.pc-demo-note{border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.8rem;padding:3px 7px;width:110px;flex-shrink:1;min-width:0;}
+.pc-demo-field{display:flex;align-items:center;gap:3px;flex-shrink:0;}
+.pc-demo-field-abbr{font-size:.68rem;font-weight:700;color:#9ca3af;text-transform:uppercase;flex-shrink:0;}
+.pc-demo-note-sm{border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.8rem;padding:3px 6px;width:62px;min-width:0;}
+.pc-demo-meta-row{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:flex-start;overflow-x:auto;}
 .pc-demo-section{display:flex;justify-content:space-between;align-items:center;padding:8px 0 6px;margin-top:6px;border-bottom:2px solid var(--pc-line,#e2e8f2);}
 .pc-demo-section:first-child{margin-top:0;}
 .pc-demo-section h4{margin:0;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;}
@@ -158,30 +162,25 @@ $status = $checkStatus ? lpc_demo_check_sites_status() : [];
         $info = $status[$domain] ?? null;
         $domainMeta = $meta[$domain] ?? [];
     ?>
-        <div class="pc-demo-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <div style="display:flex;align-items:center;">
-                    <?php site_demos_order_buttons('domain', $domain, $isFirst, $isLast) ?>
-                    <div style="margin-left:4px;">
-                        <a href="http://<?= h($domain) ?>/" target="_blank" rel="noopener"><strong><?= h($domain) ?></strong></a>
-                        <?php if ($profile): ?><span style="color:#6b7280;"> — <?= h(wpb_profiles()[$profile] ?? $profile) ?></span><?php endif; ?>
-                        <?php if ($info): ?><div style="font-size:.76rem;color:#6b7280;">theme: <?= h($info['theme']) ?></div><?php endif; ?>
-                    </div>
+        <div class="pc-demo-row pc-demo-meta-row">
+            <?php site_demos_order_buttons('domain', $domain, $isFirst, $isLast) ?>
+            <form method="post" style="display:flex;flex-wrap:nowrap;gap:5px;align-items:center;flex-shrink:0;">
+                <input type="hidden" name="note_domain" value="<?= h($domain) ?>">
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="Note">Note</span><input type="text" name="note" class="pc-demo-note" placeholder="Note…" value="<?= h($notes[$domain] ?? '') ?>"></span>
+                <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;flex-shrink:0;" title="<?= h($domain . ($profile ? ' — ' . (wpb_profiles()[$profile] ?? $profile) : '') . ($info ? ' — theme: ' . $info['theme'] : '')) ?>">
+                    <a href="http://<?= h($domain) ?>/" target="_blank" rel="noopener"><strong><?= h($domain) ?></strong></a>
+                    <?php if ($profile): ?><span style="color:#6b7280;"> — <?= h(wpb_profiles()[$profile] ?? $profile) ?></span><?php endif; ?>
                 </div>
                 <?php if ($info): ?>
-                    <span class="pc-demo-badge <?= $info['running'] ? 'pc-demo-up' : 'pc-demo-down' ?>">
+                    <span class="pc-demo-badge <?= $info['running'] ? 'pc-demo-up' : 'pc-demo-down' ?>" style="flex-shrink:0;">
                         <?= $info['running'] ? 'Up' : 'Down' ?>
                     </span>
                 <?php endif; ?>
-            </div>
-            <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                <input type="hidden" name="note_domain" value="<?= h($domain) ?>">
-                <input type="text" name="note" class="pc-demo-note" placeholder="Note…" value="<?= h($notes[$domain] ?? '') ?>">
-                <input type="text" name="wp_login" class="pc-demo-note" placeholder="WP admin login…" value="<?= h($domainMeta['wp_login'] ?? '') ?>">
-                <input type="text" name="wp_password" class="pc-demo-note" placeholder="WP admin password…" value="<?= h($domainMeta['wp_password'] ?? '') ?>">
-                <input type="text" name="location" class="pc-demo-note" placeholder="Location (box/server)…" value="<?= h($domainMeta['location'] ?? '') ?>">
-                <input type="text" name="client_id" class="pc-demo-note" placeholder="PlusCities client ID…" value="<?= h($domainMeta['client_id'] ?? '') ?>">
-                <button type="submit" class="btn-sm-outline">Save</button>
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="WP Admin Login">Usr</span><input type="text" name="wp_login" class="pc-demo-note-sm" placeholder="login…" value="<?= h($domainMeta['wp_login'] ?? '') ?>"></span>
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="WP Admin Password">PW</span><input type="text" name="wp_password" class="pc-demo-note-sm" placeholder="password…" value="<?= h($domainMeta['wp_password'] ?? '') ?>"></span>
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="Location (box/server)">Loc</span><input type="text" name="location" class="pc-demo-note-sm" placeholder="location…" value="<?= h($domainMeta['location'] ?? '') ?>"></span>
+                <span class="pc-demo-field"><span class="pc-demo-field-abbr" title="PlusCities Client ID">CID</span><input type="text" name="client_id" class="pc-demo-note-sm" placeholder="client ID…" value="<?= h($domainMeta['client_id'] ?? '') ?>"></span>
+                <button type="submit" class="btn-sm-outline" style="flex-shrink:0;">Save</button>
             </form>
         </div>
     <?php endif; endforeach; ?>
