@@ -1744,20 +1744,15 @@ function infra_reg_namecheap_set_a_record(string $domain, string $host, string $
     if (!$current['ok']) return ['ok' => false, 'message' => "Namecheap error reading existing records: {$current['message']}"];
 
     $host = trim($host, '.');
-    $hosts = $current['hosts'];
-    $found = false;
-    foreach ($hosts as &$h) {
-        if (strcasecmp($h['HostName'], $host) === 0 && $h['RecordType'] === 'A') {
-            $h['Address'] = $ip;
-            $h['TTL']     = (string) $ttl;
-            $found = true;
-            break;
-        }
-    }
-    unset($h);
-    if (!$found) {
-        $hosts[] = ['HostName' => $host, 'RecordType' => 'A', 'Address' => $ip, 'MXPref' => '10', 'TTL' => (string) $ttl];
-    }
+    // Strip EVERY existing record at this exact host name, not just a same-type A
+    // record — a domain fresh from Namecheap's default parking setup has a 'URL'
+    // redirect at '@' and a 'CNAME' at 'www' instead of an 'A' record, so matching
+    // only RecordType==='A' left those stale records in place alongside the new A
+    // record (confirmed live: a www CNAME to parkingpage.namecheap.com coexisting
+    // with a fresh www A record, both answered inconsistently by Namecheap's DNS).
+    // Pointing a host at a real IP should replace whatever was there, not add to it.
+    $hosts = array_values(array_filter($current['hosts'], fn(array $h) => strcasecmp($h['HostName'], $host) !== 0));
+    $hosts[] = ['HostName' => $host, 'RecordType' => 'A', 'Address' => $ip, 'MXPref' => '10', 'TTL' => (string) $ttl];
 
     $parts = explode('.', $domain, 2);
     $q = ['SLD' => $parts[0], 'TLD' => $parts[1] ?? ''];
