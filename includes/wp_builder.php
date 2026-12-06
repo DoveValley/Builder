@@ -30,6 +30,7 @@
 require_once __DIR__ . '/lpc_demo_box.php';
 require_once __DIR__ . '/wp_builder_registry.php';
 require_once __DIR__ . '/wp_builder_gutenberg.php';
+require_once __DIR__ . '/../admin/infra/lib/registrar.php'; // reused for wpb_point_dns_at_box() — the one module for registrar API calls, see CLAUDE.md
 
 const WPB_SEED_NICHE = 'wpbuilder-seed';
 
@@ -540,6 +541,57 @@ function wpb_delete_site(string $domain): array
         wpb_registry_delete($domain);
     }
     return $r;
+}
+
+/**
+ * Points a real custom domain's own DNS (not Cloudflare) at this demo box, via
+ * the same Namecheap module Site Factory already uses for its own fleet
+ * (admin/infra/lib/registrar.php) — a thin wrapper, not a second
+ * implementation, so this stays the one place WP Builder talks to a
+ * registrar. A manual, explicit action (a button on the site's own row), not
+ * run automatically on create — repointing a real domain's DNS shouldn't be
+ * a side effect of just building a placeholder site.
+ */
+function wpb_point_dns_at_box(string $domain): array
+{
+    $cfg = infra_registrar_config('namecheap');
+    if (empty($cfg['api_key'])) {
+        return ['ok' => false, 'message' => 'No Namecheap API credentials configured'];
+    }
+    $root = infra_reg_namecheap_set_a_record($domain, '@', LPC_DEMO_BOX_HOST, $cfg);
+    $www = infra_reg_namecheap_set_a_record($domain, 'www', LPC_DEMO_BOX_HOST, $cfg);
+    $ok = $root['ok'] && $www['ok'];
+    return ['ok' => $ok, 'message' => $root['message'] . '; ' . $www['message']];
+}
+
+/**
+ * Issues a real Let's Encrypt cert for a custom domain already pointed at
+ * this box — via Hestia's own v-add-letsencrypt-domain, the same API this
+ * tool already uses for every other Hestia action (lpc_demo_box_hestia_server()/
+ * hestia_api(), see includes/lpc_demo_box.php). No Cloudflare involved, since
+ * these domains use Namecheap's own DNS directly (wpb_point_dns_at_box()),
+ * not a Cloudflare-proxied setup — so a real HTTP-01 challenge against this
+ * box is the right fit here, not the Origin-CA pattern Site Factory uses for
+ * its Cloudflare-fronted fleet.
+ *
+ * Checks DNS is actually resolving here FIRST — Let's Encrypt's HTTP-01
+ * challenge fails outright if it isn't, and this is a single attempt with no
+ * retry, so it's cheap to avoid a guaranteed failed call.
+ */
+function wpb_issue_ssl_cert(string $domain): array
+{
+    $resolved = gethostbyname($domain);
+    if ($resolved !== LPC_DEMO_BOX_HOST) {
+        return ['ok' => false, 'message' => "DNS for $domain doesn't point here yet (currently resolves to $resolved) — point DNS first and wait for it to propagate."];
+    }
+
+    $server = lpc_demo_box_hestia_server();
+    $r = hestia_api($server, 'v-add-letsencrypt-domain', [LPC_DEMO_BOX_SITE_USER, $domain]);
+    if (!$r['ok']) {
+        return ['ok' => false, 'message' => 'v-add-letsencrypt-domain: ' . $r['message']];
+    }
+    hestia_api($server, 'v-restart-web');
+    return ['ok' => true, 'message' => "SSL certificate issued for $domain"];
 }
 
 // Every profile registers itself on include — new ones just need a new file here.

@@ -67,6 +67,29 @@ if ($action === 'sync_client') {
     exit;
 }
 
+if ($action === 'point_dns') {
+    $domain = strtolower(trim($_POST['domain'] ?? ''));
+    if (!wpb_valid_domain($domain)) {
+        header('Location: wp_builder.php?msg=error:Invalid+domain');
+        exit;
+    }
+    $r = wpb_point_dns_at_box($domain);
+    header('Location: wp_builder.php?msg=' . ($r['ok'] ? 'success' : 'error') . ':' . rawurlencode($r['message']));
+    exit;
+}
+
+if ($action === 'issue_ssl') {
+    $domain = strtolower(trim($_POST['domain'] ?? ''));
+    if (!wpb_valid_domain($domain)) {
+        header('Location: wp_builder.php?msg=error:Invalid+domain');
+        exit;
+    }
+    set_time_limit(120);
+    $r = wpb_issue_ssl_cert($domain);
+    header('Location: wp_builder.php?msg=' . ($r['ok'] ? 'success' : 'error') . ':' . rawurlencode($r['message']));
+    exit;
+}
+
 if ($action === 'delete') {
     $domain = strtolower(trim($_POST['domain'] ?? ''));
     if (!wpb_valid_domain($domain)) {

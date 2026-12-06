@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/wp_builder.php';
 require_once __DIR__ . '/../includes/wp_builder_pluscities_sync.php';
+require_once __DIR__ . '/lpc_admin_layout.php';
 
 if (empty($_SESSION['admin_logged_in'])) {
     header('Location: login.php');
@@ -98,6 +99,7 @@ function wpb_admin_render_tab_field(array $profile, string $key, array $values =
 <link rel="stylesheet" href="../assets/css/style.css">
 <?php $_adminCssMtime = css_minify_to(__DIR__ . '/../assets/css/admin.src.css', __DIR__ . '/../assets/css/admin.css'); ?>
 <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) $_adminCssMtime ?>">
+<?php lpc_admin_head_assets(); ?>
 <style>
 .wpb-wrap     { max-width: 1000px; margin: 0 auto; padding: 32px 24px 64px; }
 .wpb-tabs     { display:flex; gap:4px; border-bottom:2px solid #e5e7eb; margin-bottom:20px; }
@@ -121,19 +123,13 @@ function wpb_admin_render_tab_field(array $profile, string $key, array $values =
 .wpb-profile-tag { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:2px 7px; border-radius:8px; background:#e0e7ff; color:#3730a3; }
 </style>
 </head>
-<body class="admin-body">
-<div style="background:#1e293b; color:#fff; padding:14px 24px; display:flex; align-items:center; justify-content:space-between;">
-    <div style="font-weight:700; font-size:1rem; letter-spacing:.01em;">&#9776; Site Factory</div>
-    <a href="pluscities_clients.php" style="color:#94a3b8; font-size:.82rem; text-decoration:none;">&larr; PlusCities</a>
-</div>
-
+<?php lpc_admin_open('wp_builder', $isEdit ? 'Edit ' . $editDomain : 'WP Builder'); ?>
 <div class="wpb-wrap">
 
     <?php if ($alert): ?>
         <div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div>
     <?php endif; ?>
 
-    <h1 style="font-size:1.3rem;"><?= $isEdit ? 'Edit ' . h($editDomain) : 'WP Builder' ?></h1>
     <?php if ($isEdit): ?>
     <p style="color:#6b7280;font-size:.85rem;">
         Editing goes through the same build the site was created with — blank fields keep their
@@ -230,6 +226,18 @@ function wpb_admin_render_tab_field(array $profile, string $key, array $values =
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <a href="wp_builder.php?edit=<?= rawurlencode($s['domain']) ?>" class="btn-sm-outline">Edit</a>
+                <form method="post" action="wp_builder_save.php" style="margin:0;" onsubmit="return confirm('Point <?= h(addslashes($s['domain'])) ?>\'s DNS (@ and www) at this box (<?= h(LPC_DEMO_BOX_HOST) ?>) via Namecheap? This changes real, live DNS.');">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="point_dns">
+                    <input type="hidden" name="domain" value="<?= h($s['domain']) ?>">
+                    <button type="submit" class="btn-sm-outline" title="Sets @ and www A records at Namecheap to this box's IP">Point DNS Here</button>
+                </form>
+                <form method="post" action="wp_builder_save.php" style="margin:0;" onsubmit="return confirm('Issue a real SSL certificate for <?= h(addslashes($s['domain'])) ?>? Only works once its DNS already resolves to this box.');">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="issue_ssl">
+                    <input type="hidden" name="domain" value="<?= h($s['domain']) ?>">
+                    <button type="submit" class="btn-sm-outline" title="Issues a real Let's Encrypt cert — only works once DNS has propagated">Issue SSL Cert</button>
+                </form>
                 <?php $pcClient = pluscities_client_find_by_domain($s['domain']); ?>
                 <?php if ($pcClient): ?>
                 <form method="post" action="wp_builder_save.php" style="margin:0;" onsubmit="return confirm('Sync this site\'s chrome (business name, phone, city, state, services) from PlusCities client &quot;<?= h(addslashes($pcClient['identity']['business_name'] ?? $pcClient['client_id'])) ?>&quot;? This overwrites the matching fields and rewrites the 5 chrome pages.');">
@@ -289,5 +297,4 @@ function wpbCopyLine(id, btn) {
     });
 }
 </script>
-</body>
-</html>
+<?php lpc_admin_close(); ?>
