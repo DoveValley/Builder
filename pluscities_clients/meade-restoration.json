@@ -1,0 +1,78 @@
+{
+    "client_id": "meade-restoration",
+    "agency_id": "coastal-marketing",
+    "niche_id": "water-damage-restoration",
+    "domain": "meaderestoration.com",
+    "site_rev": 1,
+    "plugin_rev": 0,
+    "plugin_version": "0.3.2",
+    "last_seen_at": "2026-12-06T00:18:32+00:00",
+    "class_prefix": "lpc-meaderestoration",
+    "radius_minutes": 30,
+    "identity": {
+        "business_name": "Meade Restoration",
+        "hubs": [
+            {
+                "address": "Bedford, TX",
+                "phone": "(214) 111-2222"
+            }
+        ]
+    },
+    "licenses": [],
+    "years_in_business": null,
+    "hours": {
+        "mon_fri": "",
+        "sat": "",
+        "sun": ""
+    },
+    "banned_phrases": [],
+    "photos_by_city": [],
+    "reviews_by_city": [],
+    "price_ranges": null,
+    "billing": {
+        "tier": "50",
+        "custom_override": null
+    },
+    "requires_client_approval": false,
+    "status": "active",
+    "canceled_at": null,
+    "services": [
+        "water-damage-restoration",
+        "fire-damage-restoration",
+        "smoke-damage-cleaning",
+        "mold-remediation",
+        "sewage-cleanup",
+        "basement-waterproofing",
+        "storm-damage-restoration",
+        "burst-pipe-cleanup",
+        "water-damage-inspection",
+        "toilet-overflow-cleanup",
+        "crawl-space-encapsulation"
+    ],
+    "target_cities": [
+        {
+            "city_id": "bedford-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        }
+    ],
+    "url_base_path": "service-area",
+    "branding": {
+        "logo_url": "",
+        "brand_color": "",
+        "accent_override": null,
+        "dark_override": null,
+        "detected_accent": null,
+        "detected_dark": null,
+        "colors_detected_at": null
+    },
+    "images": [],
+    "hub_content": {
+        "top_text": "",
+        "footer_text": "",
+        "hub_city_format": "simple",
+        "hub_city_format_custom": ""
+    },
+    "theme": "Kadence",
+    "seo_plugin": "Yoast SEO"
+}
