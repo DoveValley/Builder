@@ -41,6 +41,7 @@ $TABS = [
     'research'             => 'Research',
     'plugin'               => 'Plug-in',
     'service_area_page'    => 'Service Area Page',
+    'temp_foundation_items' => 'Temp Foundation Items',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -51,7 +52,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -2888,6 +2889,78 @@ function platform_info_content_flow_data(): array {
         <strong>Custom Layout is different:</strong> the engine itself is code-verified the same way,
         but the Lumina map example specifically <em>is</em> live and click-through-verified right now
         &mdash; a real public URL anyone can open today, not a mockup.
+    </p>
+<?php endif; ?>
+
+<?php if ($tab === 'temp_foundation_items'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Temp: Foundation Repair Keller/Southlake SEO Fix Plan</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Parking spot for the 12-step fix plan from the 2026-12-06 SEO audit of the foundation-repair
+        niche's live Keller/Southlake TX city-service pages
+        (<code>demo-foundationrepairco.q111.xyz</code>, client <code>test7</code>). Investigation-only
+        session, zero code changed yet &mdash; delete this tab once the plan below is executed and
+        verified.
+    </p>
+
+    <h4 style="margin-bottom:4px;">6 bugs found</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><code>business_name</code> is literally the string <code>"test7"</code> in
+            <code>pluscities_clients/test7.json</code> &mdash; a data-entry mistake, baked into cached
+            AI-written text (not injected at render time).</li>
+        <li>Related Services internal links have broken anchor text &mdash; renders
+            "foundation-crack-repair in This City" instead of "Foundation Crack Repair in Keller, TX".
+            Shared bug in <code>includes/pluscities_writer.php</code>, affects the whole fleet.</li>
+        <li>Hallucinated FAQ permit answer for Keller &mdash; answers about "electronic access control
+            systems," unrelated to foundation repair. Root cause: <code>permits</code> fact cards are
+            scoped city+topic only, with no niche dimension.</li>
+        <li>"What Clients Are Saying" testimonials block renders completely empty.</li>
+        <li>Schema incomplete &mdash; no <code>aggregateRating</code>, no <code>geo</code>, no
+            <code>image</code>; <code>PostalAddress</code> missing
+            <code>addressLocality</code>/<code>addressRegion</code>/<code>postalCode</code>.</li>
+        <li>Hero image is 329KB &mdash; heavy for an above-the-fold LCP element. Hub page also has a
+            cosmetic-only issue: 10 literal <code>&lt;p&gt;&amp;nbsp;&lt;/p&gt;</code> default filler
+            paragraphs when a client hasn't customized <code>hub_content.footer_text</code>.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">12-step plan</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li>Fix <code>test7</code>'s <code>business_name</code> via the admin panel (not direct JSON
+            edit) &rarr; "Cornerstone Foundation Repair" (the name the WP theme's own header/logo/footer
+            already use correctly).</li>
+        <li>Regenerate every block embedding the business name, via
+            <code>pluscities_regenerate_block()</code> per block &mdash; never blanket Force Regen.
+            Verify "test7" is gone from title/meta/body/CTA/FAQ/JSON-LD on a Keller AND a Southlake
+            page.</li>
+        <li>Fix the Related Services anchor-text bug in <code>pluscities_writer.php</code> (shared fix,
+            fleet-wide benefit) &mdash; humanized label + real city via
+            <code>pluscities_city_label()</code>.</li>
+        <li>Find + fix the bad <code>permits</code> fact card for Keller; check other cities'
+            <code>permits</code> cards for the same off-topic-claim class.</li>
+        <li>Decide on a niche-relevance guard for fact-card acceptance generally (structural fix behind
+            step 4).</li>
+        <li>Fill in or remove the empty testimonials block.</li>
+        <li>Enrich JSON-LD: <code>aggregateRating</code> (once real reviews exist), <code>geo</code>,
+            <code>image</code>, complete <code>PostalAddress</code>.</li>
+        <li>Re-check/re-export the hero image at an appropriate size for its display dimensions.</li>
+        <li>Replace the hub page's 10-line <code>&amp;nbsp;</code> default footer with real copy or a
+            shorter default.</li>
+        <li>Re-verify all of the above on a fresh Keller AND Southlake render before calling it done
+            &mdash; not assumed from the code diff.</li>
+        <li>Sweep the rest of the live fleet for the same business-name-is-a-slug mistake on any other
+            client.</li>
+        <li><strong>Off-site, explicitly not buildable in code</strong> &mdash; a business-side item,
+            not a dev task: real Google Business Profile + reviews, NAP-consistent citations,
+            backlinks/domain age. Nothing in steps 1-11 moves this into the local 3-pack or past
+            established competitors for head terms without this.</li>
+    </ol>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Competitive reality check</strong> (3 real ranking competitors for "foundation repair
+        Keller TX"): our page's word count (~1,700) and data-richness beat all 3 (1,200/840/1,550
+        words); JSON-LD count ties the best of them. Domain age/backlinks and Google Business Profile
+        signals remain the dominant factor for head-term and local-3-pack ranking &mdash; a brand-new
+        demo domain has zero of either, so this page is competitive for long-tail queries once the bugs
+        above are fixed, not for head terms or the map pack until step 12 happens.
     </p>
 <?php endif; ?>
 
