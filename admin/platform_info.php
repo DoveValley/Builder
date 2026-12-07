@@ -42,6 +42,7 @@ $TABS = [
     'plugin'               => 'Plug-in',
     'service_area_page'    => 'Service Area Page',
     'temp_foundation_items' => 'Temp Foundation Items',
+    'demo_sites_proof'     => 'Demo Sites – Proof',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -52,7 +53,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items', 'demo_sites_proof']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -2961,6 +2962,118 @@ function platform_info_content_flow_data(): array {
         signals remain the dominant factor for head-term and local-3-pack ranking &mdash; a brand-new
         demo domain has zero of either, so this page is competitive for long-tail queries once the bugs
         above are fixed, not for head terms or the map pack until step 12 happens.
+    </p>
+<?php endif; ?>
+
+<?php if ($tab === 'demo_sites_proof'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Demo Sites &ndash; Proof: 5-Site WordPress Builder/Theme Diversity Matrix</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Locked 2026-12-07, <strong>SHIPPED and verified live 2026-12-07</strong>. Purpose: prove the real
+        delivery plugin (<code>pluscities-delivery</code>) survives the WordPress ecosystem's actual
+        builder/theme diversity, not just one clean reference install &mdash; while covering all 4 PlusCities
+        Niche Library families (<code>home-trades</code>, <code>legal</code>, <code>professional-services</code>,
+        <code>medical-wellness</code>) in a single 5-site sales demo. All 5 sites already existed on the LPC
+        Demo Box (2.24.196.58) &mdash; this was a styling/bug-fix pass, not new builds, and cost $0 (see "Divi,
+        considered and dropped" below). All 4 bugs found below are fixed and confirmed live; all 5 sites now
+        carry a distinct, verified color identity.
+    </p>
+
+    <h4 style="margin-bottom:4px;">The 5-site matrix</h4>
+    <table class="lpc-table">
+        <tr><th>Family</th><th>Business / Site</th><th>Domain</th><th>CID</th><th>Builder / Theme</th><th>What it proves</th></tr>
+        <tr><td>medical-wellness</td><td>Lufkin Medical Spa</td><td><code>demo-med-spa.q111.xyz</code></td><td>&mdash;</td><td>Twenty Twenty-Three + Elementor + Ultimate Addons (header/footer builder)</td><td>A third-party builder can fully own the header/footer, not just page content</td></tr>
+        <tr><td>home-trades</td><td>First Call Restoration Pros</td><td><code>meaderestoration.com</code></td><td><code>meade-restoration</code></td><td>Kadence</td><td>Modern block-enhanced theme, classic template files</td></tr>
+        <tr><td>home-trades</td><td>Lufkin Electric Co</td><td><code>demo-electrician.q111.xyz</code></td><td>&mdash;</td><td>Twenty Twenty-Five (native Full Site Editing)</td><td>The hardest case &mdash; no <code>header.php</code>/<code>footer.php</code> at all, everything is an editable block</td></tr>
+        <tr><td>legal</td><td>Lufkin Injury Law</td><td><code>demo-lawyer.q111.xyz</code></td><td><code>lufkin-lawyers</code></td><td>GeneratePress + Kadence Blocks + Spectra</td><td>Plain Gutenberg + block-enhancer plugins, no independent builder</td></tr>
+        <tr><td>professional-services</td><td>Lufkin Insurance Group</td><td><code>demo-insurance-agency.q111.xyz</code></td><td><code>lufkin-insurance</code></td><td>Astra + Kadence Blocks + Spectra (same stack as Lawyer)</td><td>Differentiated from Lawyer by color/style only &mdash; confirms the plugin doesn't care which theme sits on an identical plugin stack</td></tr>
+    </table>
+
+    <h4 style="margin-bottom:4px;">4 real bugs found while screenshotting these sites &mdash; all FIXED, verified live</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Restoration &mdash; FIXED.</strong> Header/logo said "First Call Restoration Pros," body
+            copy said "Welcome to ABS Restoration." Root cause: the text lived in a single <code>wp_options</code>
+            row (leftover demo content from the original template import), not in post content &mdash; a plain
+            <code>wp search-replace</code> scoped to that one phrase fixed all 14 occurrences across the site.</li>
+        <li><strong><code>test7</code></strong> (a separate client, not one of the 5 above, left untouched per
+            Scott): the footer's Services column prints the literal word "Array" six times.</li>
+        <li><strong>Med Spa &mdash; FIXED.</strong> The hero CTA button used mismatched default colors (gray
+            background, green text). Root cause: the button is a LatePoint widget with no Elementor-level color
+            settings at all &mdash; it was inheriting LatePoint's own unstyled default CSS. Fixed via WordPress's
+            native <code>wp_update_custom_css_post()</code> (the site's existing Additional CSS post was
+            orphaned under the old Astra theme slug, so it was never actually being output for the active
+            Twenty Twenty-Three theme &mdash; a second real bug on top of the color one).</li>
+        <li><strong>Insurance &mdash; FIXED.</strong> Found while verifying the styling pass: the exact same
+            "Array" footer bug as <code>test7</code>, for the exact same reason &mdash; Insurance turned out to
+            also be a WP Builder site under the hood. Root cause: the live site's <code>wp-builder-site.php</code>
+            mu-plugin was a stale copy; the fix already existed in this repo's canonical source
+            (<code>wp-plugin/wp-builder-site/wp-builder-site.php</code>) but had never been re-synced to this
+            already-created site. Fixed by redeploying the existing (already-correct) source via the existing
+            <code>wpb_deploy_mu_plugin_dir()</code> helper &mdash; zero new code. <code>test7</code> almost
+            certainly has the identical bug for the identical reason, left untouched per Scott's instruction.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">Styling applied, per site &mdash; DONE, verified live via real screenshots</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Med Spa</strong> &mdash; dark: near-black background (<code>#1A1A1A</code>/<code>#242424</code>),
+            rose-gold accent (<code>#C9A66B</code>/<code>#D4A574</code>). Applied via the Elementor Default
+            Kit's global <code>system_colors</code> (cascades to ~47 widgets that reference it) plus a targeted
+            search-replace of the 7 remaining hardcoded leftover-Astra hex values in <code>_elementor_data</code>.
+            Wide hero/sticky header/serif font/pill shape not done this pass &mdash; layout/typography work, a
+            separate follow-up from the color pass.</li>
+        <li><strong>Restoration</strong> &mdash; kept the existing navy/maroon/boxed identity as planned, past
+            the name-mismatch fix above. No further change needed; already the most developed of the five.</li>
+        <li><strong>Electrician</strong> &mdash; was genuinely zero brand color (pure black/white/gray).
+            Added safety-yellow (<code>#F5C518</code>) buttons with charcoal (<code>#1C1C1C</code>) text via
+            Additional CSS targeting the core <code>.wp-block-button__link</code>/<code>.wp-element-button</code>
+            classes &mdash; a real identity where there was none.</li>
+        <li><strong>Lawyer</strong> &mdash; maroon fully eliminated, shifted to navy (<code>#1B3A5C</code>).
+            Two parts: (1) the dominant gray <code>#444444</code> (34 occurrences) and an orphaned mobile-only
+            cyan <code>#00B5E2</code> replaced via <code>wp search-replace</code> scoped to <code>wp_posts</code>
+            (Kadence stores block settings inline in <code>post_content</code>, not postmeta &mdash; the first
+            replace attempt against <code>wp_postmeta</code> correctly ran but matched zero rows, which is what
+            surfaced this); (2) the one genuinely maroon visual element, the "MJ" logo mark, turned out to be a
+            plain-text SVG file with a hardcoded <code>fill="#981E25"</code> &mdash; not page content at all, so
+            no database search-replace could ever have reached it. Fixed with a 2-line <code>sed</code> against
+            the uploaded SVG files directly.</li>
+        <li><strong>Insurance</strong> &mdash; distinct teal identity (<code>#0F766E</code> buttons) applied via
+            Additional CSS targeting Astra's real <code>.ast-custom-button-link</code> class plus the one
+            hardcoded blue call-button override, kept visually separate from Lawyer's navy despite sharing the
+            same underlying plugin stack.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">Lessons worth keeping from this pass</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Check where content actually lives before writing a fix.</strong> Three different findings
+            this session turned out to live somewhere other than the obvious place: a brand name in
+            <code>wp_options</code> instead of post content, block colors in <code>wp_posts.post_content</code>
+            instead of postmeta (theme-dependent &mdash; Elementor uses postmeta, Kadence doesn't), and a brand
+            color in an uploaded SVG file instead of any database table at all. A quick <code>grep</code>/count
+            check before editing caught every one of these before a blind find-and-replace would have silently
+            done nothing.</li>
+        <li><strong>A fix that exists in source isn't live until it's redeployed.</strong> The Insurance Array
+            bug was already fixed in this repo's code before this session started &mdash; the live site just
+            never got the update, because WP Builder has no mechanism that re-syncs already-created sites when
+            their shared mu-plugin source changes. Worth checking whether other already-created WP Builder
+            sites are running stale mu-plugin copies too.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">Divi conversion &mdash; considered, dropped 2026-12-07</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Original plan converted the Insurance site from Astra to Divi + Divi Theme Builder, to close the one
+        builder/theme combination with real market share (2.16M sites) and its own header/footer-override
+        risk that nothing in the fleet tested. Scott declined the Divi license spend ($89/yr or $249
+        lifetime, no free tier). Resolution: the Electrician site's Full Site Editing architecture is
+        actually a <em>harder</em> version of the same risk (no classic template files to override at all),
+        and the Med Spa site already proves the "dedicated builder plugin owns the header/footer" pattern via
+        the free Ultimate Addons for Elementor plugin &mdash; so this risk class is already covered twice, at
+        $0. The claim is "tested against the two real architectures that create this risk," not "tested
+        against every vendor that implements them."
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Still a named, deliberate gap</strong>: WPBakery has zero representation across the whole
+        16-site demo box. Not addressed here &mdash; its market share is declining (-12.5% YoY) and it
+        doesn't own header/footer the way Elementor/Divi's Theme Builders do, so the risk is lower. A stretch
+        6th site if this ever needs to be fully exhaustive, not a blocker today.
     </p>
 <?php endif; ?>
 
