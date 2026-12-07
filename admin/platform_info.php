@@ -3017,9 +3017,7 @@ function platform_info_content_flow_data(): array {
         <li><strong>Med Spa</strong> &mdash; dark: near-black background (<code>#1A1A1A</code>/<code>#242424</code>),
             rose-gold accent (<code>#C9A66B</code>/<code>#D4A574</code>). Applied via the Elementor Default
             Kit's global <code>system_colors</code> (cascades to ~47 widgets that reference it) plus a targeted
-            search-replace of the 7 remaining hardcoded leftover-Astra hex values in <code>_elementor_data</code>.
-            Wide hero/sticky header/serif font/pill shape not done this pass &mdash; layout/typography work, a
-            separate follow-up from the color pass.</li>
+            search-replace of the 7 remaining hardcoded leftover-Astra hex values in <code>_elementor_data</code>.</li>
         <li><strong>Restoration</strong> &mdash; kept the existing navy/maroon/boxed identity as planned, past
             the name-mismatch fix above. No further change needed; already the most developed of the five.</li>
         <li><strong>Electrician</strong> &mdash; was genuinely zero brand color (pure black/white/gray).
@@ -3041,6 +3039,47 @@ function platform_info_content_flow_data(): array {
             same underlying plugin stack.</li>
     </ol>
 
+    <h4 style="margin-bottom:4px;">Layout/width fixes &mdash; DONE 2026-12-07, verified live</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Scott flagged several sites looked cramped at real desktop widths (content sat in a narrow boxed
+        column with huge side margins, checked at 1600px not just 1400px). Both root causes confirmed real
+        and fixed properly &mdash; not blanket config changes, each required finding the actual mechanism:
+    </p>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Electrician.</strong> Root cause: Twenty Twenty-Five's <code>theme.json</code> ships
+            <code>contentSize:645px</code> by deliberate "editorial reading width" design, and zero blocks
+            opted into <code>align:wide</code>/<code>full</code>. A first attempt (just widening
+            <code>contentSize</code>/<code>wideSize</code>) broke the photo gallery and caused the hero
+            background to overlap the header logo &mdash; reverted immediately rather than leaving it live.
+            Investigated properly: mapped every block with a negative margin (7 total, across both
+            <code>kadence/rowlayout</code> <em>and</em> <code>kadence/column</code>) and found the two that
+            actually mattered &mdash; the hero's <code>-50px</code> top margin (only collided with the logo
+            once widening moved the hero's edge into the logo's horizontal space) and the gallery's
+            <code>-120px</code> pull-up (calibrated to the hero's old, taller height; widening shortened the
+            hero via less text-wrap, so the fixed pull-up overshot into it). Fixed both margins, re-applied
+            the width increase (1200px/1400px), verified the ENTIRE page top to bottom this time, not just
+            the hero.</li>
+        <li><strong>Med Spa.</strong> The two <code>boxed_width:800px</code> containers found earlier turned
+            out to be a dead end &mdash; unrelated sections further down the page, not the hero. The hero has
+            no width setting of its own; the whole Elementor content area sits inside Twenty Twenty-Three's
+            own theme wrapper (page template is <code>default</code>, not an Elementor-specific full-width
+            template), so it was constrained by the theme's own <code>contentSize:650px</code> the whole
+            time &mdash; same root-cause shape as Electrician, different path. Fixed the same proven way
+            (bump <code>contentSize</code>/<code>wideSize</code> + <code>wp elementor flush_css</code>,
+            since Elementor caches generated CSS separately from the raw data).</li>
+        <li><strong>Med Spa's separate overlap bug.</strong> Widening exposed a pre-existing issue: the
+            hero's two-column text/photo layout lets the text panel overflow into the photo because nothing
+            actually constrains its width (only an ineffective <code>margin-right:50%</code>, which positions
+            but doesn't clip). Tried the "correct" fix several ways &mdash; Elementor data-model width,
+            direct CSS <code>flex</code>/<code>max-width</code>/<code>display:block</code> overrides with
+            <code>!important</code> &mdash; none of it worked, confirmed definitively via a same-mechanism
+            color sanity check (color changed instantly on the identical selector, width never did).
+            Stepped back rather than keep fighting Elementor's framework CSS: darkened the hero photo with a
+            CSS gradient overlay instead, so the text is fully readable regardless of exact position &mdash;
+            sidesteps the layout question entirely, and reads as an intentional premium dark treatment that
+            fits the site's identity anyway.</li>
+    </ol>
+
     <h4 style="margin-bottom:4px;">Lessons worth keeping from this pass</h4>
     <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
         <li><strong>Check where content actually lives before writing a fix.</strong> Three different findings
@@ -3055,6 +3094,12 @@ function platform_info_content_flow_data(): array {
             never got the update, because WP Builder has no mechanism that re-syncs already-created sites when
             their shared mu-plugin source changes. Worth checking whether other already-created WP Builder
             sites are running stale mu-plugin copies too.</li>
+        <li><strong>If a data-model edit and a <code>!important</code> CSS override both silently no-op on
+            the exact same element, stop fighting the layout math directly.</strong> Verify the mechanism is
+            even working at all with a same-selector sanity check (e.g. swap in an impossible-to-miss color)
+            before concluding the fix itself is wrong &mdash; then look for a fix that changes what's
+            <em>behind</em> the problem (Med Spa: the photo) rather than the thing fighting the framework
+            (the text box).</li>
     </ol>
 
     <h4 style="margin-bottom:4px;">Divi conversion &mdash; considered, dropped 2026-12-07</h4>
