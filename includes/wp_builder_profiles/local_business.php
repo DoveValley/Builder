@@ -62,9 +62,20 @@ function wpb_lb_normalize(array $post): array
     // itself contains a "|". A line with no "|" falls back to the generic
     // boilerplate sentence wpb_lb_block_services_grid() always used to
     // generate for every niche; this is purely additive.
+    //
+    // The comma->newline fallback below is ONLY for the old plain-comma-list
+    // format (names only, no descriptions) — applying it unconditionally was
+    // a real bug: any "Name | description" line whose description itself
+    // contained a comma got shredded into several bogus extra "services"
+    // with empty descriptions (found live on demo-insurance-agency.q111.xyz,
+    // 2026-12-08 — "Home Insurance | Protect your house ... against fire,
+    // storm damage, theft, and liability, ..." became 5 separate services).
+    // Any "|" anywhere in the field means the new per-line format is in use,
+    // so commas must be left alone.
     if ($d['services'] !== '') {
+        $raw = str_contains($d['services'], '|') ? $d['services'] : str_replace(',', "\n", $d['services']);
         $parsed = [];
-        foreach (array_filter(array_map('trim', explode("\n", str_replace(',', "\n", $d['services'])))) as $line) {
+        foreach (array_filter(array_map('trim', explode("\n", $raw))) as $line) {
             $parts = array_map('trim', explode('|', $line, 2));
             if ($parts[0] ?? '') $parsed[] = ['name' => $parts[0], 'description' => $parts[1] ?? ''];
         }
