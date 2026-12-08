@@ -3080,6 +3080,165 @@ function platform_info_content_flow_data(): array {
             fits the site's identity anyway.</li>
     </ol>
 
+    <h4 style="margin-bottom:4px;">Header/footer/hero visual pass &mdash; DONE 2026-12-08, verified live</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Separate from the proof-of-mechanism work above: Scott flagged that Med Spa, Lawyer, and Electrician
+        still looked unfinished at a glance &mdash; thin/empty headers and footers, and Electrician's hero had
+        no real photo. Fixed on all 3, verified live via real screenshots, not just saved-without-checking:
+    </p>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Med Spa.</strong> Header was a plain text wordmark with no phone/CTA; footer was literally
+            the theme's stock "site title + Proudly powered by WordPress," no nav, no contact info. First tried
+            building this via the installed <code>header-footer-elementor</code> plugin, to actually exercise
+            the "a third-party builder owns the header/footer" claim this row makes &mdash; found, from the
+            plugin's own source, that it has <strong>zero support for block themes</strong> (Twenty Twenty-Three
+            has no <code>header.php</code>/<code>footer.php</code> for it to hook into), so nothing built that
+            way would ever render here. No prior session had actually tested this combination; the claim was
+            aspirational. Fixed instead via a native <code>wp_template_part</code> DB override (the same
+            mechanism WordPress's own Site Editor writes) &mdash; added a gold "Schedule a Consultation" button
+            to the header, and a real 4-column footer (About/Quick Links/Services/Contact, using the site's
+            own real pages and Contact-page info) matching the site's existing dark/rose-gold identity.
+            <strong>Open gap, not fixed this pass:</strong> this row's "what it proves" claim about a
+            third-party builder owning the header/footer is still untested anywhere in the 5-site matrix &mdash;
+            would need Med Spa (or another site) switched to one of this plugin's actually-supported themes
+            (Astra, GeneratePress, Kadence, etc.) to genuinely close that gap.</li>
+        <li><strong>Lawyer.</strong> Footer was a single line, "&copy; 2026 Lufkin Injury Law &bull; Built with
+            GeneratePress" &mdash; no columns at all, despite GeneratePress having 5 real footer widget areas
+            already registered and simply empty. Populated footer-1 through footer-4 with real content (About/
+            Quick Links/Practice Areas/Contact, from the site's own pages and Contact info). Two real bugs
+            found and fixed along the way: (1) GeneratePress's footer-widgets area has its <em>own</em> white
+            background and black title color, separate from the dark footer-bar below it &mdash; the first
+            attempt wrote white-on-white body text, invisible until caught by screenshot, not just saved and
+            assumed correct; (2) the theme caps visible footer columns at 3 by default
+            (<code>generate_settings['footer_widget_setting']</code>) regardless of how many sidebars actually
+            have widgets &mdash; the 4th column (Contact) silently never rendered until that setting was
+            explicitly raised to 4.</li>
+        <li><strong>Electrician.</strong> Added a header CTA (first one built for this site &mdash; same
+            native template-part mechanism as Med Spa, since this is Twenty Twenty-Five, FSE, same
+            architecture). Footer logo bug fixed: it showed "SPARK Electricians," a totally different
+            business &mdash; leftover from the original 2017 Astra Starter Template import, set as the site's
+            real <code>site_logo</code> option, not something in the footer's own content. Hero "photo" turned
+            out not to be a missing-image or opacity bug as first suspected &mdash; the configured image was a
+            real, loading, generic white-paint-texture stock photo from the same original import, which is why
+            it looked blank at any opacity. A real, relevant, already-uploaded-but-never-used photo
+            ("Lufkin Electric Co Hero," dated 2026-11-18) existed in this site's own media library; swapped it
+            in and adjusted position/opacity so the headline stays legible over it.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">Dark header/footer pass &mdash; DONE 2026-12-08, verified live</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Scott's call: a consistent dark header/footer on every site acts as a visual "frame" so when real
+        PlusCities pages get dropped in later, it's obviously still the same branded site wrapping around
+        them. Audited all 5 headers+footers together first &mdash; Restoration was already fully dark on both
+        ends (no change needed); the other 4 each got their header and/or footer darkened to a color already
+        established on that same site, not a new one:
+    </p>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Med Spa.</strong> Header matched to the footer's existing near-black (#1A1A1A); gold CTA
+            needed no change, it already reads fine on dark.</li>
+        <li><strong>Insurance.</strong> This site's header/footer turn out to come from the WP Builder mu-plugin
+            template (<code>wp-builder-site.php</code>), not Astra's own Customizer &mdash; confirmed by reading
+            the computed background color directly in a real browser rather than guessing from Astra's (empty,
+            irrelevant) theme options. The header's white main row was hardcoded <code>#fff</code> in that
+            template; changed to the same <code>var(--wpb-primary)</code> navy the top bar and footer already
+            use. Edited only this site's own deployed copy of the file, not the shared plugin source every
+            other WP Builder site runs.</li>
+        <li><strong>Lawyer.</strong> Darkened the header's white title area and the footer's white widget area
+            to the site's own existing dark (#222222), via GeneratePress's real Customizer color settings
+            (<code>header_background_color</code>, <code>footer_widget_background_color</code>, etc.) &mdash;
+            not Additional CSS. Two real bugs found and fixed along the way: (1) GeneratePress caches its
+            compiled CSS (<code>generate_dynamic_css_output</code>); changing settings via <code>wp option
+            update</code> directly doesn't trigger a regenerate the way the Customizer's save button does, so
+            the first attempt changed the color in the database with zero visible effect until that cache was
+            explicitly cleared. (2) Darkening the header revealed a real, previously-invisible bug: the site's
+            actual logo image (<code>custom_logo</code> theme mod, silently pointing at an attachment ID not
+            visible anywhere in the site's own saved Customizer options &mdash; resolved only by asking
+            WordPress directly via <code>get_theme_mod()</code> rather than reading the options table) was a
+            leftover hand-drawn vector logo reading <strong>"Mike &amp; John, Injury &amp; Accident
+            Lawyers"</strong> &mdash; the original Astra "Law Firm" demo's placeholder business name, never
+            updated when this site was rebranded to Lufkin Injury Law, and invisible on the old white header
+            (white-on-white) for as long as the site existed. Cleared it; the correct "Lufkin Injury Law" text
+            title (which also needed its own separate, previously dark-on-dark-invisible color setting fixed)
+            is now the only thing shown.</li>
+        <li><strong>Electrician.</strong> Both header and footer darkened to the charcoal (#1C1C1C) already
+            established by this site's safety-yellow/charcoal identity &mdash; classic black-and-yellow
+            electrical-trade look, and the single biggest before/after of the four since it started fully
+            white.</li>
+    </ol>
+
+    <h4 style="margin-bottom:4px;">Insurance footer "Services" bug &mdash; root cause fixed, not just patched, 2026-12-08</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Flagged earlier in this initiative as a minor content oddity ("storm damage / theft / and liability"
+        reading as separate list items); turned out to be a real, reproducible bug in the WP Builder tool
+        itself, not bad data specific to this one site. Traced to
+        <code>includes/wp_builder_profiles/local_business.php</code>'s services-field parser: it
+        unconditionally ran <code>str_replace(',', "\n", ...)</code> on the raw textarea input before splitting
+        into services, a backward-compat fallback for the old plain-comma-name-list format. Any real
+        <code>"Name | description"</code> line whose description itself contained a comma &mdash; which is
+        most natural writing &mdash; got shredded: "Home Insurance | Protect your house and belongings against
+        fire, storm damage, theft, and liability, with coverage built around what your home is actually worth
+        today." became <strong>5 separate fake "services"</strong> (4 with empty descriptions, each rendering a
+        nonsensical auto-generated "Call ... to schedule theft in Lufkin." sentence on the live Services page,
+        not just the footer). The same bug hit 5 of the site's 7 real services, turning 7 into 19.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Fixed at the source: the comma-to-newline fallback now only runs when the field contains no
+        <code>|</code> at all (i.e. genuinely old-format), so a real per-line <code>Name | description</code>
+        entry never has its own commas touched &mdash; closes this for every future WP Builder site, not just
+        this one. The already-built live pages still needed their own fix (new sites only benefit from a source
+        fix going forward, not retroactively): re-merged <code>wpb_services</code> back to the real 7 services
+        with full descriptions, then regenerated the Services page's content block using the tool's own
+        <code>wpb_lb_block_services_grid()</code> function with the corrected data &mdash; byte-consistent with
+        how the tool actually builds this content, not hand-written HTML standing in for it &mdash; and spliced
+        it back into the live page in place of the old 19-card grid, leaving the intro and CTA band untouched.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Med Spa: Elementor's hidden per-element HTML cache &mdash; new finding, 2026-12-08</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Scott flagged the hero photo as "way too dark" even after an earlier fix attempt that changed the
+        right-looking Kadence block attribute with zero visible effect &mdash; because Med Spa's homepage
+        actually renders through <strong>Elementor</strong>, not the Kadence blocks sitting unused in
+        <code>post_content</code> (confirmed by reading <code>_elementor_data</code> directly). The real
+        overlay turned out to be inherited from somewhere outside the hero element's own settings entirely;
+        setting an explicit override on the element and clearing Elementor's CSS cache (<code>_elementor_css</code>,
+        <code>wp elementor flush_css</code>) still didn't move it. Root cause, found by diffing the raw
+        element JSON before/after: <strong>every element on this page carries its own
+        <code>htmlCache</code> key</strong> &mdash; a full pre-rendered HTML snapshot Elementor saves
+        alongside (not derived from) <code>settings</code>, used instead of re-rendering on normal page loads.
+        Editing <code>settings</code> via direct DB writes (necessary here, see "thorough" entries below)
+        updates the data a human editing in Elementor's UI would see, but never touches this cache, so the
+        frontend keeps serving the old snapshot indefinitely. Fix: strip <code>htmlCache</code> from every
+        element on the page (60+ had one) after any direct data edit, not just flush the CSS cache. One
+        stubborn element (a plain image widget) still didn't pick up a new photo even after that; shipped via
+        the same Additional-CSS override technique already proven on this site's hero rather than keep
+        fighting it. <strong>Applies to any future direct <code>_elementor_data</code> edit on this or any
+        other Elementor-built site in the fleet</strong> &mdash; not Med-Spa-specific.
+    </p>
+
+    <h4 style="margin-bottom:4px;">Electrician: full photo overhaul &mdash; DONE 2026-12-08, verified live</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Scott's call after the earlier visual pass: "these need to have great home electrician pictures."
+        Audit found this site was still running the original 2022 Astra Starter Template's own stock photos
+        in two places having nothing to do with this business &mdash; a 6-photo homepage gallery of empty
+        rooms, a house exterior, and an empty hallway (zero electrical content at all), and a "Why Choose Us"
+        support photo of an unidentifiable torso in a paint-splattered apron (not even clearly an
+        electrician). Both were external hotlinked images
+        (<code>startertemplatecloud.com/g58/...</code>) embedded directly in a Kadence gallery block's
+        <code>imagesDynamic</code> array and a heading block &mdash; found via the page's rendered HTML, not
+        <code>post_content</code> alone, since external URLs don't match the local
+        <code>wp-content/uploads/</code> pattern every other photo search this session used.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Generated 7 new real, on-brand photos (OpenAI, <code>includes/openai_images.php</code>, no
+        demographic specifics per standing policy): a backup generator install, an outdoor meter/panel
+        repair, in-wall conduit and wiring, a commercial panel in an office hallway, attic wiring by
+        headlamp, a technician unloading a service van, and a close-up panel repair with a clearly visible
+        face for the "Why Choose Us" slot. Replaced all <code>url</code>/<code>thumbUrl</code>/<code>lightUrl</code>/<code>link</code>
+        references for each old external photo with the new local ones. Combined with the hero, header/footer,
+        and logo fixed earlier this session, this is now the most thoroughly real-photographed site of the
+        five, not the weakest.
+    </p>
+
     <h4 style="margin-bottom:4px;">Lessons worth keeping from this pass</h4>
     <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
         <li><strong>Check where content actually lives before writing a fix.</strong> Three different findings
