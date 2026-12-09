@@ -76,6 +76,12 @@ if ($name === '' || $email === '' || $message === '' || !filter_var($email, FILT
     cf_redirect($returnPath, 'error');
 }
 
+$siteVars    = load_data()['site_vars'] ?? [];
+$requireTcpa = !empty($siteVars['tcpa_consent'] ?? null);
+if ($requireTcpa && ($_POST['cf_tcpa'] ?? '') !== '1') {
+    cf_redirect($returnPath, 'error');
+}
+
 // Sanitize for email body
 $name    = substr(strip_tags($name),    0, 200);
 $email   = substr(strip_tags($email),   0, 200);
@@ -87,7 +93,7 @@ $message = substr(strip_tags($message), 0, 5000);
 // inbox. Fall back to the global CONTACT_EMAIL constant only if the site has no valid
 // email. This keeps a multi-site factory correct without a per-site config file.
 $to = '';
-$siteEmail = trim(load_data()['site_vars']['email'] ?? '');
+$siteEmail = trim($siteVars['email'] ?? '');
 if ($siteEmail !== '' && filter_var($siteEmail, FILTER_VALIDATE_EMAIL)) {
     $to = $siteEmail;
 } elseif (defined('CONTACT_EMAIL') && CONTACT_EMAIL !== '') {
@@ -104,6 +110,7 @@ $safeEmail = str_replace(["\r", "\n"], '', $email);
 $subject = 'New inquiry from ' . $safeName;
 $body    = "Name: $name\nEmail: $email\n";
 if ($phone !== '') $body .= "Phone: $phone\n";
+if ($requireTcpa) $body .= 'TCPA Consent: yes (recorded ' . date('c') . ")\n";
 $body   .= "\nMessage:\n$message\n";
 
 $host    = preg_replace('/[^a-z0-9.\-]/i', '', $_SERVER['HTTP_HOST'] ?? 'localhost');

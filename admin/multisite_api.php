@@ -40,6 +40,7 @@ const MS_ROW_EDITABLE_COLS = [
     'lat', 'lng', 'logo', 'analytics_id', 'gsc_verification', 'rating', 'review_count',
     'years_in_business', 'mission_statement',
     'landing_cities', 'theme_preset', 'web3forms_key', 'registrar', 'box', 'cf_account',
+    'tcpa_consent',
 ];
 
 $batchId = ''; $batchDir = ''; $paramsPath = ''; $runsDir = '';

@@ -2185,10 +2185,16 @@ function render_content_block($block, $pathPrefix = '', $isBlogPost = false) {
 
         /* ---- CONTACT FORM ---- */
         case 'contact_form':
+            global $data;
             $cfHeading   = resolve_shortcodes($block['cf_heading']  ?? '');
             $cfSubtext   = resolve_shortcodes($block['cf_subtext']  ?? '');
             $cfBtnText   = $block['cf_btn_text']  ?? 'Send Message';
             $cfShowPhone = !empty($block['cf_show_phone']);
+            // Per-domain compliance fact, not block/master config — same channel as
+            // phone/email (site_vars via params.csv), so turning it on for one domain
+            // never affects siblings built from the same niche master.
+            $cfRequireTcpa = !empty($data['site_vars']['tcpa_consent'] ?? null);
+            $cfBusiness    = $data['site_vars']['business'] ?? '';
 
             echo '<div class="content-block block-contact-form"' . $anchorAttr . '>';
             echo '<div class="container">';
@@ -2246,8 +2252,20 @@ function render_content_block($block, $pathPrefix = '', $isBlogPost = false) {
                 echo '<div class="form-group cf-field"><label>Phone</label><input type="tel" name="cf_phone" placeholder="(555) 000-0000"></div>';
             }
             echo '<div class="form-group cf-field"><label>Message <span class="cf-req">*</span></label><textarea name="cf_message" rows="5" required placeholder="How can we help?"></textarea></div>';
+            if ($cfRequireTcpa) {
+                echo '<div class="form-group cf-field cf-tcpa"><label class="cf-tcpa-label"><input type="checkbox" name="cf_tcpa" value="1" required> '
+                    . 'By submitting this form, you consent to receive calls, texts, and emails from '
+                    . h($cfBusiness) . ' regarding your inquiry, including by automated means. Message and data rates may apply. Consent is not a condition of purchase.</label></div>';
+            }
 
-            if (!(defined('STATIC_BUILD') && STATIC_BUILD) || ($GLOBALS['_static_web3forms_key'] ?? '') !== '') {
+            // A self-hosted static build (contact_mail.php) and a Web3Forms-configured
+            // static build both open a real <form> above and need this closed — only the
+            // "not configured" static branch (neither set) opens no form at all. Checking
+            // just $w3fKey here used to also skip the self-hosted case, so every
+            // self-hosted static site rendered a dead form with no submit button at all —
+            // real bug, found live on gannmoldremediation.com/baileyrestoration.com/
+            // dobbspestcontrol.com/wrenappliancerepair.com (and ~800 other fleet domains).
+            if (!(defined('STATIC_BUILD') && STATIC_BUILD) || $staticEmail !== '' || $w3fKey !== '') {
                 echo '<button type="submit" class="cta-btn">' . h($cfBtnText) . '</button>';
                 echo '</form>';
             }

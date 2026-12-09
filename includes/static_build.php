@@ -181,14 +181,16 @@ if (!function_exists('contact_mail_static_php')) {
      * no per-visit request to seed a fresh token into a session — the honeypot field is
      * the same defense the old Web3Forms path already relied on for static builds.
      */
-    function contact_mail_static_php(string $toEmail): string {
-        $toLiteral = var_export($toEmail, true);
+    function contact_mail_static_php(string $toEmail, bool $requireTcpa = false): string {
+        $toLiteral   = var_export($toEmail, true);
+        $tcpaLiteral = var_export($requireTcpa, true);
         return <<<PHP
 <?php
 // Auto-generated per-domain contact handler. Self-contained on purpose — a static
 // build ships no config.php/includes/, so this cannot depend on either.
 session_start();
-\$to = {$toLiteral};
+\$to          = {$toLiteral};
+\$requireTcpa = {$tcpaLiteral};
 
 if (\$_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: /'); exit; }
 
@@ -218,6 +220,9 @@ if (\$rate['count'] >= 5) cf_redirect(\$returnPath, 'limit');
 if (\$name === '' || \$email === '' || \$message === '' || !filter_var(\$email, FILTER_VALIDATE_EMAIL)) {
     cf_redirect(\$returnPath, 'error');
 }
+if (\$requireTcpa && (\$_POST['cf_tcpa'] ?? '') !== '1') {
+    cf_redirect(\$returnPath, 'error');
+}
 \$name    = substr(strip_tags(\$name),    0, 200);
 \$email   = substr(strip_tags(\$email),   0, 200);
 \$phone   = substr(strip_tags(\$phone),   0, 50);
@@ -226,7 +231,8 @@ if (\$name === '' || \$email === '' || \$message === '' || !filter_var(\$email, 
 \$safeName  = str_replace(["\\r", "\\n"], '', \$name);
 \$safeEmail = str_replace(["\\r", "\\n"], '', \$email);
 \$subject   = 'New inquiry from ' . \$safeName;
-\$body      = "Name: \$name\\nEmail: \$email\\n" . (\$phone !== '' ? "Phone: \$phone\\n" : '') . "\\nMessage:\\n\$message\\n";
+\$tcpaNote  = \$requireTcpa ? ('TCPA Consent: yes (recorded ' . date('c') . ")\\n") : '';
+\$body      = "Name: \$name\\nEmail: \$email\\n" . (\$phone !== '' ? "Phone: \$phone\\n" : '') . \$tcpaNote . "\\nMessage:\\n\$message\\n";
 \$host      = preg_replace('/[^a-z0-9.\\\\-]/i', '', \$_SERVER['HTTP_HOST'] ?? 'localhost');
 \$headers   = implode("\\r\\n", ['From: noreply@' . \$host, 'Reply-To: ' . \$safeEmail, 'Content-Type: text/plain; charset=UTF-8']);
 
@@ -304,6 +310,7 @@ function build_static_site(string $outputBase, string $canonicalDomain = '', str
         $staticContactEmail = (defined('CONTACT_EMAIL') && CONTACT_EMAIL !== '') ? CONTACT_EMAIL : '';
     }
     $GLOBALS['_static_contact_email'] = $staticContactEmail;
+    $staticRequireTcpa = !empty($siteData['site_vars']['tcpa_consent'] ?? null);
 
     // ── Pre-count total steps for progress tracking ───────────────────────────────
     $_prePages = array_filter($siteData['pages'] ?? [], fn($p) => ($p['slug'] ?? '') !== '' && preg_match('/^[a-z0-9][a-z0-9-]*$/', $p['slug'] ?? ''));
@@ -853,7 +860,7 @@ HTACCESS;
 
     // ── 11. contact_mail.php ──────────────────────────────────────────────────────
     if ($staticContactEmail !== '') {
-        file_put_contents($outputBase . 'contact_mail.php', contact_mail_static_php($staticContactEmail));
+        file_put_contents($outputBase . 'contact_mail.php', contact_mail_static_php($staticContactEmail, $staticRequireTcpa));
         progress_log("Generated: contact_mail.php (to {$staticContactEmail}).");
     } else {
         progress_log('Skipping contact_mail.php — no contact email resolved for this site.', 'warn');

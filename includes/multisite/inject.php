@@ -73,6 +73,13 @@ function inject_params_into_working_dir(string $workingDir, array $params): void
             : (function_exists('slugify') ? slugify($params['city']) : strtolower(trim($params['city'])));
     }
 
+    // Per-domain compliance opt-in only — unlike phone/business/etc. there's no
+    // "master's real fact" to fall back to, so a blank/missing column always means
+    // off. Working dir is always a fresh clone of the master per build, so this never
+    // needs to preserve a prior build's value either.
+    $tcpaRaw = strtolower(trim((string) ($params['tcpa_consent'] ?? '')));
+    $sv['tcpa_consent'] = in_array($tcpaRaw, ['1', 'yes', 'true', 'on'], true);
+
     $data['site_vars'] = $sv;
 
     // Header business name mirrors the business.
