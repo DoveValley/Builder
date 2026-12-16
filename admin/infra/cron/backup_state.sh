@@ -56,7 +56,7 @@ FACTORY=/var/www/homepage-builder-new
 CLAUDE_MEMORY=/root/.claude/projects/-var-www-homepage-builder-new/memory
 KEY=/root/.ssh/hostinger_vps
 VPS=deploy@2.24.99.167
-KEEP=14
+KEEP=5
 
 # The 4 real niche masters — named explicitly rather than globbing sites/*/batches/,
 # so a stray backup-copy directory (e.g. appliance-site-backup-*, appliance-site-
