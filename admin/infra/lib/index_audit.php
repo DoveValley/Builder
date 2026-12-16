@@ -153,6 +153,18 @@ function index_audit_run(string $only = '', int $concurrency = 4, ?callable $log
     $rows = index_audit_targets($only);
     if (!$rows) { $say('No live domains to probe.'); return ['sweep_at' => '', 'measured' => 0, 'unmeasured' => 0, 'indexed' => 0, 'built' => 0]; }
 
+    // ⚠ SAME SHAPE OF FIX AS THE SIBLING RANK SWEEP (found 2026-12-16): a sweep that
+    // can't be paid for shouldn't spend 10+ minutes proving it via three failed retry
+    // passes. infra_kw_dfs_quota() is one free GET.
+    $quota = infra_kw_dfs_quota($p['cfg']);
+    $estCost = count($rows) * index_cost_per_probe();
+    if ($quota['ok'] && $quota['remaining'] !== null && $quota['remaining'] < $estCost) {
+        $say('DataForSEO balance too low to run this sweep — ' . $quota['msg']
+            . ' Estimated cost for ' . count($rows) . ' domain(s): $' . number_format($estCost, 2) . '.'
+            . ' Top up at https://app.dataforseo.com/ before running.');
+        return ['sweep_at' => '', 'measured' => 0, 'unmeasured' => 0, 'indexed' => 0, 'built' => 0];
+    }
+
     $built  = index_audit_built_counts();
     $result = [];
     $pending = array_column($rows, 'domain');
@@ -173,6 +185,10 @@ function index_audit_run(string $only = '', int $concurrency = 4, ?callable $log
         ], $pending);
         $res   = infra_kw_dfs_post_many($p['cfg'], 'serp/google/organic/live/advanced', $tasks, max(1, min(8, $concurrency)));
         $retry = [];
+        // Same reasoning as the sibling rank sweep: capture one sample failure reason
+        // per attempt rather than discarding it, so "0 measured" is diagnosable from
+        // the log without re-deriving it by hand.
+        $firstErr = '';
         foreach ($pending as $i => $d) {
             // ⚠ A SUCCESSFUL CALL WITH NO COUNT IS NOT A ZERO. DataForSEO returns ok
             // with se_results_count absent and zero items often enough to matter — one
@@ -181,9 +197,13 @@ function index_audit_run(string $only = '', int $concurrency = 4, ?callable $log
             // through a side door. Absent means retry, then unmeasured.
             $count = $res[$i]['result'][0]['se_results_count'] ?? null;
             if (!empty($res[$i]['ok']) && $count !== null) $result[$d] = (int) $count;
-            else $retry[] = $d;
+            else {
+                $retry[] = $d;
+                if ($firstErr === '') $firstErr = (string) ($res[$i]['msg'] ?? 'unknown error');
+            }
         }
-        $say('attempt ' . $attempt . ': ' . (count($pending) - count($retry)) . ' measured, ' . count($retry) . ' to retry');
+        $say('attempt ' . $attempt . ': ' . (count($pending) - count($retry)) . ' measured, ' . count($retry) . ' to retry'
+            . ($retry && $firstErr !== '' ? ' — failure reason: ' . $firstErr : ''));
         $pending = $retry;
     }
     foreach ($pending as $d) $result[$d] = -1;        // still unknown — NOT zero

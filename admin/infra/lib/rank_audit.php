@@ -174,6 +174,21 @@ function rank_audit_run(string $only = '', int $concurrency = 4, ?callable $log 
     $targets = rank_audit_targets($only);
     if (!$targets) { $say('No live domains with keywords to probe.'); return ['sweep_at' => '', 'probed' => 0, 'measured' => 0]; }
 
+    // ⚠ CHECK THE BALANCE BEFORE SPENDING 15-25 MINUTES PROVING IT'S EMPTY. Found
+    // 2026-12-16: three of the last six weekly sweeps came back ~100% unmeasured —
+    // every keyword failing all 3 attempts, backoff and all, because the account had
+    // $0.00. The retry logic was working correctly; nothing told anyone WHY it was
+    // failing. This check is one free GET (infra_kw_dfs_quota() costs nothing) — a
+    // sweep that can't be paid for shouldn't run the full retry ladder to find that out.
+    $quota = infra_kw_dfs_quota($p['cfg']);
+    $estCost = count($targets) * rank_cost_per_probe();
+    if ($quota['ok'] && $quota['remaining'] !== null && $quota['remaining'] < $estCost) {
+        $say('DataForSEO balance too low to run this sweep — ' . $quota['msg']
+            . ' Estimated cost for ' . count($targets) . ' keyword(s): $' . number_format($estCost, 2) . '.'
+            . ' Top up at https://app.dataforseo.com/ before running.');
+        return ['sweep_at' => '', 'probed' => 0, 'measured' => 0];
+    }
+
     $locOf = fn(array $t) => $t['city'] . ',' . $t['state'] . ',United States';
     $found = [];                                  // index into $targets => row to store
     $pending = array_keys($targets);
@@ -229,8 +244,17 @@ function rank_audit_run(string $only = '', int $concurrency = 4, ?callable $log 
         }
         $res = infra_kw_dfs_post_many($p['cfg'], 'serp/google/organic/live/advanced', $tasks, max(1, min(8, $concurrency)));
         $retry = [];
+        // The reason for a failure used to be discarded here — every caller only ever
+        // saw a count ("6500 to retry"), never WHY. One sample message per attempt,
+        // not all 6500, is enough to tell "DataForSEO: Insufficient funds" apart from
+        // real throttling without flooding the log.
+        $firstErr = '';
         foreach ($pending as $k => $i) {
-            if (empty($res[$k]['ok'])) { $retry[] = $i; continue; }
+            if (empty($res[$k]['ok'])) {
+                $retry[] = $i;
+                if ($firstErr === '') $firstErr = (string) ($res[$k]['msg'] ?? 'unknown error');
+                continue;
+            }
             $items = (array) ($res[$k]['result'][0]['items'] ?? []);
             $t = $targets[$i];
             $pos = 0; $url = ''; $n = 0; $pack = 0; $packShown = 0;
@@ -264,7 +288,8 @@ function rank_audit_run(string $only = '', int $concurrency = 4, ?callable $log 
         $measuredNow = array_values(array_diff($pending, $retry));
         if ($measuredNow) $store($measuredNow);
         $say('attempt ' . $attempt . ($useNational ? ' (national fallback)' : '') . ': '
-            . count($measuredNow) . ' measured and stored, ' . count($retry) . ' to retry');
+            . count($measuredNow) . ' measured and stored, ' . count($retry) . ' to retry'
+            . ($retry && $firstErr !== '' ? ' — failure reason: ' . $firstErr : ''));
         $pending = $retry;
     }
     // Anything still unknown is written as -1 — a recorded absence of a measurement,
