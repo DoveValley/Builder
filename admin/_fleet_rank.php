@@ -287,7 +287,12 @@ function frkSetCadence(weeks) {
         .catch(function (e) { sel.disabled = false; alert('Could not save: ' + e); });
 }
 function frkRun() {
-    if (!confirm('Probe every tracked keyword at DataForSEO?\n\nThis spends roughly $<?= number_format($frkCostLow, 2) ?>, up to about $<?= number_format($frkCostHigh, 2) ?> if keywords need retrying, and takes 15-25 minutes.')) return;
+    // A typed word, not a single click — a confirm() dialog gets reflexively
+    // dismissed, and this is the most expensive sweep in the fleet. Same reasoning as
+    // deleteSite/deleteBatch requiring the name typed out, not just an OK button.
+    var frkTyped = prompt('Probe every tracked keyword at DataForSEO?\n\nThis spends roughly $<?= number_format($frkCostLow, 2) ?>, up to about $<?= number_format($frkCostHigh, 2) ?> if keywords need retrying, and takes 15-25 minutes.\n\nType RUN to confirm:');
+    if (frkTyped === null) return;
+    if (frkTyped.trim().toUpperCase() !== 'RUN') { alert('Did not match "RUN" — nothing was run.'); return; }
     var btn = document.getElementById('frk-run'), log = document.getElementById('frk-log');
     btn.disabled = true; btn.textContent = 'Sweeping…';
     log.style.display = 'block';

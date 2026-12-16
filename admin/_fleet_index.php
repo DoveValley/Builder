@@ -234,7 +234,12 @@ function fixInfoClose(e) {
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fixInfoClose(); });
 
 function fixRun() {
-    if (!confirm('Probe every live domain at DataForSEO?\n\nThis spends roughly $<?= $fixCostEstimate ?> and takes a few minutes.')) return;
+    // A typed word, not a single click — a confirm() dialog gets reflexively
+    // dismissed, and this spends real money. Same reasoning as deleteSite/deleteBatch
+    // requiring the name typed out, not just an OK button.
+    var fixTyped = prompt('Probe every live domain at DataForSEO?\n\nThis spends roughly $<?= $fixCostEstimate ?> and takes a few minutes.\n\nType RUN to confirm:');
+    if (fixTyped === null) return;
+    if (fixTyped.trim().toUpperCase() !== 'RUN') { alert('Did not match "RUN" — nothing was run.'); return; }
     var btn = document.getElementById('fix-run'), log = document.getElementById('fix-log');
     btn.disabled = true; btn.textContent = 'Sweeping…';
     log.style.display = 'block';
