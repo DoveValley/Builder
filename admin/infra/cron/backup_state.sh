@@ -70,9 +70,13 @@ WORK=$(mktemp -d)
 # readable only by root, and the trap fires on failure too — an aborted run must
 # not leave Hestia key pairs lying in /tmp.
 chmod 700 "$WORK"
-trap 'rm -rf "$WORK"' EXIT
 
 ARCHIVE="/tmp/factory_state_${TS}.tar.gz"
+# Covers $WORK (credentials) and $ARCHIVE (the multi-GB tarball) on every exit,
+# not just success — a failed upload (vault full, network blip, etc.) must not
+# leave either behind in /tmp forever. A single EXIT trap, set once both
+# variables exist, since a second `trap ... EXIT` would just replace the first.
+trap 'rm -rf "$WORK"; rm -f "$ARCHIVE"' EXIT
 
 # 1 — consistent database snapshot
 php -r '
@@ -155,5 +159,5 @@ ssh -i "$KEY" -o BatchMode=yes "$VPS" "chmod 600 ~/backups/factory/$(basename "$
 ssh -i "$KEY" -o BatchMode=yes "$VPS" "ls -1t ~/backups/factory/factory_state_*.tar.gz 2>/dev/null | tail -n +$((KEEP+1)) | xargs -r rm -f"
 
 SIZE=$(du -h "$ARCHIVE" | cut -f1)
-rm -f "$ARCHIVE"
 echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) backup ok: factory_state_${TS}.tar.gz ($SIZE)"
+# $ARCHIVE itself is removed by the EXIT trap above, on this and every other path.
