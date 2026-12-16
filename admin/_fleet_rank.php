@@ -26,6 +26,13 @@ $frkDue = rank_audit_due();
 // sweep is information, not success.
 $frkColour = !$frkHas ? '#94a3b8'
     : ($frk['down'] > $frk['up'] ? '#dc2626' : ($frk['prev_at'] === '' ? '#94a3b8' : '#16a34a'));
+// The confirm() prompt below spends real money, so it quotes the real current cost —
+// tracked-keyword count x the live cost_per_probe setting, same formula
+// tools/audit_fleet_rank.php --dry-run uses, including its 2x retry ceiling (the last
+// full sweep came in at 1.9x the no-retry floor) — not a number typed in once and left
+// to go stale as the fleet grows or the per-probe cost is re-measured.
+$frkCostLow  = count(rank_audit_targets()) * rank_cost_per_probe();
+$frkCostHigh = $frkCostLow * 2.0;
 ?>
 <div id="frk" class="card" style="margin:0 0 16px;padding:12px 14px;border-left:3px solid <?= $frkColour ?>">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -280,7 +287,7 @@ function frkSetCadence(weeks) {
         .catch(function (e) { sel.disabled = false; alert('Could not save: ' + e); });
 }
 function frkRun() {
-    if (!confirm('Probe every tracked keyword at DataForSEO?\n\nThis spends roughly $6.50, up to about $13 if keywords need retrying, and takes 15-25 minutes.')) return;
+    if (!confirm('Probe every tracked keyword at DataForSEO?\n\nThis spends roughly $<?= number_format($frkCostLow, 2) ?>, up to about $<?= number_format($frkCostHigh, 2) ?> if keywords need retrying, and takes 15-25 minutes.')) return;
     var btn = document.getElementById('frk-run'), log = document.getElementById('frk-log');
     btn.disabled = true; btn.textContent = 'Sweeping…';
     log.style.display = 'block';

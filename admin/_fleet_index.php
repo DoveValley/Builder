@@ -21,6 +21,11 @@ $fixHas  = $fixLast['at'] !== '';
 $fixColour = !$fixHas ? '#94a3b8'
     : ($fixLast['down'] > 0 ? '#dc2626' : ($fixLast['prev_at'] === '' ? '#94a3b8' : '#16a34a'));
 $fixPct = $fixLast['built'] > 0 ? round($fixLast['indexed'] / $fixLast['built'] * 100) : 0;
+// The confirm() prompt below spends real money, so it quotes the real current cost —
+// live domain count x the live cost_per_probe setting, same formula
+// tools/audit_fleet_index.php --dry-run uses — not a number typed in once and left to
+// go stale as the fleet grows or the per-probe cost is re-measured.
+$fixCostEstimate = number_format(count(index_audit_targets()) * index_cost_per_probe(), 2);
 ?>
 <div id="fix" class="card" style="margin:0 0 16px;padding:12px 14px;border-left:3px solid <?= $fixColour ?>">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -229,7 +234,7 @@ function fixInfoClose(e) {
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fixInfoClose(); });
 
 function fixRun() {
-    if (!confirm('Probe every live domain at DataForSEO?\n\nThis spends roughly $1.18 and takes a few minutes.')) return;
+    if (!confirm('Probe every live domain at DataForSEO?\n\nThis spends roughly $<?= $fixCostEstimate ?> and takes a few minutes.')) return;
     var btn = document.getElementById('fix-run'), log = document.getElementById('fix-log');
     btn.disabled = true; btn.textContent = 'Sweeping…';
     log.style.display = 'block';
