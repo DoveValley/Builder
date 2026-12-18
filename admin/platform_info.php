@@ -43,6 +43,7 @@ $TABS = [
     'service_area_page'    => 'Service Area Page',
     'temp_foundation_items' => 'Temp Foundation Items',
     'demo_sites_proof'     => 'Demo Sites – Proof',
+    'demo_sites_samples'   => 'Demo Sites – Samples',
 ];
 $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
@@ -53,7 +54,7 @@ $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items', 'demo_sites_proof']],
+    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items', 'demo_sites_proof', 'demo_sites_samples']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -3278,6 +3279,148 @@ function platform_info_content_flow_data(): array {
         16-site demo box. Not addressed here &mdash; its market share is declining (-12.5% YoY) and it
         doesn't own header/footer the way Elementor/Divi's Theme Builders do, so the risk is lower. A stretch
         6th site if this ever needs to be fully exhaustive, not a blocker today.
+    </p>
+<?php endif; ?>
+
+<?php if ($tab === 'demo_sites_samples'): ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Demo Sites &ndash; Samples: the 6 Dove Valley domains&rsquo; prior history</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        All 6 of Dove Valley&rsquo;s client domains were bought fresh at Namecheap on 2026-12-06 &mdash; WHOIS
+        confirms a <code>Creation Date</code> of that same day for every one of them, which is normal for an
+        expired/dropped domain re-registered by a new owner (ICANN resets the WHOIS creation date on
+        re-registration; it does not reflect any content that existed before). What WHOIS can&rsquo;t show,
+        the Wayback Machine can: every one of these 6 strings had a real, independent business on it at some
+        point in the past &mdash; none were registered brand-new. Researched via direct <code>whois</code>
+        lookups, the Wayback Machine CDX API + fetched snapshot content (sampled 3&ndash;10 captures per
+        domain across its full history), and the existing Ahrefs Domain Rating integration
+        (<code>sales_ahrefs_domain_rank()</code> in <code>includes/sales_prospecting.php</code>, reused as-is)
+        plus a new Ahrefs <code>backlinks-stats</code> call alongside it. Every city/business name below came
+        from actual archived page text, not inference &mdash; where coverage was too thin to confirm something,
+        that&rsquo;s noted rather than guessed.
+    </p>
+
+    <table class="lpc-table">
+        <tr>
+            <th>Domain</th>
+            <th>Last Known Business</th>
+            <th>Primary City (last real content)</th>
+            <th>Other Cities / Service Area</th>
+            <th>Niche</th>
+            <th>Domain Age</th>
+            <th>Backlinks (live)</th>
+            <th>Ref. Domains (live)</th>
+            <th>Ahrefs DR</th>
+        </tr>
+        <tr>
+            <td><code>precisionfoundationspecialists.com</code></td>
+            <td>Precision Foundation Specialists</td>
+            <td>Fayetteville/Springdale/Rogers, AR (&ldquo;NWA&rdquo;)</td>
+            <td>15+ named cities across AR/MO/OK tri-state (Bentonville, Fort Smith, Joplin MO, Springfield MO, plus general OK)</td>
+            <td>Foundation repair</td>
+            <td>~14.9 yrs (first seen 2012-01-27)</td>
+            <td>1,205 <span style="color:#888;">(2,447 all-time)</span></td>
+            <td>777 <span style="color:#888;">(1,214 all-time)</span></td>
+            <td>0</td>
+        </tr>
+        <tr>
+            <td><code>dsiprofessionalrestoration.com</code></td>
+            <td>DSI Professional Restoration</td>
+            <td>Colorado Springs, CO</td>
+            <td>Same city/brand the whole span &mdash; no service-area expansion found</td>
+            <td>Water/fire/mold restoration + carpet cleaning</td>
+            <td>~15.1 yrs (first seen 2011-10-22)</td>
+            <td>1,527 <span style="color:#888;">(3,458 all-time)</span></td>
+            <td>879 <span style="color:#888;">(1,336 all-time)</span></td>
+            <td>1.7</td>
+        </tr>
+        <tr>
+            <td><code>premiermedspas.com</code></td>
+            <td>PREMIER Med Spa</td>
+            <td>Hallandale Beach, FL</td>
+            <td>None found &mdash; single-location IV infusion/wellness med spa</td>
+            <td>Medical spa</td>
+            <td>5.8+ yrs confirmed (real content as of 2021-02-17); thin Wayback coverage, likely older</td>
+            <td>1,109 <span style="color:#888;">(1,753 all-time)</span></td>
+            <td>929 <span style="color:#888;">(1,262 all-time)</span></td>
+            <td>0.4</td>
+        </tr>
+        <tr>
+            <td><code>completebeautymedspa.com</code></td>
+            <td>Complete Beauty Medical Spa and Salon</td>
+            <td>Seaside, OR</td>
+            <td>None found &mdash; single-location med spa/salon</td>
+            <td>Medical spa / salon</td>
+            <td>~13.7 yrs (first seen 2013-03-16)</td>
+            <td>954 <span style="color:#888;">(1,954 all-time)</span></td>
+            <td>895 <span style="color:#888;">(1,184 all-time)</span></td>
+            <td>0</td>
+        </tr>
+        <tr>
+            <td><code>septicpartners.com</code></td>
+            <td>Septic Partners, LLC (also &ldquo;Off Grid Partners&rdquo;)</td>
+            <td>Garrettsville, OH <span style="color:#888;">(moved from Middlefield, OH mid-history)</span></td>
+            <td>Portage/Geauga County, OH region; also offered solar energy + regulatory compliance services</td>
+            <td>Septic systems / permitting / soil testing</td>
+            <td>~2.6 yrs (first seen 2024-04-24) &mdash; youngest of the 6 by far</td>
+            <td>1,697 <span style="color:#888;">(2,367 all-time)</span></td>
+            <td>685 <span style="color:#888;">(961 all-time)</span></td>
+            <td>0</td>
+        </tr>
+        <tr>
+            <td><code>texseniorlaw.com</code></td>
+            <td>Texas Senior Law &mdash; Law Offices of Richard T. Marshall, P.C.</td>
+            <td>El Paso, TX</td>
+            <td>Elder-law/estate-planning firm; no other cities found, but see history note &mdash; a 2021-22
+                snapshot briefly showed unrelated content for a Chicago, IL bankruptcy firm before the El Paso
+                branding resumed</td>
+            <td>Elder law / senior estate planning</td>
+            <td>~27.6 yrs (first seen 1999-04-27) &mdash; oldest of the 6 by far</td>
+            <td>6,897 <span style="color:#888;">(53,385 all-time)</span></td>
+            <td>929 <span style="color:#888;">(1,396 all-time)</span></td>
+            <td>36</td>
+        </tr>
+    </table>
+
+    <h4 style="margin-bottom:4px;">What happened to each domain between its real business and our Dec 2026 purchase</h4>
+    <ol style="margin:0 0 14px;padding-left:20px;line-height:1.85;font-size:.88rem;">
+        <li><strong>Precision Foundation Specialists</strong> &mdash; real content ran unbroken 2012&ndash;2024
+            (same name/city/services the entire span, confirmed across 2012/2015/2019/2024 snapshots), then was
+            squatted by a gambling/spam site (&ldquo;PARTAITOGEL&rdquo;) by Nov 2024, through to our purchase.</li>
+        <li><strong>DSI Professional Restoration</strong> &mdash; real content ran 2011&ndash;2023 (one visual
+            redesign along the way, DotNetNuke &rarr; WordPress-style theme, but same business/city/phone
+            throughout), then sat as a bare parked-domain stub 2023&ndash;2025, then was squatted by unrelated
+            Chinese-language spam by Apr 2026.</li>
+        <li><strong>PREMIER Med Spa</strong> &mdash; real content confirmed live 2021; by the last pre-purchase
+            snapshot (Mar 2025) the domain redirected to a generic archive.org-hosted &ldquo;lander&rdquo; page,
+            i.e. it had lapsed into a parked/for-sale state, not active spam.</li>
+        <li><strong>Complete Beauty Medical Spa and Salon</strong> &mdash; real content ran 2013&ndash;2018, then
+            the domain went dormant (a 2022 snapshot shows a generic ISP error page, not even a parked page),
+            then was squatted by unrelated e-commerce/affiliate spam (a fake canned-chicken product page) by
+            Feb 2023.</li>
+        <li><strong>Septic Partners, LLC</strong> &mdash; the shortest and most recent history of the 6: real
+            content only 2024&ndash;2025 (a Google Sites build), mailing address moved from Middlefield to
+            Garrettsville, OH partway through. <strong>Data-quality note:</strong> 2 of the 5 real-looking
+            captures turned out to be a shared-hosting mix-up serving Complete Beauty Medical Spa&rsquo;s
+            content instead (confirmed via response headers) &mdash; excluded from the figures above.</li>
+        <li><strong>Texas Senior Law</strong> &mdash; the most eventful history: the original El Paso elder-law
+            firm ran 1999&ndash;2011, then a gap with no captured content (2014&ndash;2015), then an anomalous
+            2021&ndash;2022 stretch showing an unrelated Chicago bankruptcy-litigation firm&rsquo;s content
+            (more likely a mirrored/scraped page than a genuine change of registrant), then the original El
+            Paso senior-law branding resumed 2023&ndash;2025 on a fresh WordPress build, then Chinese-language
+            gambling-spam squatting by Jan 2026, immediately before our purchase. Its all-time backlink count
+            (53,385) dwarfing its live count (6,897) reflects that long, broken history &mdash; most of the
+            links this domain ever earned point at pages that no longer exist.</li>
+    </ol>
+
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Reading the numbers:</strong> none of the 6 carry a meaningful Ahrefs Domain Rating today (0&ndash;1.7
+        for 5 of them) despite real backlink/referring-domain counts in the hundreds-to-thousands &mdash; DR
+        decays once a domain stops serving the content those links were pointing at, which is exactly what
+        happened to all 6 before purchase. <code>texseniorlaw.com</code> is the one outlier (DR 36), likely a
+        mix of its much longer 27-year history and the brief period its real branding was restored in
+        2023&ndash;2025, closer to our own purchase. Whether any of this backlink/referring-domain profile is
+        worth actively reclaiming (vs. just a side effect of picking an available exact-match domain string) is
+        a judgment call Scott&rsquo;s the right person to make, not something inferable from the numbers alone.
     </p>
 <?php endif; ?>
 
