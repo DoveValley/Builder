@@ -3630,7 +3630,7 @@ function platform_info_content_flow_data(): array {
         (<code>septicpartners.com</code> or <code>completebeautymedspa.com</code>).
     </p>
 
-    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Fifth rollout, 2026-12-18 &mdash; completebeautymedspa.com</h4>
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Fifth rollout &mdash; completebeautymedspa.com</h4>
     <p style="font-size:.88rem;line-height:1.7;">
         Fifth of the 6, <code>med-spa</code> niche &mdash; the domain that lost the earlier
         cities/backlinks/representation comparison to <code>premiermedspas.com</code> (both are med-spa, see
@@ -3676,6 +3676,51 @@ function platform_info_content_flow_data(): array {
         held-back pages across 5 sites. Remaining work: the other ~90 pages (9 more services &times; 10
         single-service cities) once Scott confirms quality, before the last domain
         (<code>septicpartners.com</code>).
+    </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Sixth rollout, 2026-12-18 &mdash; septicpartners.com (all 6 domains now have an initial build)</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        The last of the 6, and the only one with <strong>no matching PlusCities niche at all</strong> going
+        in &mdash; checked <code>niche_blueprints/</code> directly and confirmed septic had never been built.
+        Created a new niche, <code>septic-services</code> (home-trades family), with 9 real services through
+        the actual niche-editor save path, then validated each one's real keyword data the same way the real
+        UI's &ldquo;Validate&rdquo; button does. National demand turned out unusually strong for this niche
+        &mdash; &ldquo;septic tank pumping&rdquo; alone is 76,000/mo at KD 5, with several related terms at
+        30-60k/mo and KD 0-1, a notably stronger national baseline than most niches built so far.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>City-level demand told a very different story than national.</strong> The domain's own
+        documented history (Garrettsville, OH, moved from Middlefield &mdash; &ldquo;Portage/Geauga County,
+        OH region&rdquo;) showed <em>zero</em> measurable city-level search volume for any service or
+        phrasing tested. Confirmed via county lookup that Aurora and Kent genuinely sit inside the real
+        documented Portage County area (both showed real volume), while the rest of the final list &mdash;
+        Canton, Salem, Cuyahoga Falls, Akron, Medina, Geneva, Hiram, Massillon, Ravenna, Tallmadge &mdash;
+        sits outside the documented history, added purely because multiple phrasings ("septic tank pumping,"
+        "septic pumping," "septic tank cleaning") surfaced real volume there. Final 12 cities span only 76
+        miles (Geneva&harr;Massillon) &mdash; a genuinely tight regional cluster, smaller than Texas or
+        Oregon's spread, consistent with Scott's read that septic companies cover a real but bounded service
+        radius rather than a whole state.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Setup: client <code>septic-partners-llc</code> under <code>scotts-agency</code>, hub &ldquo;Aurora,
+        OH&rdquo; (the best real-volume city, not the domain's own un-measurable historical anchor), CTM
+        number <code>(330) 366-8873</code> &rarr; Scott's cell (area code required a manual override after
+        the automatic lookup refused to guess on an unverified match &mdash; confirmed 330 via a live search
+        before overriding). WP chrome sync + delivery plugin install done in the same pass. Staged build:
+        all 9 services for Aurora + <code>septic-tank-pumping</code> across the other 11 cities &mdash; 20
+        pages.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Validate &rarr; approve &rarr; publish: 19 of 20 live.</strong> Zero phone-mismatch issues.
+        One page held back, <code>canton-oh_septic-tank-pumping</code> &mdash; bounced hazards&rarr;
+        seasonal_guide on regeneration, the same unsupported-claim signature as all 6 prior held-back pages.
+        <strong>Now 7 held-back pages across all 6 sites</strong> &mdash; a genuinely confirmed, recurring
+        pattern spanning every niche built so far (foundation-repair, water-damage-restoration, med-spa
+        &times;2, lawyer, septic), hitting both small towns and at least one major city (Portland). Worth a
+        real dedicated investigation rather than continued one-off regeneration. <strong>All 6 Dove Valley
+        domains now have an initial live PlusCities build</strong> &mdash; remaining work across the fleet:
+        finish each site's full page set (87 more here, plus the other 5 sites' remaining pages), and
+        investigate the 7 held-back pages.
     </p>
 <?php endif; ?>
 

@@ -1,0 +1,163 @@
+{
+    "family_id": "home-trades",
+    "label": "Septic Services",
+    "schema_subtype": "HomeAndConstructionBusiness",
+    "service_noun": "septic technician",
+    "local_angle": "Rural and semi-rural homes on private septic systems need regular pumping, inspection, and repair to avoid backups and costly drain-field failures",
+    "seasonal_calendar": "Spring thaw and heavy spring rain raise groundwater and trigger backups; fall is the busy pre-winter pumping season before the ground freezes",
+    "blocks_off": [],
+    "service_blocks_off": [],
+    "services": [
+        {
+            "slug": "septic-tank-pumping",
+            "label": "Septic Tank Pumping",
+            "primary_keyword": "septic tank pumping",
+            "primary_keyword_data": {
+                "volume": "90500",
+                "kd": "39",
+                "cpc": "22.57",
+                "score": 1,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:54+00:00"
+            },
+            "secondary_keywords": [],
+            "main": true
+        },
+        {
+            "slug": "septic-tank-cleaning",
+            "label": "Septic Tank Cleaning",
+            "primary_keyword": "septic tank cleaning",
+            "primary_keyword_data": {
+                "volume": "18100",
+                "kd": "21",
+                "cpc": "21.15",
+                "score": 5,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:54+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-system-repair",
+            "label": "Septic System Repair",
+            "primary_keyword": "septic system repair",
+            "primary_keyword_data": {
+                "volume": "14800",
+                "kd": "0",
+                "cpc": "17.43",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:55+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-system-installation",
+            "label": "Septic System Installation",
+            "primary_keyword": "septic system installation",
+            "primary_keyword_data": {
+                "volume": "49500",
+                "kd": "12",
+                "cpc": "14.51",
+                "score": 7,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:56+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-inspection",
+            "label": "Septic Inspection",
+            "primary_keyword": "septic inspection",
+            "primary_keyword_data": {
+                "volume": "5400",
+                "kd": "0",
+                "cpc": "21.74",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:57+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-tank-replacement",
+            "label": "Septic Tank Replacement",
+            "primary_keyword": "septic tank replacement",
+            "primary_keyword_data": {
+                "volume": "2400",
+                "kd": "3",
+                "cpc": "15.29",
+                "score": 8,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:57+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "drain-field-repair",
+            "label": "Drain Field Repair",
+            "primary_keyword": "drain field repair",
+            "primary_keyword_data": {
+                "volume": "2900",
+                "kd": "0",
+                "cpc": "15.87",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:58+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "grease-trap-pumping",
+            "label": "Grease Trap Pumping",
+            "primary_keyword": "grease trap pumping",
+            "primary_keyword_data": {
+                "volume": "1900",
+                "kd": "0",
+                "cpc": "15.60",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:59+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-tank-riser-installation",
+            "label": "Septic Tank Riser Installation",
+            "primary_keyword": "septic tank riser installation",
+            "primary_keyword_data": {
+                "volume": "1900",
+                "kd": "0",
+                "cpc": "4.47",
+                "score": 6,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-18T05:30:59+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        }
+    ],
+    "trust_bar_items": [],
+    "approved_sources_extra": [],
+    "custom_research_fields": [],
+    "blog_topics": [],
+    "niche_table": null,
+    "research_topics": [],
+    "radius_minutes_override": null,
+    "compliance_preset_override": null,
+    "match_keywords": [],
+    "image_slots": [],
+    "safety_toolkit_items": [],
+    "climate_chart_ids": [],
+    "niche_id": "septic-services",
+    "updated_at": "2026-12-18T05:30:59+00:00",
+    "created_at": "2026-12-18T05:25:46+00:00",
+    "wants_soil_snapshot": false
+}

@@ -1,0 +1,131 @@
+{
+    "client_id": "septic-partners-llc",
+    "agency_id": "scotts-agency",
+    "niche_id": "septic-services",
+    "domain": "septicpartners.com",
+    "site_rev": 19,
+    "plugin_rev": 0,
+    "plugin_version": "0.3.2",
+    "last_seen_at": "2026-12-18T05:42:44+00:00",
+    "class_prefix": "lpc-septicpartnersllc",
+    "radius_minutes": 25,
+    "identity": {
+        "business_name": "Septic Partners, LLC",
+        "hubs": [
+            {
+                "address": "Aurora, OH",
+                "phone": "3303668873"
+            }
+        ]
+    },
+    "licenses": [],
+    "years_in_business": null,
+    "hours": {
+        "mon_fri": "",
+        "sat": "",
+        "sun": ""
+    },
+    "banned_phrases": [],
+    "photos_by_city": [],
+    "reviews_by_city": [],
+    "price_ranges": null,
+    "billing": {
+        "tier": "50",
+        "custom_override": null
+    },
+    "requires_client_approval": false,
+    "status": "active",
+    "canceled_at": null,
+    "services": [
+        "septic-tank-pumping",
+        "septic-tank-cleaning",
+        "septic-system-repair",
+        "septic-system-installation",
+        "septic-inspection",
+        "septic-tank-replacement",
+        "drain-field-repair",
+        "grease-trap-pumping",
+        "septic-tank-riser-installation"
+    ],
+    "target_cities": [
+        {
+            "city_id": "aurora-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "canton-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "salem-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "kent-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "cuyahoga-falls-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "akron-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "medina-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "geneva-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "hiram-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "massillon-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "ravenna-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "tallmadge-oh",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        }
+    ],
+    "url_base_path": "service-area",
+    "branding": {
+        "logo_url": "",
+        "brand_color": "",
+        "accent_override": null,
+        "dark_override": null,
+        "detected_accent": null,
+        "detected_dark": null,
+        "colors_detected_at": null
+    },
+    "images": [],
+    "hub_content": {
+        "top_text": "",
+        "footer_text": "",
+        "hub_city_format": "simple",
+        "hub_city_format_custom": ""
+    },
+    "theme": "Astra",
+    "seo_plugin": "none"
+}
