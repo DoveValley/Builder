@@ -75,7 +75,15 @@ if ($action === 'settings_save') {
 
 $which  = (string) ($_REQUEST['audit'] ?? '');
 $cfg    = $AUDITS[$which] ?? null;
-if (!$cfg) { http_response_code(400); echo json_encode(['error' => 'Unknown audit.']); exit; }
+// 'rows' and 'call_rows' render from data that's already stored — they don't need a
+// registered background-job config, unlike 'run'/'status' below. Found 2026-12-16:
+// 'scorecard' has no job of its own on purpose (_fleet_scorecard.php: "no run of its
+// own to trigger") so it was never added to $AUDITS, which meant this gate rejected
+// its 'rows' request before ever reaching the working case for it further down —
+// the scorecard's per-site table showed "Unknown audit." instead of ever loading.
+if (!$cfg && !in_array($action, ['rows', 'call_rows'], true)) {
+    http_response_code(400); echo json_encode(['error' => 'Unknown audit.']); exit;
+}
 
 /** Is a run of this audit in flight right now? */
 $runningId = function () use ($cfg): ?string {
@@ -91,6 +99,7 @@ $runningId = function () use ($cfg): ?string {
 
 switch ($action) {
     case 'run':
+        if (!$cfg) { http_response_code(400); echo json_encode(['error' => 'This audit has no job to run.']); break; }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['error' => 'POST required.']); break; }
         echo json_encode(ms_launch_job($cfg['dir'], $cfg['sentinel'], $cfg['busy'], $cfg['script'], []));
         break;
@@ -162,6 +171,7 @@ switch ($action) {
         break;
 
     case 'status':
+        if (!$cfg) { http_response_code(400); echo json_encode(['error' => 'This audit has no job to check.']); break; }
         $run = $runningId();
         $out = ['running' => $run !== null, 'run_id' => $run];
         // The tail is what makes a two-minute wait legible instead of a spinner.

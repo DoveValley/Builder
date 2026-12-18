@@ -250,7 +250,22 @@ function crawl_audit_run(string $only = '', ?callable $log = null): array
 
     $counted = $failed = 0;
     foreach ($targets as $rec) {
-        $r = crawl_audit_collect_one($rec, $v['check'], $tail);
+        // ⚠ ONE DOMAIN'S FAILURE MUST NOT KILL THE REST OF THE ALPHABET. Found
+        // 2026-12-16: a transient "database is locked" on a single domain's write
+        // (fleet.db is shared with the every-2-minutes research_tick cron and the
+        // nightly VACUUM INTO backup, so brief contention happens) was an UNCAUGHT
+        // PDOException — a fatal error that killed the whole script mid-run, every
+        // night, for weeks, abandoning every domain alphabetically after the one that
+        // hit it. That is exactly why "stale" domains clustered by name prefix instead
+        // of spreading randomly. A caught, logged, skipped domain costs one row; an
+        // uncaught one silently cost hundreds.
+        try {
+            $r = crawl_audit_collect_one($rec, $v['check'], $tail);
+        } catch (Throwable $e) {
+            $failed++;
+            $say('  ✗ ' . $rec['domain'] . ' — crashed: ' . $e->getMessage());
+            continue;
+        }
         if (!$r['ok']) { $failed++; $say('  ✗ ' . $r['domain'] . ' — ' . $r['msg']); continue; }
         $counted += $r['counted'];
         $say('  ' . str_pad($r['domain'], 32) . $r['counted'] . ' new, ' . $r['skipped']
