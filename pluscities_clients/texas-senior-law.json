@@ -1,0 +1,117 @@
+{
+    "client_id": "texas-senior-law",
+    "agency_id": "scotts-agency",
+    "niche_id": "lawyer",
+    "domain": "texseniorlaw.com",
+    "site_rev": 9,
+    "plugin_rev": 0,
+    "plugin_version": "0.3.2",
+    "last_seen_at": "2026-12-18T05:04:37+00:00",
+    "class_prefix": "lpc-texasseniorlaw",
+    "radius_minutes": 30,
+    "identity": {
+        "business_name": "Texas Senior Law",
+        "hubs": [
+            {
+                "address": "El Paso, TX",
+                "phone": "9154554465"
+            }
+        ]
+    },
+    "licenses": [],
+    "years_in_business": null,
+    "hours": {
+        "mon_fri": "",
+        "sat": "",
+        "sun": ""
+    },
+    "banned_phrases": [],
+    "photos_by_city": [],
+    "reviews_by_city": [],
+    "price_ranges": null,
+    "billing": {
+        "tier": "50",
+        "custom_override": null
+    },
+    "requires_client_approval": false,
+    "status": "active",
+    "canceled_at": null,
+    "services": [
+        "personal-injury",
+        "dui",
+        "criminal-defense",
+        "family-law",
+        "divorce",
+        "traffic-tickets",
+        "real-estate-law",
+        "estate-planning",
+        "bankruptcy",
+        "immigration",
+        "workers-compensation",
+        "employment-law",
+        "business-law",
+        "civil-litigation",
+        "tax-law"
+    ],
+    "target_cities": [
+        {
+            "city_id": "el-paso-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "round-rock-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "plano-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "frisco-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "sugar-land-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "tyler-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "lubbock-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "waco-tx",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        }
+    ],
+    "url_base_path": "service-area",
+    "branding": {
+        "logo_url": "",
+        "brand_color": "",
+        "accent_override": null,
+        "dark_override": null,
+        "detected_accent": null,
+        "detected_dark": null,
+        "colors_detected_at": null
+    },
+    "images": [],
+    "hub_content": {
+        "top_text": "",
+        "footer_text": "",
+        "hub_city_format": "simple",
+        "hub_city_format_custom": ""
+    },
+    "theme": "Astra",
+    "seo_plugin": "none"
+}

@@ -3580,6 +3580,55 @@ function platform_info_content_flow_data(): array {
         as site #1's Bentonville page and site #2's Florence/The Pinery pages. Left in <code>draft</code>.
         Remaining work: the other ~108 pages once Scott confirms quality, before moving to domain #4.
     </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Fourth rollout, 2026-12-18 &mdash; texseniorlaw.com</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Fourth of the 6, <code>lawyer</code> niche &mdash; but with a real mismatch worth naming: the
+        <code>lawyer</code> blueprint is fully generic (15 services, &ldquo;main&rdquo; = Personal Injury),
+        with nothing elder-law-specific at all, even though this exact domain's real DR-36 backlink history
+        (the one domain of the 6 with genuine inherited equity, see the research above) was earned entirely
+        as an elder-law/estate-planning firm. Built with only the 3 services that stay consistent with that
+        real identity &mdash; <code>estate-planning</code>, <code>real-estate-law</code>, <code>tax-law</code>
+        &mdash; deliberately skipping the 12 unrelated generic ones (personal injury, DUI, criminal defense,
+        family law, immigration, etc.), since using them would work against the whole point of leveraging
+        inherited backlinks earned under a different topic.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>A genuinely thinner, more spread-out market than the first 3 sites.</strong> El Paso is huge
+        (678k) but geographically isolated &mdash; West Texas has almost no nearby population centers, and
+        what little volume exists near it carries real competition (El Paso &ldquo;estate planning
+        attorney&rdquo;: 100/mo but KD 31; Las Cruces, NM: KD 57 for a third the volume). Screening widened
+        twice: first to the Permian Basin/Eastern NM region, then &mdash; at Scott's direct request
+        (&ldquo;pick cities across Texas that have good value, but are easy to rank&rdquo;) &mdash; to a
+        36-city sweep of the whole state (every major metro plus mid-size cities). Confirmed real demand
+        across all 3 chosen services, not just one: El Paso's real-estate-law and tax-law pages both came
+        back at <strong>KD 0</strong> despite real volume. Final 8 cities, picked on value + winnability, not
+        population: El Paso (anchor), Round Rock (150/mo, no KD), Plano (KD 28-30 across services), Frisco
+        (KD 24-31), Sugar Land, Tyler, Lubbock (real-estate-law KD 20, tax-law KD 0), Waco. Deliberately
+        excluded Houston/Dallas/Austin/San Antonio/Fort Worth despite much higher raw volume (250-450/mo)
+        &mdash; all KD 48-64, the same &ldquo;real volume, too competitive&rdquo; pattern already seen and
+        rejected on sites #2 and #3.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Setup: client <code>texas-senior-law</code> under <code>scotts-agency</code>, hub &ldquo;El Paso,
+        TX&rdquo;, CTM number <code>(915) 455-4465</code> &rarr; Scott's cell. WP chrome sync + delivery
+        plugin install done immediately as part of the same pass this time (no gap, unlike site #2).
+        Staged build: all 3 services for El Paso + <code>estate-planning</code> across the other 7 cities
+        &mdash; 10 pages total, a smaller first sample than the other 3 sites since this niche's real volume
+        is thinner overall.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Validate &rarr; approve &rarr; publish: 9 of 10 live.</strong> Applied the lesson from site
+        #3 proactively this time &mdash; scanned every block's content directly for the real phone number
+        <em>before</em> validating, instead of reacting to the validator one reported failure at a time.
+        Zero phone-mismatch issues this build. One page held back,
+        <code>round-rock-tx_estate-planning</code>, bounced from its <code>hero</code> block to its
+        <code>overview</code> block on regeneration &mdash; same thin-local-data signature as the 4 prior
+        held-back pages across all 3 other sites (now 5 total, a confirmed recurring pattern worth a real
+        look eventually). Left in <code>draft</code>. Remaining work: the other 14 pages (2 more services
+        &times; 7 single-service cities) once Scott confirms quality, before moving to domain #5
+        (<code>septicpartners.com</code> or <code>completebeautymedspa.com</code>).
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
