@@ -3510,14 +3510,28 @@ function platform_info_content_flow_data(): array {
         first, then just the main service across the other 12 cities &mdash; 23 pages total before committing
         to the full ~143.
     </p>
-    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+    <p style="font-size:.88rem;line-height:1.7;">
         <strong>Validate &rarr; approve &rarr; publish: 21 of 23 live.</strong> Same pattern as site #1&rsquo;s
         Bentonville page &mdash; 2 of the smallest/most obscure towns (Florence, The Pinery) kept failing
         &ldquo;no cited facts backing this claim&rdquo; on a different block each time they were regenerated,
         a real local-research data gap rather than an AI slip. Left in <code>draft</code>. Worth watching as a
         pattern across both sites so far: smaller, more obscure towns are more likely to hit this than real
-        mid-size cities. Remaining work: the other 120 pages once Scott confirms quality, plus the 2 held-back
-        pages' data gap, before moving to domain #3.
+        mid-size cities.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>A real gap found after the fact:</strong> unlike site #1, the WP chrome sync and PlusCities
+        delivery plugin install were skipped for this site &mdash; caught only when Scott asked why the
+        Service Area pill wasn't showing. Fixed: chrome synced (real name/phone/city), the same leftover
+        <code>landing-page-client</code> plugin from the clone deactivated, delivery plugin installed and
+        configured, pill now confirmed live. One cosmetic leftover found and <strong>deliberately not chased
+        further</strong> per Scott's call ("not sure what we're doing is valuable") &mdash; the homepage's About
+        section still shows a placeholder phone number publicly even though the real database, and the site
+        when hit directly on the box (correct SNI, bypassing the public path), are both confirmed 100% clean.
+        Real cause undetermined (ruled out: DB, every PHP source file, reusable blocks, the nginx microcache
+        that fixed this exact symptom on site #1) &mdash; low priority, cosmetic only, revisit if it recurs on
+        a future site or someone has more time to dig into the public-vs-local discrepancy.
+        Remaining work: the other 120 pages once Scott confirms quality, plus the 2 held-back pages' data gap,
+        before moving to domain #3.
     </p>
 <?php endif; ?>
 
