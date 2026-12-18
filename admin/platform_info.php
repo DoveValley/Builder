@@ -3284,6 +3284,58 @@ function platform_info_content_flow_data(): array {
 
 <?php if ($tab === 'demo_sites_samples'): ?>
     <h3 style="margin-top:0;color:#1e3a5f;">Demo Sites &ndash; Samples: the 6 Dove Valley domains&rsquo; prior history</h3>
+
+    <div style="background:#f0f6ff;border:1px solid #c7ddf7;border-radius:8px;padding:16px 20px;margin-bottom:22px;">
+        <h4 style="margin:0 0 10px;color:#1e3a5f;">Fleet status as of 2026-12-18 &mdash; all 6 domains live, next-session plan</h4>
+        <table class="lpc-table" style="margin-bottom:12px;">
+            <tr><th>Domain</th><th>Niche</th><th>Live</th><th>Held back</th><th>Full target</th><th>Remaining</th></tr>
+            <tr><td><code>precisionfoundationspecialists.com</code></td><td>foundation-repair</td><td>46</td><td>1 (Bentonville)</td><td>130 (13&times;10)</td><td>83</td></tr>
+            <tr><td><code>dsiprofessionalrestoration.com</code></td><td>water-damage-restoration</td><td>21</td><td>2 (Florence, The Pinery)</td><td>143 (13&times;11)</td><td>120</td></tr>
+            <tr><td><code>premiermedspas.com</code></td><td>med-spa</td><td>21</td><td>1 (Boca Raton)</td><td>130 (13&times;10)</td><td>108</td></tr>
+            <tr><td><code>texseniorlaw.com</code></td><td>lawyer</td><td>9</td><td>1 (Round Rock)</td><td>24 (8&times;3)</td><td>14</td></tr>
+            <tr><td><code>completebeautymedspa.com</code></td><td>med-spa</td><td>19</td><td>1 (Portland)</td><td>110 (11&times;10)</td><td>90</td></tr>
+            <tr><td><code>septicpartners.com</code></td><td>septic-services</td><td>19</td><td>1 (Canton)</td><td>108 (12&times;9)</td><td>88</td></tr>
+        </table>
+        <p style="font-size:.85rem;line-height:1.6;margin:0 0 10px;">
+            <strong>135 pages live fleet-wide, ~503 remaining</strong> to reach full coverage across all 6
+            sites. <strong>Watch this one:</strong> <code>texseniorlaw.com</code>'s client record lists all
+            15 generic <code>lawyer</code> services (a mechanic of how the client-creation handler always
+            stores every niche service regardless of which ones were actually built) &mdash; the real
+            intended scope for this domain is only 3 (<code>estate-planning</code>, <code>real-estate-law</code>,
+            <code>tax-law</code>), chosen deliberately to stay consistent with this domain's real elder-law
+            backlink history. Finishing &ldquo;the rest of the services&rdquo; here means those 2 remaining
+            services across the other 7 cities (14 pages), <strong>not</strong> all 12 unused generic ones.
+        </p>
+        <p style="font-size:.85rem;line-height:1.6;margin:0 0 10px;">
+            <strong>Recommended plan for the next session, in order:</strong>
+        </p>
+        <ol style="margin:0 0 10px;padding-left:20px;font-size:.85rem;line-height:1.8;">
+            <li><strong>Investigate the 7-page recurring pattern first</strong> &mdash; every held-back page
+                above failed the same way: an <code>unsupported_claim</code> check bouncing to a different
+                block each time it's regenerated, never converging. It's hit 6 different niches, both tiny
+                towns and a major city (Portland), so it isn't explained by market size. Worth checking
+                whether it's a research/fact-card coverage gap (thin or missing local data for that
+                specific city, regardless of size) before writing it off as one-off AI variance again.</li>
+            <li><strong>Finish each site's remaining pages</strong> (503 total) once satisfied with quality
+                &mdash; same proven pattern each time: launch the bulk build for the untouched city&times;service
+                combos, run the proactive phone-number block-scan before validating (catches AI phone
+                hallucinations before they reach the validator), then validate &rarr; approve &rarr; publish.</li>
+            <li><strong>Decide whether to invest in "finishing" any niche</strong> the way
+                <code>foundation-repair</code> was finished (per-service photos, reviewed diagrams, real
+                drivers) &mdash; none of the other 6 niches built this round (water-damage-restoration,
+                med-spa, lawyer, septic-services) have had that pass. Not required for rank-and-rent, but
+                worth a real decision rather than defaulting to "never."</li>
+            <li><strong>Revisit the territory-collision risk</strong> flagged when this whole initiative
+                started: PlusCities has no code-enforced lock preventing a future real paying agency client
+                from landing in the same niche+city as one of these 6 rank-and-rent properties. Still just
+                manual discipline today.</li>
+        </ol>
+        <p style="font-size:.85rem;line-height:1.6;margin:0;">
+            Full build-by-build detail (city research, keyword data, every bug found and fixed) is in the
+            dated write-ups below, oldest first.
+        </p>
+    </div>
+
     <p style="font-size:.88rem;line-height:1.7;">
         All 6 of Dove Valley&rsquo;s client domains were bought fresh at Namecheap on 2026-12-06 &mdash; WHOIS
         confirms a <code>Creation Date</code> of that same day for every one of them, which is normal for an
