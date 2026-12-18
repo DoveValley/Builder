@@ -3422,6 +3422,64 @@ function platform_info_content_flow_data(): array {
         worth actively reclaiming (vs. just a side effect of picking an available exact-match domain string) is
         a judgment call Scott&rsquo;s the right person to make, not something inferable from the numbers alone.
     </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">First rollout, 2026-12-18 &mdash; precisionfoundationspecialists.com run as rank-and-rent through PlusCities</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Rather than onboard these 6 as real PlusCities agency clients (real NAP, Google Business Profile),
+        Scott decided to run them rank-and-rent instead &mdash; same no-GBP, organic-only playbook the Site
+        Factory fleet already proves out &mdash; with one deliberate twist: city targeting leverages each
+        domain&rsquo;s own inherited backlink geography from the research above, instead of a cold
+        keyword-scored market pick. <code>precisionfoundationspecialists.com</code> went first since
+        <code>foundation-repair</code> is the one fully-finished PlusCities niche.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>Setup:</strong> PlusCities client <code>precision-foundation-specialists</code> under agency
+        <code>scotts-agency</code>, hub &ldquo;Fayetteville, AR&rdquo; (no street address &mdash; schema
+        degrades cleanly to <code>Service</code>/<code>areaServed</code> with none supplied, confirmed in
+        code before relying on it), a real CTM tracking number <code>(479) 391-5511</code> forwarding to
+        Scott&rsquo;s cell. 13 target cities: the 7 real cities from the domain&rsquo;s own Wayback history
+        (Fayetteville/Springdale/Rogers/Bentonville/Fort Smith AR, Joplin/Springfield MO) plus 6 nearby
+        NWA towns picked from the real city-radius picker to round out the footprint. All 10 of the
+        niche&rsquo;s services.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>Staged build, not all 130 pages at once:</strong> the first bulk run was stopped early
+        (after 3 full cities + part of a 4th) in favor of a cheaper QA sample &mdash; one additional
+        service run covering the other 9 cities &mdash; so the whole 13-city footprint could be reviewed
+        before committing to the full build. Net: 47 pages across all 13 cities, 3 of them with the full
+        10-service depth.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>A real bug found and fixed along the way:</strong> after syncing the new client&rsquo;s real
+        name/phone/city into the WP site, the live homepage kept showing the old placeholder
+        (<code>000-000-0000</code>, &ldquo;TBD, TX&rdquo;) no matter how the page was re-fetched or
+        cache-busted. Traced past WordPress and its database entirely &mdash; both were already correct
+        &mdash; to Hestia&rsquo;s own per-domain <strong>nginx FastCGI microcache</strong>
+        (<code>/var/cache/nginx/micro</code>), a webserver-layer cache invisible to WP-CLI/DB checks and not
+        busted by query-string cache-breakers. Purged it and the site went clean immediately. Also found
+        (and deactivated) a leftover <code>landing-page-client</code> plugin still installed from the
+        original LPC-era clone seed &mdash; harmless here, but the same class of &ldquo;clone carries stale
+        stuff forward&rdquo; risk seen before on other domains.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>Validate &rarr; approve &rarr; publish:</strong> 46 of 47 pages are live. 5 initially failed
+        real validator checks (not false positives) &mdash; 3 had an AI-hallucinated wrong phone number
+        baked into a block (<code>4479391511</code> instead of the real <code>4793915511</code>), 1 was
+        missing a cited source, 1 had an incomplete FAQ item. Regenerating just the defective block (not the
+        whole page) cleared 4 of the 5. The 5th,
+        <code>bentonville-ar_foundation-inspection</code>, kept failing the &ldquo;no cited facts backing
+        this claim&rdquo; check on a different block each time it was regenerated (<code>cited_expert_guidance</code>
+        &rarr; <code>common_problems</code> &rarr; <code>process</code>) &mdash; a sign Bentonville genuinely
+        has thin local-fact data for this specific service, not a one-off AI slip. Left in <code>draft</code>
+        pending a real look, rather than forced through.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Status:</strong> PlusCities delivery plugin installed and configured on the live site; 46
+        pages live and served through it. Remaining work: finish the other 9 services for the 9
+        single-service cities plus the last 4 for Bentonville (85 more pages) once this sample&rsquo;s
+        quality is confirmed good, then repeat the same pattern for the other 5 Dove Valley domains per
+        their own niche/city mapping.
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
