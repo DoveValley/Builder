@@ -3629,6 +3629,54 @@ function platform_info_content_flow_data(): array {
         &times; 7 single-service cities) once Scott confirms quality, before moving to domain #5
         (<code>septicpartners.com</code> or <code>completebeautymedspa.com</code>).
     </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Fifth rollout, 2026-12-18 &mdash; completebeautymedspa.com</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Fifth of the 6, <code>med-spa</code> niche &mdash; the domain that lost the earlier
+        cities/backlinks/representation comparison to <code>premiermedspas.com</code> (both are med-spa, see
+        site #3's writeup), built anyway since Scott wants all 6 live eventually. Its own real anchor
+        (Seaside, OR) had already been screened and confirmed thin when that comparison was first made
+        &mdash; only 4 of 7 nearby Oregon-coast towns showed any <code>botox</code> search volume at all, and
+        the best one (Astoria, 100/mo) carried real competition (KD 33). Unlike <code>texseniorlaw.com</code>,
+        this domain has <strong>no inherited multi-city backlink history to protect</strong> (DR 0, always
+        single-location) &mdash; so there was no reason to stay anchored to a thin market just because that's
+        where the domain's own history happened to sit.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Widened statewide (plus a little into SW Washington), same method as site #4's Texas sweep: screened
+        23 real Oregon/Washington cities on <code>botox {city}</code> demand. Best finds, near-zero
+        competition with real volume: Salem (150/mo, KD 2 &mdash; picked as the new nominal hub, more central
+        and credible than Seaside), Albany (90/mo, KD 1), Grants Pass (70/mo, KD 0), Gresham (50/mo, KD 0),
+        Camas, WA (70/mo, no KD), Corvallis (40/mo, KD 1). Higher-ceiling anchors kept despite moderate
+        competition: Portland (500/mo, KD 34), Medford (200/mo, KD 31), Eugene (100/mo, KD 33), Bend (100/mo,
+        KD 17). Skipped Portland's affluent west-side suburbs (Beaverton, Tigard, Hillsboro, Lake Oswego)
+        despite real volume &mdash; all KD 45-62, the same "not worth it" call made on every prior site.
+        Before finalizing, Scott asked whether these are real markets, not just keyword data &mdash; a live
+        web search confirmed genuine, multiple med spas operating in all 11 cities (Vancouver, WA alone has
+        33 verified providers per one directory), so the data wasn't a volume mirage.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Final 11 cities span 228 miles (Vancouver, WA to Medford) &mdash; wider than any prior site's spread
+        &mdash; but 7 of 11 sit within 60 miles of Salem, a genuinely coherent Willamette Valley/Portland-metro
+        core with two real outlier picks (Medford/Grants Pass, Southern Oregon) kept purely because the data
+        justified it. Setup: client <code>complete-beauty-medical-spa-and-salon</code> under
+        <code>scotts-agency</code>, hub &ldquo;Salem, OR&rdquo;, CTM number <code>(503) 354-1977</code> &rarr;
+        Scott's cell, all 10 med-spa services. WP chrome sync + delivery plugin install done in the same pass
+        (no gap). Staged build: all 10 services for Salem + <code>botox</code> across the other 10 cities
+        &mdash; 20 pages.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Validate &rarr; approve &rarr; publish: 19 of 20 live.</strong> Zero phone-mismatch issues
+        again (the proactive block-scan is now standard practice). One page held back,
+        <code>portland-or_botox</code> &mdash; bounced hero&rarr;overview on regeneration, the same
+        unsupported-claim signature as the 5 prior held-back pages. <strong>Notably different this time:
+        Portland is a major city</strong>, not a small/obscure town like every previous instance (Bentonville,
+        Florence, The Pinery, Boca Raton, Round Rock) &mdash; this breaks the working theory that the pattern
+        is purely about thin markets, and is worth factoring in once this gets a real investigation. Now 6
+        held-back pages across 5 sites. Remaining work: the other ~90 pages (9 more services &times; 10
+        single-service cities) once Scott confirms quality, before the last domain
+        (<code>septicpartners.com</code>).
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
