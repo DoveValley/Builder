@@ -3533,6 +3533,53 @@ function platform_info_content_flow_data(): array {
         Remaining work: the other 120 pages once Scott confirms quality, plus the 2 held-back pages' data gap,
         before moving to domain #3.
     </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Third rollout, 2026-12-18 &mdash; premiermedspas.com</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Picked over <code>completebeautymedspa.com</code> after directly comparing the two remaining
+        med-spa domains on the exact 3 criteria that matter here &mdash; and it wasn't close. <strong>Cities</strong>:
+        premiermedspas.com's real anchor (Hallandale Beach, FL) sits in dense South Florida &mdash; 17 real
+        cities over 20k population within 40 miles &mdash; versus completebeautymedspa.com's anchor (Seaside,
+        OR), a sparse stretch of Oregon coast where even a 60-mile radius turns up almost nothing over a few
+        thousand people. Confirmed with real Ahrefs data, not just population: checked &ldquo;botox {city}&rdquo;
+        (the niche's main service) across both pools &mdash; 12 of 13 Florida candidates showed measurable
+        demand vs. only 4 of 7 Oregon candidates, and Oregon's best city (Astoria, 100/mo) carried harder
+        competition (KD 33) than Florida's best low-competition picks for a third of the volume.
+        <strong>Backlinks</strong>: premiermedspas.com edges ahead (1,109 live backlinks, DR 0.4 vs.
+        completebeautymedspa.com's 954, DR 0). <strong>Representation</strong>: &ldquo;premiermedspas.com&rdquo;
+        is already a generic, plural brand name that reads naturally as a multi-location group; &ldquo;Complete
+        Beauty Medical Spa and Salon&rdquo; is one specific named business, a harder story to stretch across a
+        dozen different cities.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        13 cities picked purely on demand &times; winnability (real Ahrefs volume/KD for &ldquo;botox
+        {city}&rdquo;): Hallandale Beach (real anchor), Boca Raton (500/mo, KD 29 &mdash; kept despite the
+        competition purely for the volume ceiling), Aventura (300, KD 0), Pompano Beach (200, KD 0), Miami
+        Beach (200, KD 3), Plantation (150, KD 0), Weston (100, KD 0), Margate (100, KD 1), Hollywood (70, KD
+        0), Miramar (70), Miami Lakes (60), Boynton Beach (60, KD 4), Coconut Creek (50). Deliberately
+        excluded Fort Lauderdale, Coral Springs, and Pembroke Pines despite real volume (200-450/mo) &mdash;
+        all KD 30-48, meaningfully harder to rank for similar or less payoff than the picks above.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Setup: client <code>premier-med-spa</code> under <code>scotts-agency</code>, hub &ldquo;Hallandale
+        Beach, FL&rdquo;, CTM number <code>(754) 255-8339</code> &rarr; Scott's cell, all 10 real med-spa
+        services. Same staged build and WP chrome sync + delivery plugin install done immediately this time
+        (learning from site #2's gap) &mdash; 22 pages: all 10 services for Hallandale Beach + <code>botox</code>
+        across the other 12 cities.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Validate &rarr; approve &rarr; publish: 21 of 22 live.</strong> This build hit a
+        <em>much</em> higher phone-mismatch rate than either prior site &mdash; 12 of 22 pages, every single
+        one with the exact same wrong number (<code>754-255-5339</code> instead of the real
+        <code>754-255-8339</code>, one digit swapped) rather than scattered random slips. Also surfaced a real
+        mechanic worth knowing: the client-facts validator check returns on the <em>first</em> bad phone it
+        finds per page, so fixing one block can just reveal another hiding behind it &mdash; caught this by
+        directly scanning every block's content for the real phone number instead of whack-a-moling one
+        reported failure at a time. The one still held back, <code>boca-raton-fl_botox</code>, bounced across
+        3 different citation-dependent blocks on regeneration &mdash; same genuine thin-local-data signature
+        as site #1's Bentonville page and site #2's Florence/The Pinery pages. Left in <code>draft</code>.
+        Remaining work: the other ~108 pages once Scott confirms quality, before moving to domain #4.
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
