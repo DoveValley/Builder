@@ -3480,6 +3480,45 @@ function platform_info_content_flow_data(): array {
         quality is confirmed good, then repeat the same pattern for the other 5 Dove Valley domains per
         their own niche/city mapping.
     </p>
+
+    <h4 style="margin:24px 0 4px;color:#1e3a5f;">Second rollout, 2026-12-18 &mdash; dsiprofessionalrestoration.com</h4>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Second of the 6, <code>water-damage-restoration</code> niche (exists, but not yet given
+        foundation-repair&rsquo;s photo/diagram/driver finishing pass). Unlike site #1, DSI&rsquo;s own prior
+        business was single-location (Colorado Springs only, no documented multi-city history) &mdash; no
+        inherited backlink geography to target, so city selection needed a fresh market pick instead.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        <strong>City selection was screened on real Ahrefs volume/difficulty data, not population</strong>
+        &mdash; Scott pushed back on an initial population-based list ("I need cities that are easy to rank
+        but have enough volume"). Checked &ldquo;water damage restoration {city}&rdquo; for 34 real candidate
+        towns across the wider Colorado Springs + Denver-south-metro area: only 13 showed any measurable
+        search volume at all (the other 21, including several decent-population suburbs like Monument and
+        Parker, came back at literally zero). Final 13, picked purely on demand &times; winnability:
+        Colorado Springs (500/mo, KD 13), Florence (450/mo, KD 0 &mdash; a tiny town with an outsized
+        volume-to-size ratio), Castle Rock/Centennial/Aurora (150/mo each, KD 0), Highlands Ranch (100/mo),
+        Penrose (90/mo), Pueblo (70/mo, KD 28), Manitou Springs (70/mo), Salida (50/mo), Lone Tree (40/mo),
+        Fountain and The Pinery (20/mo each). Deliberately spans two separate metro areas (Colorado Springs
+        proper + Denver-south-metro satellites ~60-90 miles north) rather than one tidy service radius &mdash;
+        accepted on purpose, since this is rank-and-rent, not a real single-storefront business.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;">
+        Setup matched site #1&rsquo;s proven pattern: client <code>dsi-professional-restoration</code> under
+        <code>scotts-agency</code>, hub &ldquo;Colorado Springs, CO&rdquo;, CTM number
+        <code>(719) 399-9600</code> &rarr; Scott&rsquo;s cell, all 11 real services. Staged build per Scott&rsquo;s
+        direct request this time (not discovered mid-build like site #1): all 11 services for Colorado Springs
+        first, then just the main service across the other 12 cities &mdash; 23 pages total before committing
+        to the full ~143.
+    </p>
+    <p style="font-size:.88rem;line-height:1.7;margin:0;">
+        <strong>Validate &rarr; approve &rarr; publish: 21 of 23 live.</strong> Same pattern as site #1&rsquo;s
+        Bentonville page &mdash; 2 of the smallest/most obscure towns (Florence, The Pinery) kept failing
+        &ldquo;no cited facts backing this claim&rdquo; on a different block each time they were regenerated,
+        a real local-research data gap rather than an AI slip. Left in <code>draft</code>. Worth watching as a
+        pattern across both sites so far: smaller, more obscure towns are more likely to hit this than real
+        mid-size cities. Remaining work: the other 120 pages once Scott confirms quality, plus the 2 held-back
+        pages' data gap, before moving to domain #3.
+    </p>
 <?php endif; ?>
 
 <?php lpc_admin_close(); ?>
