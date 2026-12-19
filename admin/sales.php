@@ -551,13 +551,18 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         updateEstimate();
     }
 
-    function addCity(c) {
+    // skipRender lets a bulk-add loop (top-N, population-range, anchor's checked
+    // batch) push every city first and render ONCE at the end — rendering (and its
+    // O(n^2) overlap check) on every single push turned a 600-city add into an
+    // effectively O(n^3) freeze, confirmed live once the population-range tool made
+    // additions that large possible (prior bulk-adds topped out at 50).
+    function addCity(c, skipRender) {
         if (selectedCities.some(function(x) { return x.city === c.city && x.ss === c.ss; })) return;
         selectedCities.push({
             city: c.city, state: c.state, ss: c.ss, lat: c.lat, lng: c.lng,
             population: c.population, radius_km: 20, history: c.history || []
         });
-        renderSelectedCities();
+        if (!skipRender) renderSelectedCities();
     }
 
     var citySearchTimer = null;
@@ -595,7 +600,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         var n = Math.max(1, Math.min(50, parseInt(quickAddN.value, 10) || 5));
         fetch('sales_launch.php?action=search_cities&q=&state=' + encodeURIComponent(state) + '&limit=' + n)
             .then(function(r) { return r.json(); })
-            .then(function(rows) { (rows || []).forEach(addCity); })
+            .then(function(rows) { (rows || []).forEach(function(c) { addCity(c, true); }); renderSelectedCities(); })
             .catch(function() {});
     });
 
@@ -620,7 +625,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 if (!rows.length) { alert('No cities in that population range for this state.'); return; }
                 if (!confirm('Found ' + rows.length + ' cities with population ' + minPop.toLocaleString()
                     + '–' + maxPop.toLocaleString() + '. Add all of them to the search list?')) return;
-                rows.forEach(addCity);
+                rows.forEach(function(c) { addCity(c, true); });
+                renderSelectedCities();
             })
             .catch(function() { popRangeBtn.disabled = false; popRangeBtn.textContent = 'Add'; alert('Could not reach the server.'); });
     });
@@ -710,8 +716,9 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 
     anchorAddBtn.addEventListener('click', function() {
         anchorListEl.querySelectorAll('.sales-anchor-check:checked').forEach(function(el) {
-            addCity(nearbyResults[parseInt(el.dataset.i, 10)]);
+            addCity(nearbyResults[parseInt(el.dataset.i, 10)], true);
         });
+        renderSelectedCities();
         resetAnchorPicker(); // one round done — ready to pick a new anchor and repeat
     });
 
