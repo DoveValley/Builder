@@ -407,6 +407,38 @@ function infra_cities_top_by_population(array $stateAbbrevs, int $perState): arr
 }
 
 /**
+ * Every city in a state whose population falls in [$minPop, $maxPop] — "add
+ * every small town in this band" quick-add, for niches like septic (demand
+ * concentrates where there's no municipal sewer, which "top N by population"
+ * can never reach: it's capped at 50 and even the 50th-biggest Texas city is
+ * ~83k people, nowhere near the under-15k range most Texas towns actually
+ * fall in). Capped at 1,000 rows per state as a sanity bound, not a real
+ * expected ceiling — the cost-estimate step before "Start search" is the real
+ * safeguard against an oversized run, same as infra_cities_top_by_population().
+ */
+function infra_cities_population_range(array $stateAbbrevs, int $minPop, int $maxPop, int $limit = 1000): array
+{
+    $minPop = max(0, $minPop);
+    $maxPop = max($minPop, $maxPop);
+    $limit  = max(1, min(1000, $limit));
+    $out = [];
+    $stmt = infra_cities_init()->prepare(
+        'SELECT id, city, state, ss, population, lat, lng FROM cities WHERE ss = ? AND population BETWEEN ? AND ? ORDER BY population DESC LIMIT ?'
+    );
+    foreach ($stateAbbrevs as $ss) {
+        $ss = strtoupper(trim((string) $ss));
+        if ($ss === '' || strlen($ss) !== 2) continue;
+        $stmt->bindValue(1, $ss, PDO::PARAM_STR);
+        $stmt->bindValue(2, $minPop, PDO::PARAM_INT);
+        $stmt->bindValue(3, $maxPop, PDO::PARAM_INT);
+        $stmt->bindValue(4, $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = $row;
+    }
+    return $out;
+}
+
+/**
  * Prefix-match city search — the search-and-add picker's type-ahead. Always
  * population DESC (exact-prefix matches first) so the biggest, most likely
  * match is always at the top. $state is an optional `ss` filter; '' searches

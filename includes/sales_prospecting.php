@@ -220,6 +220,18 @@ function sales_resolve_cities(array $stateAbbrevs, int $perState): array
 }
 
 /**
+ * Every city in a state within a population band — the "add every small town
+ * in this range" quick-add, for niches where demand concentrates away from
+ * the biggest cities. Thin wrapper, same reasoning as sales_resolve_cities()
+ * above — the real query lives in admin/infra/lib/cities.php.
+ */
+function sales_cities_population_range(array $stateAbbrevs, int $minPop, int $maxPop): array
+{
+    require_once __DIR__ . '/../admin/infra/lib/cities.php';
+    return infra_cities_population_range($stateAbbrevs, $minPop, $maxPop);
+}
+
+/**
  * Prefix-match search over the `cities` table, for the New Search form's
  * search-and-add city picker — Texas alone has 1,884 rows, far too many to
  * ever show as a checkbox grid, so cities are found by typing a few letters

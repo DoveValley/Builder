@@ -111,6 +111,20 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 <div class="pc-card">
     <details <?= (empty($_GET['run_id']) && !$activeRunId) ? 'open' : '' ?>>
         <summary style="cursor:pointer;font-weight:700;">New Search</summary>
+        <div style="margin:10px 0;padding:10px 14px;background:#f4f7fb;border-radius:8px;font-size:.84rem;color:var(--pc-muted,#52607a);">
+            <strong>How this works:</strong> type a business category or niche, add the cities you want
+            searched, then hit Start search. Two common cases:
+            <ul style="margin:6px 0 0;padding-left:20px;">
+                <li><strong>Dense, big-city businesses</strong> (medical spas, digital marketing agencies) —
+                    use <em>"Add top N by population"</em>. These businesses cluster in major metros, so the
+                    biggest cities in a state are exactly where to look.</li>
+                <li><strong>Small-town / rural trades</strong> (septic, foundation repair, water damage) —
+                    use <em>"Add every city with population between&hellip;"</em> instead. These businesses
+                    concentrate in small towns that don't have city sewer or other big-city infrastructure —
+                    "top N by population" can't reach them, since it's capped at 50 cities and always starts
+                    from the biggest.</li>
+            </ul>
+        </div>
         <form id="sales-search-form" style="margin-top:12px;">
             <div class="sales-form-row">
                 <div style="flex:1;min-width:260px;">
@@ -162,6 +176,21 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                     <label for="sales-city-search">Search for a city</label>
                     <input type="text" id="sales-city-search" autocomplete="off" placeholder="Start typing a city name&hellip;">
                     <div id="sales-city-suggestions" class="sales-suggestions" style="display:none;"></div>
+                </div>
+            </div>
+            <div class="sales-form-row" style="margin:6px 0;">
+                <div>
+                    <label for="sales-pop-range-min">Add every city with population between&hellip;</label>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <input type="number" id="sales-pop-range-min" value="2000" min="0" step="500" style="width:90px;">
+                        <span>and</span>
+                        <input type="number" id="sales-pop-range-max" value="25000" min="0" step="500" style="width:90px;">
+                        <button type="button" id="sales-pop-range-btn" class="btn-sm-outline">Add</button>
+                    </div>
+                    <small style="color:var(--pc-muted,#52607a);">
+                        For niches where demand concentrates in small towns, not the biggest cities (e.g. septic —
+                        "top N by population" can't reach that range, it's capped at 50 and starts from the largest).
+                    </small>
                 </div>
             </div>
 
@@ -568,6 +597,32 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             .then(function(r) { return r.json(); })
             .then(function(rows) { (rows || []).forEach(addCity); })
             .catch(function() {});
+    });
+
+    /* ---- "add every city in this population band" bulk-add — reaches small towns top-N can't ---- */
+    var popRangeMin = document.getElementById('sales-pop-range-min');
+    var popRangeMax = document.getElementById('sales-pop-range-max');
+    var popRangeBtn = document.getElementById('sales-pop-range-btn');
+    popRangeBtn.addEventListener('click', function() {
+        var state = stateSelect.value;
+        if (!state) { alert('Pick a state first.'); return; }
+        var minPop = Math.max(0, parseInt(popRangeMin.value, 10) || 0);
+        var maxPop = Math.max(0, parseInt(popRangeMax.value, 10) || 0);
+        if (maxPop <= 0 || maxPop < minPop) { alert('Enter a valid population range.'); return; }
+        popRangeBtn.disabled = true; popRangeBtn.textContent = 'Finding…';
+        fetch('sales_launch.php?action=cities_population_range&state=' + encodeURIComponent(state)
+            + '&min_pop=' + minPop + '&max_pop=' + maxPop)
+            .then(function(r) { return r.json(); })
+            .then(function(rows) {
+                popRangeBtn.disabled = false; popRangeBtn.textContent = 'Add';
+                if (rows && rows.error) { alert(rows.error); return; }
+                rows = rows || [];
+                if (!rows.length) { alert('No cities in that population range for this state.'); return; }
+                if (!confirm('Found ' + rows.length + ' cities with population ' + minPop.toLocaleString()
+                    + '–' + maxPop.toLocaleString() + '. Add all of them to the search list?')) return;
+                rows.forEach(addCity);
+            })
+            .catch(function() { popRangeBtn.disabled = false; popRangeBtn.textContent = 'Add'; alert('Could not reach the server.'); });
     });
 
     /* ---- "find cities near an anchor" round-trip: pick anchor, check some nearby, repeat ---- */

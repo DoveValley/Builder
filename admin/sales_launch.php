@@ -1,11 +1,15 @@
 <?php
 /**
- * admin/sales_launch.php — JSON endpoint for the New Search form, five actions:
+ * admin/sales_launch.php — JSON endpoint for the New Search form, six actions:
  *   - GET  action=search_cities: read-only city-picker lookup (no CSRF needed,
  *     same reasoning admin/sales_export.php's GET already uses).
  *   - GET  action=cities_near: the N nearest cities to a given lat/lng — the
  *     "pick an anchor, see what's around it, pick some, repeat with a new
  *     anchor" round-trip for building up one big multi-city search.
+ *   - GET  action=cities_population_range: every city in a state within a
+ *     population band — "top N by population" can never reach small towns
+ *     (capped at 50, biggest-first), which is where demand actually lives for
+ *     niches like septic services that need no municipal sewer nearby.
  *   - GET  action=keyword_group: looks up one saved keyword group by name (for
  *     the New Search form's "keyword to search" suggestions once a non-category
  *     niche name is typed) — read-only, no CSRF needed, same as search_cities.
@@ -48,6 +52,21 @@ if (($_GET['action'] ?? '') === 'search_cities') {
     } else {
         $rows = sales_search_cities($query, $state, $limit);
     }
+    foreach ($rows as &$row) {
+        $row['history'] = sales_city_search_history($row['city'], $row['ss']);
+    }
+    unset($row);
+    echo json_encode($rows);
+    exit;
+}
+
+if (($_GET['action'] ?? '') === 'cities_population_range') {
+    $state = strtoupper(trim((string) ($_GET['state'] ?? '')));
+    $minPop = (int) ($_GET['min_pop'] ?? 0);
+    $maxPop = (int) ($_GET['max_pop'] ?? 0);
+    if ($state === '' || !isset(sales_us_states()[$state])) { echo json_encode(['error' => 'Pick a state first.']); exit; }
+    if ($maxPop <= 0 || $maxPop < $minPop) { echo json_encode(['error' => 'Enter a valid population range.']); exit; }
+    $rows = sales_cities_population_range([$state], $minPop, $maxPop);
     foreach ($rows as &$row) {
         $row['history'] = sales_city_search_history($row['city'], $row['ss']);
     }
