@@ -804,6 +804,10 @@ function sales_list_prospects(array $filters = []): array
         $params[] = (float) $filters['min_dr'];
     }
     if (!empty($filters['keyword_match'])) { $where[] = 'homepage_keyword_match = ?'; $params[] = $filters['keyword_match']; }
+    if (!empty($filters['domain'])) {
+        $where[] = 'domain LIKE ? ESCAPE \'\\\'';
+        $params[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $filters['domain']) . '%';
+    }
     $sql = 'SELECT * FROM sales_prospects';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
 

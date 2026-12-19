@@ -37,6 +37,7 @@ $filters = [
     'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
+    'domain'        => trim((string) ($_GET['domain'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
@@ -273,6 +274,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <option value="yes" <?= $filters['keyword_match'] === 'yes' ? 'selected' : '' ?>>Passed</option>
             <option value="no" <?= $filters['keyword_match'] === 'no' ? 'selected' : '' ?>>Failed</option>
         </select>
+        <input type="text" name="domain" placeholder="Domain contains, e.g. foundation" style="min-width:200px;"
+            value="<?= h($filters['domain']) ?>" onchange="this.form.submit()" title="Only show leads whose domain name contains this text">
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
@@ -285,7 +288,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 data-missing="<?= (int) $missingRank ?>" data-cost="<?= h(number_format($rankCostEstimate, 2)) ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
                 data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
                 Look up domain rank (<?= (int) $missingRank ?> missing)
             </button>
         <?php endif; ?>
@@ -298,7 +301,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 data-missing="<?= (int) $missingOffices ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
                 data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
                 Backfill office cities for WordPress leads (<?= (int) $missingOffices ?> missing)
             </button>
         <?php endif; ?>
@@ -310,7 +313,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             data-count="<?= count($rows) ?>"
             data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
             data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-            data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>">
+            data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
             Verify homepage contains phrase (<?= count($rows) ?> shown)
         </button>
         <small style="color:var(--pc-muted,#52607a);">
@@ -868,7 +871,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var data = new URLSearchParams({
                 action: 'rank_lookup', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
                 status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress,
-                min_dr: bulkRankBtn.dataset.minDr, keyword_match: bulkRankBtn.dataset.keywordMatch, csrf_token: csrfToken
+                min_dr: bulkRankBtn.dataset.minDr, keyword_match: bulkRankBtn.dataset.keywordMatch, domain: bulkRankBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -892,7 +895,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var data = new URLSearchParams({
                 action: 'backfill_offices', niche: backfillBtn.dataset.niche, state: backfillBtn.dataset.state,
                 status: backfillBtn.dataset.status, is_wordpress: backfillBtn.dataset.isWordpress,
-                min_dr: backfillBtn.dataset.minDr, keyword_match: backfillBtn.dataset.keywordMatch, csrf_token: csrfToken
+                min_dr: backfillBtn.dataset.minDr, keyword_match: backfillBtn.dataset.keywordMatch, domain: backfillBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -920,7 +923,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 action: 'verify_keyword', phrase: phrase,
                 niche: verifyBtn.dataset.niche, state: verifyBtn.dataset.state,
                 status: verifyBtn.dataset.status, is_wordpress: verifyBtn.dataset.isWordpress,
-                min_dr: verifyBtn.dataset.minDr, keyword_match: verifyBtn.dataset.keywordMatch, csrf_token: csrfToken
+                min_dr: verifyBtn.dataset.minDr, keyword_match: verifyBtn.dataset.keywordMatch, domain: verifyBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }

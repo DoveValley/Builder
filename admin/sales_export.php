@@ -19,6 +19,7 @@ $filters = [
     'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
+    'domain'        => trim((string) ($_GET['domain'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? '')),
     'dir'           => trim((string) ($_GET['dir'] ?? '')),
 ];
