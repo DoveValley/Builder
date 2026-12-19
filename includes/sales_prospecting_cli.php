@@ -19,7 +19,14 @@
  * Usage: php includes/sales_prospecting_cli.php --run-id=X --niche=label
  *   --search-term=term --is-category=0|1 --niche-keyword=keyword
  *   --cities=<json array of {city,state,ss,lat,lng,radius_km}>
- *   --businesses-per-city=20 --domain-rank=0|1
+ *   --businesses-per-city=20 --domain-rank=0|1 --domain-contains=septic
+ *
+ * --domain-contains is an optional substring filter (case-insensitive) checked
+ * against each result's own domain before anything else — a business whose
+ * domain doesn't match is skipped before the real homepage fetch, known-domain
+ * lookup, or save, not just hidden afterward. Narrower than the category/
+ * keyword search itself, which can't be constrained this way at the API level
+ * (DataForSEO has no "only return businesses with X in their domain" filter).
  *
  * --niche is the stable display label saved into every found lead's `niche`
  * column (a category slug, or a keyword GROUP's name); --search-term is the
@@ -36,7 +43,7 @@ require_once __DIR__ . '/multisite/batch.php'; // ms_pid_start_time() — livene
 require_once __DIR__ . '/../admin/infra/lib/keywords.php';
 
 $runId = ''; $niche = ''; $searchTerm = ''; $isCategory = false; $nicheKeyword = '';
-$citiesArg = ''; $businessesPerCity = 20; $domainRankEnabled = false;
+$citiesArg = ''; $businessesPerCity = 20; $domainRankEnabled = false; $domainContains = '';
 foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--run-id='))              $runId = substr($a, 9);
     if (str_starts_with($a, '--niche='))                $niche = substr($a, 8);
@@ -46,6 +53,7 @@ foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--cities='))                $citiesArg = substr($a, 9);
     if (str_starts_with($a, '--businesses-per-city='))    $businessesPerCity = (int) substr($a, 22);
     if (str_starts_with($a, '--domain-rank='))            $domainRankEnabled = substr($a, 14) === '1';
+    if (str_starts_with($a, '--domain-contains='))        $domainContains = substr($a, 18);
 }
 if ($searchTerm === '') $searchTerm = $niche; // back-compat guard, should always be set by the launcher
 if ($runId === '' || !preg_match('/^[A-Za-z0-9._-]{1,64}$/', $runId)) {
@@ -164,6 +172,14 @@ foreach ($cities as $city) {
         if ($website === '') { $itemsChecked++; continue; } // no website at all — nothing to evaluate, not saved
         $domain = sales_normalize_domain((string) ($item['domain'] ?? $website));
         if ($domain === '') { $itemsChecked++; continue; }
+
+        // Checked before the known-domain lookup or any real fetch — a free, instant
+        // skip (just a substring check) rather than spending a homepage fetch on a
+        // business that won't be saved anyway.
+        if ($domainContains !== '' && stripos($domain, $domainContains) === false) {
+            $itemsChecked++;
+            continue;
+        }
 
         if (sales_prospect_exists($domain)) {
             $citySkipped++; $skippedKnown++; $itemsChecked++;

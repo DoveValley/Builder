@@ -227,6 +227,11 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <div class="sales-form-row">
                 <div><label for="sales-businesses-per-city" id="sales-businesses-per-city-label">Businesses per city</label>
                     <input type="number" id="sales-businesses-per-city" name="businesses_per_city" value="20" min="1" max="1000"></div>
+                <div>
+                    <label for="sales-domain-contains">Domain must contain (optional)</label>
+                    <input type="text" id="sales-domain-contains" name="domain_contains" placeholder="e.g. septic" style="width:160px;"
+                        title="Skip any result whose domain doesn't contain this text, before it's even checked — saves time and cost on obvious non-matches.">
+                </div>
                 <div style="justify-content:flex-end;">
                     <label><input type="checkbox" id="sales-domain-rank" name="domain_rank" value="1">
                         Also look up Ahrefs Domain Rating (costs extra)</label>

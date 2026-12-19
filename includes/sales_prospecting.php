@@ -953,7 +953,7 @@ function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domain
  * @param array $niche {is_category:bool,niche_label:string,search_term:string,niche_keyword:string}
  * @return array{run_id:string,started:bool,msg:string}
  */
-function sales_launch_job(array $niche, array $cities, int $businessesPerCity, bool $domainRankEnabled): array
+function sales_launch_job(array $niche, array $cities, int $businessesPerCity, bool $domainRankEnabled, string $domainContains = ''): array
 {
     require_once __DIR__ . '/multisite/batch.php';
 
@@ -962,7 +962,7 @@ function sales_launch_job(array $niche, array $cities, int $businessesPerCity, b
         return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
     }
 
-    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $niche, $cities, $businessesPerCity, $domainRankEnabled) {
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $niche, $cities, $businessesPerCity, $domainRankEnabled, $domainContains) {
         $active = ms_active_run($dir . '/runs');
         if ($active) {
             return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
@@ -981,6 +981,7 @@ function sales_launch_job(array $niche, array $cities, int $businessesPerCity, b
             '--cities=' . json_encode($cities),
             '--businesses-per-city=' . $businessesPerCity,
             '--domain-rank=' . ($domainRankEnabled ? '1' : '0'),
+            '--domain-contains=' . $domainContains,
         ];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];

@@ -142,6 +142,7 @@ $nicheInput = trim((string) ($_POST['niche'] ?? ''));
 $keywordInput = trim((string) ($_POST['keyword'] ?? ''));
 $businessesPerCity = max(1, min(1000, (int) ($_POST['businesses_per_city'] ?? 20)));
 $domainRankEnabled = !empty($_POST['domain_rank']);
+$domainContains = trim((string) ($_POST['domain_contains'] ?? ''));
 
 $cities = json_decode((string) ($_POST['cities'] ?? ''), true);
 $cities = is_array($cities) ? $cities : [];
@@ -182,5 +183,5 @@ if (!empty($_POST['preview'])) {
 $niche = sales_resolve_niche_selection($nicheInput, $keywordInput);
 if ($niche['error'] !== '') { echo json_encode(['error' => $niche['error']]); exit; }
 
-$result = sales_launch_job($niche, $cleanCities, $businessesPerCity, $domainRankEnabled);
+$result = sales_launch_job($niche, $cleanCities, $businessesPerCity, $domainRankEnabled, $domainContains);
 echo json_encode($result);
