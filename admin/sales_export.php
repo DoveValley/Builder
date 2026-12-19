@@ -18,6 +18,7 @@ $filters = [
     'status'        => trim((string) ($_GET['status'] ?? '')),
     'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
+    'min_reviews'   => trim((string) ($_GET['min_reviews'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
     'domain'        => trim((string) ($_GET['domain'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? '')),

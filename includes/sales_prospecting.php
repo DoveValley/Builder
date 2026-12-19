@@ -815,6 +815,10 @@ function sales_list_prospects(array $filters = []): array
         $where[] = 'domain_rank >= ?';
         $params[] = (float) $filters['min_dr'];
     }
+    if (isset($filters['min_reviews']) && $filters['min_reviews'] !== '') {
+        $where[] = 'google_review_count >= ?';
+        $params[] = (int) $filters['min_reviews'];
+    }
     if (!empty($filters['keyword_match'])) { $where[] = 'homepage_keyword_match = ?'; $params[] = $filters['keyword_match']; }
     if (!empty($filters['domain'])) {
         $where[] = 'domain LIKE ? ESCAPE \'\\\'';

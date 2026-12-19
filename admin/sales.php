@@ -36,6 +36,7 @@ $filters = [
     'status'        => trim((string) ($_GET['status'] ?? '')),
     'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
+    'min_reviews'   => trim((string) ($_GET['min_reviews'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
     'domain'        => trim((string) ($_GET['domain'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
@@ -346,6 +347,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         </select>
         <input type="number" name="min_dr" placeholder="Min DR" step="0.1" min="0" style="width:90px;"
             value="<?= h($filters['min_dr']) ?>" onchange="this.form.submit()" title="Only show leads with an Ahrefs DR of at least this">
+        <input type="number" name="min_reviews" placeholder="Min reviews" step="1" min="0" style="width:100px;"
+            value="<?= h($filters['min_reviews']) ?>" onchange="this.form.submit()" title="Only show leads with at least this many Google reviews">
         <select name="keyword_match" onchange="this.form.submit()">
             <option value="">Keyword check: any</option>
             <option value="yes" <?= $filters['keyword_match'] === 'yes' ? 'selected' : '' ?>>Passed</option>
@@ -365,7 +368,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 data-missing="<?= (int) $missingRank ?>" data-cost="<?= h(number_format($rankCostEstimate, 2)) ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
                 data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
                 Look up domain rank (<?= (int) $missingRank ?> missing)
             </button>
         <?php endif; ?>
@@ -378,7 +381,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 data-missing="<?= (int) $missingOffices ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
                 data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
+                data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
                 Backfill office cities for WordPress leads (<?= (int) $missingOffices ?> missing)
             </button>
         <?php endif; ?>
@@ -390,7 +393,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             data-count="<?= count($rows) ?>"
             data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
             data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-            data-min-dr="<?= h($filters['min_dr']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
+            data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
             Verify homepage contains phrase (<?= count($rows) ?> shown)
         </button>
         <small style="color:var(--pc-muted,#52607a);">
@@ -1005,7 +1008,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var data = new URLSearchParams({
                 action: 'rank_lookup', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
                 status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress,
-                min_dr: bulkRankBtn.dataset.minDr, keyword_match: bulkRankBtn.dataset.keywordMatch, domain: bulkRankBtn.dataset.domain, csrf_token: csrfToken
+                min_dr: bulkRankBtn.dataset.minDr, min_reviews: bulkRankBtn.dataset.minReviews, keyword_match: bulkRankBtn.dataset.keywordMatch, domain: bulkRankBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -1029,7 +1032,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             var data = new URLSearchParams({
                 action: 'backfill_offices', niche: backfillBtn.dataset.niche, state: backfillBtn.dataset.state,
                 status: backfillBtn.dataset.status, is_wordpress: backfillBtn.dataset.isWordpress,
-                min_dr: backfillBtn.dataset.minDr, keyword_match: backfillBtn.dataset.keywordMatch, domain: backfillBtn.dataset.domain, csrf_token: csrfToken
+                min_dr: backfillBtn.dataset.minDr, min_reviews: backfillBtn.dataset.minReviews, keyword_match: backfillBtn.dataset.keywordMatch, domain: backfillBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
@@ -1057,7 +1060,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 action: 'verify_keyword', phrase: phrase,
                 niche: verifyBtn.dataset.niche, state: verifyBtn.dataset.state,
                 status: verifyBtn.dataset.status, is_wordpress: verifyBtn.dataset.isWordpress,
-                min_dr: verifyBtn.dataset.minDr, keyword_match: verifyBtn.dataset.keywordMatch, domain: verifyBtn.dataset.domain, csrf_token: csrfToken
+                min_dr: verifyBtn.dataset.minDr, min_reviews: verifyBtn.dataset.minReviews, keyword_match: verifyBtn.dataset.keywordMatch, domain: verifyBtn.dataset.domain, csrf_token: csrfToken
             });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
