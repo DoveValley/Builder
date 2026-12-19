@@ -280,27 +280,44 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     <?php if ($filters['niche'] !== ''): ?>
         <?php
         $coverage = sales_niche_state_coverage($filters['niche']);
+        $lastSearch = sales_niche_state_last_search($filters['niche']);
         $coveredAbbrevs = array_keys($coverage);
         sort($coveredAbbrevs);
         $notCovered = array_diff(array_keys($states), $coveredAbbrevs);
         sort($notCovered);
         ?>
-        <p style="font-size:.82rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
+        <div style="font-size:.82rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
             <strong>State coverage for <?= h(sales_category_label($filters['niche'])) ?>:</strong>
             <?php if ($coveredAbbrevs): ?>
-                searched <?= count($coveredAbbrevs) ?> of <?= count($states) ?> states —
-                <?= h(implode(', ', array_map(function ($ss) use ($coverage) {
-                    $c = $coverage[$ss];
-                    return $ss . ' (' . $c['count'] . ': ' . $c['wp_yes'] . ' WP, ' . $c['wp_no'] . ' non-WP'
-                        . ($c['wp_unknown'] ? ', ' . $c['wp_unknown'] . ' unknown' : '') . ')';
-                }, $coveredAbbrevs))) ?>.
+                searched <?= count($coveredAbbrevs) ?> of <?= count($states) ?> states.
+                <ul style="margin:4px 0;padding-left:20px;">
+                    <?php foreach ($coveredAbbrevs as $ss): ?>
+                        <?php $c = $coverage[$ss]; $ls = $lastSearch[$ss] ?? null; ?>
+                        <li>
+                            <strong><?= h($ss) ?></strong> — <?= (int) $c['count'] ?> leads
+                            (<?= (int) $c['wp_yes'] ?> WP, <?= (int) $c['wp_no'] ?> non-WP<?php if ($c['wp_unknown']): ?>, <?= (int) $c['wp_unknown'] ?> unknown<?php endif; ?>)
+                            <?php if ($ls): ?>
+                                <br><span style="font-size:.76rem;">
+                                    last search: <?= h(substr($ls['started_at'], 0, 10)) ?> —
+                                    <?= (int) $ls['cities_total'] ?> cities,
+                                    <?= $ls['domain_contains'] !== '' ? 'domain contains "' . h($ls['domain_contains']) . '"' : 'no domain filter' ?>,
+                                    <?= $ls['domain_rank_enabled'] ? 'Ahrefs DR on' : 'Ahrefs DR off' ?>,
+                                    $<?= number_format($ls['cost_dataforseo_usd'], 2) ?> spent
+                                    <?php if ($ls['run_states_count'] > 1): ?>
+                                        (totals for that run, which also covered <?= (int) $ls['run_states_count'] - 1 ?> other state<?= $ls['run_states_count'] > 2 ? 's' : '' ?>)
+                                    <?php endif; ?>
+                                </span>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
             <?php else: ?>
                 not searched anywhere yet.
             <?php endif; ?>
             <?php if ($notCovered): ?>
-                <br>Not yet searched: <?= h(implode(', ', $notCovered)) ?>.
+                Not yet searched: <?= h(implode(', ', $notCovered)) ?>.
             <?php endif; ?>
-        </p>
+        </div>
     <?php endif; ?>
     <form class="sales-filters" method="get">
         <select name="niche" onchange="this.form.submit()">

@@ -79,7 +79,7 @@ $costUsd = 0.0; $costAhrefsUnits = 0; // running REAL totals, not the pre-launch
  * reads as "stuck" even though it's working — this is what makes that visible.
  */
 $writeStatus = function (string $state, int $citiesDone, int $citiesTotal, int $foundNew, int $skippedKnown, int $errors, array $detail = []) use (
-    $statusFile, $runId, $startedAt, $niche, $states, &$results, &$costUsd, &$costAhrefsUnits
+    $statusFile, $runId, $startedAt, $niche, $states, $businessesPerCity, $domainContains, $domainRankEnabled, &$results, &$costUsd, &$costAhrefsUnits
 ) {
     $payload = array_merge([
         'run_id'                   => $runId,
@@ -91,6 +91,12 @@ $writeStatus = function (string $state, int $citiesDone, int $citiesTotal, int $
         'finished_at'               => $state === 'running' ? null : gmdate('c'),
         'niche'                     => $niche,
         'states'                    => $states,
+        // Search characteristics, set once at launch — "what was this run actually
+        // searching for" (admin/sales.php's per-state coverage line reads these back),
+        // not progress fields, so they don't change call to call.
+        'businesses_per_city'       => $businessesPerCity,
+        'domain_contains'           => $domainContains,
+        'domain_rank_enabled'       => $domainRankEnabled,
         'cities_done'               => $citiesDone,
         'cities_total'              => $citiesTotal,
         'done'                      => $citiesDone,   // same field names the shared progress-poll pattern expects

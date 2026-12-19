@@ -1100,6 +1100,47 @@ function sales_job_status(string $runId): ?array
 }
 
 /**
+ * For a given niche, the MOST RECENT discovery run that touched each state —
+ * "what did I last search here, with what settings" at a glance, not a full
+ * log of every run ever (that gets long fast once a niche has been searched
+ * a dozen times). Reads straight from the run-status JSON files already
+ * written by every search (no separate tracking table) — runs from before
+ * this field existed just show up with blank characteristics, which is
+ * correct, not a bug: that data was never recorded.
+ * @return array<string,array> keyed by state abbrev
+ */
+function sales_niche_state_last_search(string $niche): array
+{
+    if ($niche === '') return [];
+    $dir = sales_runs_dir() . '/runs';
+    if (!is_dir($dir)) return [];
+    $out = [];
+    foreach (glob($dir . '/*.json') ?: [] as $file) {
+        $run = json_decode((string) @file_get_contents($file), true);
+        if (!is_array($run)) continue;
+        if (($run['job_type'] ?? '') !== 'discovery') continue;
+        if ((string) ($run['niche'] ?? '') !== $niche) continue;
+        $startedAt = (string) ($run['started_at'] ?? '');
+        $runStates = (array) ($run['states'] ?? []);
+        foreach ($runStates as $ss) {
+            if (!isset($out[$ss]) || $startedAt > $out[$ss]['started_at']) {
+                $out[$ss] = [
+                    'started_at'          => $startedAt,
+                    'cities_total'        => (int) ($run['cities_total'] ?? 0),
+                    'businesses_per_city' => $run['businesses_per_city'] ?? null,
+                    'domain_contains'     => (string) ($run['domain_contains'] ?? ''),
+                    'domain_rank_enabled' => !empty($run['domain_rank_enabled']),
+                    'found_new'           => (int) ($run['found_new'] ?? 0),
+                    'cost_dataforseo_usd' => (float) ($run['cost_dataforseo_usd'] ?? 0),
+                    'run_states_count'    => count($runStates), // this run's totals span ALL these states, not just this one
+                ];
+            }
+        }
+    }
+    return $out;
+}
+
+/**
  * The run_id of whatever search is genuinely still running, or null — launching a
  * detached job has no connection to the browser tab that started it, so refreshing
  * admin/sales.php used to lose the live progress view even though the search itself
