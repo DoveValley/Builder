@@ -34,7 +34,12 @@ $filters = [
     'niche'         => trim((string) ($_GET['niche'] ?? '')),
     'state'         => trim((string) ($_GET['state'] ?? '')),
     'status'        => trim((string) ($_GET['status'] ?? '')),
-    'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
+    // Defaults to 'yes' on first load (no is_wordpress param at all) — only a
+    // WordPress lead can get the pluscities-delivery plugin, so that's the
+    // useful default view. Explicitly picking "WordPress: any" still works,
+    // since that submits is_wordpress='' which IS present in $_GET (just empty),
+    // not missing — the ?? only falls back to 'yes' when the key is absent.
+    'is_wordpress'  => array_key_exists('is_wordpress', $_GET) ? trim((string) $_GET['is_wordpress']) : 'yes',
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
     'min_reviews'   => trim((string) ($_GET['min_reviews'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
