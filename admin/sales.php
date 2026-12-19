@@ -283,7 +283,11 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <strong>State coverage for <?= h(sales_category_label($filters['niche'])) ?>:</strong>
             <?php if ($coveredAbbrevs): ?>
                 searched <?= count($coveredAbbrevs) ?> of <?= count($states) ?> states —
-                <?= h(implode(', ', array_map(fn($ss) => $ss . ' (' . $coverage[$ss]['count'] . ')', $coveredAbbrevs))) ?>.
+                <?= h(implode(', ', array_map(function ($ss) use ($coverage) {
+                    $c = $coverage[$ss];
+                    return $ss . ' (' . $c['count'] . ': ' . $c['wp_yes'] . ' WP, ' . $c['wp_no'] . ' non-WP'
+                        . ($c['wp_unknown'] ? ', ' . $c['wp_unknown'] . ' unknown' : '') . ')';
+                }, $coveredAbbrevs))) ?>.
             <?php else: ?>
                 not searched anywhere yet.
             <?php endif; ?>

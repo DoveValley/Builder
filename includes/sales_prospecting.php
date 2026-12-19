@@ -843,13 +843,26 @@ function sales_list_prospects(array $filters = []): array
 function sales_niche_state_coverage(string $niche): array
 {
     if ($niche === '') return [];
+    // is_wordpress broken out per state, not just a total — WordPress is the number
+    // that's actually actionable (only a WordPress lead can get the pluscities-delivery
+    // plugin), so "212 leads" alone hides whether a state is mostly unusable or not.
     $stmt = sales_db()->prepare(
-        'SELECT state, COUNT(*) AS cnt, MAX(found_at) AS last_found FROM sales_prospects WHERE niche = ? GROUP BY state'
+        "SELECT state, COUNT(*) AS cnt, MAX(found_at) AS last_found,
+                SUM(CASE WHEN is_wordpress = 'yes' THEN 1 ELSE 0 END) AS wp_yes,
+                SUM(CASE WHEN is_wordpress = 'no' THEN 1 ELSE 0 END) AS wp_no,
+                SUM(CASE WHEN is_wordpress = 'unknown' THEN 1 ELSE 0 END) AS wp_unknown
+         FROM sales_prospects WHERE niche = ? GROUP BY state"
     );
     $stmt->execute([$niche]);
     $out = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $out[$row['state']] = ['count' => (int) $row['cnt'], 'last_found_at' => $row['last_found']];
+        $out[$row['state']] = [
+            'count'         => (int) $row['cnt'],
+            'last_found_at' => $row['last_found'],
+            'wp_yes'        => (int) $row['wp_yes'],
+            'wp_no'         => (int) $row['wp_no'],
+            'wp_unknown'    => (int) $row['wp_unknown'],
+        ];
     }
     return $out;
 }
