@@ -833,6 +833,27 @@ function sales_list_prospects(array $filters = []): array
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/**
+ * Which states have ANY saved lead for a given niche, and when each was last
+ * found — answers "have I covered Texas for septic yet" at a glance. Deliberately
+ * just a read over sales_prospects, no separate tracking table: "searched" already
+ * means "has at least one saved lead here," which is the data that already exists.
+ * @return array<string,array{count:int,last_found_at:string}> keyed by state abbrev
+ */
+function sales_niche_state_coverage(string $niche): array
+{
+    if ($niche === '') return [];
+    $stmt = sales_db()->prepare(
+        'SELECT state, COUNT(*) AS cnt, MAX(found_at) AS last_found FROM sales_prospects WHERE niche = ? GROUP BY state'
+    );
+    $stmt->execute([$niche]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $out[$row['state']] = ['count' => (int) $row['cnt'], 'last_found_at' => $row['last_found']];
+    }
+    return $out;
+}
+
 /** Re-checks one already-saved lead in-request (no background job needed for a single domain). */
 function sales_refresh_prospect(int $id): bool
 {

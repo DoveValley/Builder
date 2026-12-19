@@ -271,6 +271,27 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 
 <div class="pc-card">
     <h3 style="margin-top:0;">Saved leads (<?= count($rows) ?>)</h3>
+    <?php if ($filters['niche'] !== ''): ?>
+        <?php
+        $coverage = sales_niche_state_coverage($filters['niche']);
+        $coveredAbbrevs = array_keys($coverage);
+        sort($coveredAbbrevs);
+        $notCovered = array_diff(array_keys($states), $coveredAbbrevs);
+        sort($notCovered);
+        ?>
+        <p style="font-size:.82rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
+            <strong>State coverage for <?= h(sales_category_label($filters['niche'])) ?>:</strong>
+            <?php if ($coveredAbbrevs): ?>
+                searched <?= count($coveredAbbrevs) ?> of <?= count($states) ?> states —
+                <?= h(implode(', ', array_map(fn($ss) => $ss . ' (' . $coverage[$ss]['count'] . ')', $coveredAbbrevs))) ?>.
+            <?php else: ?>
+                not searched anywhere yet.
+            <?php endif; ?>
+            <?php if ($notCovered): ?>
+                <br>Not yet searched: <?= h(implode(', ', $notCovered)) ?>.
+            <?php endif; ?>
+        </p>
+    <?php endif; ?>
     <form class="sales-filters" method="get">
         <select name="niche" onchange="this.form.submit()">
             <option value="">All categories</option>
