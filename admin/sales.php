@@ -262,7 +262,9 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     </div>
     <p id="sales-progress-cost" style="color:var(--pc-muted,#52607a);font-size:.82rem;"></p>
     <p id="sales-progress-eta" style="color:var(--pc-muted,#52607a);font-size:.82rem;"></p>
+    <div id="sales-progress-errors" style="display:none;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.82rem;color:#991b1b;"></div>
     <div id="sales-progress-results" style="font-size:.82rem;"></div>
+    <button type="button" id="sales-progress-dismiss" class="btn-sm-outline" style="display:none;margin-top:8px;">Dismiss and refresh</button>
 </div>
 
 <div class="pc-card">
@@ -814,7 +816,10 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     var progressActivityBar = document.getElementById('sales-progress-activity-bar-fill');
     var progressCost = document.getElementById('sales-progress-cost');
     var progressEta = document.getElementById('sales-progress-eta');
+    var progressErrors = document.getElementById('sales-progress-errors');
     var progressResults = document.getElementById('sales-progress-results');
+    var progressDismiss = document.getElementById('sales-progress-dismiss');
+    progressDismiss.addEventListener('click', function() { window.location.href = 'sales.php'; });
 
     // Elapsed-so-far / done-so-far, projected across what's left — the only honest
     // way to estimate this without a stored per-city timing history, and it gets more
@@ -903,10 +908,32 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         progressResults.innerHTML = (s.results || []).map(function(r) {
             return '<div>' + (r.city || '') + ', ' + (r.state || '') + ' — ' + (r.msg || r.status || '') + '</div>';
         }).join('');
+
+        // A run that fails for the same reason over and over (a bad API key, an
+        // out-of-funds account) needs that reason stated plainly once, not buried
+        // as 100 identical lines in the rolling results list below.
+        if (s.error_summary && s.error_summary.length) {
+            progressErrors.style.display = 'block';
+            progressErrors.innerHTML = '<strong>' + (s.errors || 0) + ' error(s) — most common:</strong><br>'
+                + s.error_summary.map(function(e) {
+                    return (e.count > 1 ? e.count + 'x: ' : '') + e.msg;
+                }).join('<br>');
+        } else {
+            progressErrors.style.display = 'none';
+        }
+
         if (terminal[s.state]) {
             progressActivity.textContent = '';
             progressActivityBarWrap.style.display = 'none';
-            setTimeout(function() { window.location.href = 'sales.php'; }, 1500);
+            // A clean finish (no errors) still auto-returns to the normal page after a
+            // moment — nothing to read. A run with errors stays on screen instead of
+            // redirecting after 1.5s, since that gave no real chance to read what went
+            // wrong before DataForSEO's "Payment Required" was still buried in results.
+            if (s.errors) {
+                progressDismiss.style.display = 'inline-block';
+            } else {
+                setTimeout(function() { window.location.href = 'sales.php'; }, 1500);
+            }
             return true;
         }
         return false;
@@ -956,6 +983,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         progressActivityBarWrap.style.display = 'none';
         progressCost.textContent = '';
         progressEta.textContent = '';
+        progressErrors.style.display = 'none';
+        progressDismiss.style.display = 'none';
         progressResults.innerHTML = '';
 
         var data = new URLSearchParams(formData());

@@ -69,6 +69,10 @@ $statusFile = $runsDir . $runId . '.json';
 $startedAt  = gmdate('c');
 
 $results = []; // rolling window only, capped below — the real list lives in sales.db
+$errorCounts = []; // EVERY distinct failure message ever seen this run, not just the last 30 —
+                    // a run that fails for the same reason on every city (e.g. "HTTP 402: Payment
+                    // Required") needs that reason visible as one clear line, not buried 100 times
+                    // deep in a rolling window that scrolled past it long ago.
 $costUsd = 0.0; $costAhrefsUnits = 0; // running REAL totals, not the pre-launch estimate — mirrored into sales_cost_log too
 /**
  * $detail carries WITHIN-city / within-phase progress — which city is active right
@@ -79,8 +83,14 @@ $costUsd = 0.0; $costAhrefsUnits = 0; // running REAL totals, not the pre-launch
  * reads as "stuck" even though it's working — this is what makes that visible.
  */
 $writeStatus = function (string $state, int $citiesDone, int $citiesTotal, int $foundNew, int $skippedKnown, int $errors, array $detail = []) use (
-    $statusFile, $runId, $startedAt, $niche, $states, $businessesPerCity, $domainContains, $domainRankEnabled, &$results, &$costUsd, &$costAhrefsUnits
+    $statusFile, $runId, $startedAt, $niche, $states, $businessesPerCity, $domainContains, $domainRankEnabled, &$results, &$errorCounts, &$costUsd, &$costAhrefsUnits
 ) {
+    $errorSummary = $errorCounts;
+    arsort($errorSummary);
+    $errorSummaryOut = [];
+    foreach (array_slice($errorSummary, 0, 5, true) as $msg => $count) {
+        $errorSummaryOut[] = ['msg' => $msg, 'count' => $count];
+    }
     $payload = array_merge([
         'run_id'                   => $runId,
         'job_type'                  => 'discovery', // tells the shared progress banner which label set to use
@@ -104,6 +114,7 @@ $writeStatus = function (string $state, int $citiesDone, int $citiesTotal, int $
         'found_new'                 => $foundNew,
         'skipped_known'             => $skippedKnown,
         'errors'                    => $errors,
+        'error_summary'             => $errorSummaryOut, // top 5 distinct failure messages, most frequent first
         'phase'                     => 'searching',   // searching | checking_businesses | looking_up_rank
         'current_city'              => null,
         'city_businesses_found'     => null,
@@ -160,6 +171,7 @@ foreach ($cities as $city) {
     sales_log_cost($runId, 'dataforseo', $isCategory ? 'business_search' : 'maps_search', $search['cost'], 'usd');
     if (!$search['ok']) {
         $errors++;
+        $errorCounts[$search['msg']] = ($errorCounts[$search['msg']] ?? 0) + 1;
         $results[] = ['city' => $city['city'], 'state' => $city['ss'], 'status' => 'failed', 'msg' => $search['msg']];
         $citiesDone++;
         $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors);
