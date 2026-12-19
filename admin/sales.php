@@ -250,6 +250,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         <div class="pc-bulk-bar-fill" id="sales-progress-activity-bar-fill" style="width:0%;background:var(--pc-navy-2,#12264A);"></div>
     </div>
     <p id="sales-progress-cost" style="color:var(--pc-muted,#52607a);font-size:.82rem;"></p>
+    <p id="sales-progress-eta" style="color:var(--pc-muted,#52607a);font-size:.82rem;"></p>
     <div id="sales-progress-results" style="font-size:.82rem;"></div>
 </div>
 
@@ -782,7 +783,29 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     var progressActivityBarWrap = document.getElementById('sales-progress-activity-bar-wrap');
     var progressActivityBar = document.getElementById('sales-progress-activity-bar-fill');
     var progressCost = document.getElementById('sales-progress-cost');
+    var progressEta = document.getElementById('sales-progress-eta');
     var progressResults = document.getElementById('sales-progress-results');
+
+    // Elapsed-so-far / done-so-far, projected across what's left — the only honest
+    // way to estimate this without a stored per-city timing history, and it gets more
+    // accurate as the run progresses (early estimates off a handful of cities are
+    // rough on purpose, not hidden, via the "still estimating" wording below).
+    function formatDuration(seconds) {
+        if (seconds < 60) return Math.round(seconds) + 's';
+        var mins = Math.round(seconds / 60);
+        if (mins < 60) return mins + ' min';
+        var hrs = Math.floor(mins / 60), remMins = mins % 60;
+        return hrs + 'h ' + remMins + 'm';
+    }
+    function renderEta(s) {
+        if (!s.started_at || !s.done || !s.total || s.done >= s.total) { progressEta.textContent = ''; return; }
+        var elapsedMs = Date.now() - new Date(s.started_at).getTime();
+        if (elapsedMs <= 0) { progressEta.textContent = ''; return; }
+        var secPerCity = (elapsedMs / 1000) / s.done;
+        var remainingSec = secPerCity * (s.total - s.done);
+        var prefix = s.done < 5 ? 'Still estimating — roughly ' : 'About ';
+        progressEta.textContent = prefix + formatDuration(remainingSec) + ' remaining, at the current pace.';
+    }
     var terminal = {done: true, failed: true, stale: true};
 
     function renderProgress(s) {
@@ -846,6 +869,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         } else if (s.cost_ahrefs_units) {
             progressCost.textContent = 'Real cost so far: ' + s.cost_ahrefs_units + ' Ahrefs units';
         }
+        renderEta(s);
         progressResults.innerHTML = (s.results || []).map(function(r) {
             return '<div>' + (r.city || '') + ', ' + (r.state || '') + ' — ' + (r.msg || r.status || '') + '</div>';
         }).join('');
@@ -901,6 +925,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         progressActivity.textContent = '';
         progressActivityBarWrap.style.display = 'none';
         progressCost.textContent = '';
+        progressEta.textContent = '';
         progressResults.innerHTML = '';
 
         var data = new URLSearchParams(formData());
