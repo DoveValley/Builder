@@ -22,10 +22,41 @@ require_once __DIR__ . '/../admin/infra/lib/http.php'; // infra_http() — share
 
 const CTM_API_BASE = 'https://api.calltrackingmetrics.com/api/v1';
 
-function ctm_configured(): bool
+function ctm_configured(string $accountId = ''): bool
 {
-    return defined('CTM_ACCESS_KEY') && trim((string) CTM_ACCESS_KEY) !== ''
-        && defined('CTM_SECRET_KEY') && trim((string) CTM_SECRET_KEY) !== '';
+    $creds = ctm_credentials_for_account($accountId);
+    return $creds['key'] !== '' && $creds['secret'] !== '';
+}
+
+/**
+ * Most sub-accounts (151459, "Gorilla Power") are reachable through the one
+ * agency-wide key in config.php. Some sub-accounts turn out to need their own
+ * separate login's key instead — confirmed 2026-12-19 when 312003 came back
+ * "Access denied" under the agency key despite the agency key being able to
+ * list its own accounts fine; GET /accounts.json showed 312003 isn't even in
+ * that key's visible account list, not just missing a permission bit. Per-
+ * account override files (`.ctm_key_{accountId}` / `.ctm_secret_{accountId}`,
+ * same chmod 600 + gitignored treatment as the default pair) let a specific
+ * sub-account's own key take over without touching the default.
+ */
+function ctm_credentials_for_account(string $accountId = ''): array
+{
+    if ($accountId !== '') {
+        $root = dirname(__DIR__);
+        $keyFile = $root . '/.ctm_key_' . $accountId;
+        $secretFile = $root . '/.ctm_secret_' . $accountId;
+        if (is_file($keyFile) && is_file($secretFile)) {
+            $key = trim((string) file_get_contents($keyFile));
+            $secret = trim((string) file_get_contents($secretFile));
+            if ($key !== '' && $secret !== '') {
+                return ['key' => $key, 'secret' => $secret];
+            }
+        }
+    }
+    return [
+        'key'    => defined('CTM_ACCESS_KEY') ? trim((string) CTM_ACCESS_KEY) : '',
+        'secret' => defined('CTM_SECRET_KEY') ? trim((string) CTM_SECRET_KEY) : '',
+    ];
 }
 
 /**
@@ -57,35 +88,42 @@ function ctm_build_label(string $nicheCode, int $batchSeq, int $rowNum, string $
  * for weeks, but nothing here persists it past one request, on purpose: keeping
  * this isolated tool's on-disk footprint to just the two credential files.
  */
-function ctm_auth_token(): array
+function ctm_auth_token(string $accountId = ''): array
 {
-    static $cached = null;
-    if ($cached !== null) return $cached;
+    static $cached = [];
+    $cacheKey = $accountId;
+    if (isset($cached[$cacheKey])) return $cached[$cacheKey];
 
-    if (!ctm_configured()) {
-        return $cached = ['ok' => false, 'error' => 'CTM_ACCESS_KEY/CTM_SECRET_KEY are not configured in config.php.'];
+    $creds = ctm_credentials_for_account($accountId);
+    if ($creds['key'] === '' || $creds['secret'] === '') {
+        return $cached[$cacheKey] = ['ok' => false, 'error' => 'CTM_ACCESS_KEY/CTM_SECRET_KEY are not configured in config.php.'];
     }
 
     $r = infra_http('POST', CTM_API_BASE . '/authentication.json', [
         'headers' => ['Accept: application/json'],
-        'body'    => http_build_query(['token' => CTM_ACCESS_KEY, 'secret' => CTM_SECRET_KEY]),
+        'body'    => http_build_query(['token' => $creds['key'], 'secret' => $creds['secret']]),
         'timeout' => 20,
     ]);
     if ($r['code'] < 200 || $r['code'] >= 300 || !is_array($r['json']) || empty($r['json']['success'])) {
         $msg = is_array($r['json']) ? json_encode($r['json']) : ($r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['code']));
-        return $cached = ['ok' => false, 'error' => "Authentication failed: {$msg}"];
+        return $cached[$cacheKey] = ['ok' => false, 'error' => "Authentication failed: {$msg}"];
     }
-    return $cached = [
+    return $cached[$cacheKey] = [
         'ok'               => true,
         'token'            => $r['json']['token'],
         'first_account_id' => $r['json']['first_account']['id'] ?? null,
     ];
 }
 
-/** Every CTM call goes through this one — one place to fix auth/parsing/errors. */
-function ctm_request(string $method, string $path, array $query = [], ?array $body = null): array
+/**
+ * Every CTM call goes through this one — one place to fix auth/parsing/errors.
+ * $accountId selects which credential pair to authenticate with (see
+ * ctm_credentials_for_account()) — it does NOT change the URL, every caller
+ * already bakes its own account id into $path.
+ */
+function ctm_request(string $method, string $path, array $query = [], ?array $body = null, string $accountId = ''): array
 {
-    $auth = ctm_auth_token();
+    $auth = ctm_auth_token($accountId);
     if (!$auth['ok']) return ['ok' => false, 'error' => $auth['error']];
 
     $query['auth_token'] = $auth['token'];
@@ -112,7 +150,7 @@ function ctm_search_numbers(string $accountId, string $areaCode): array
         'country'  => 'US',
         'searchby' => 'area',
         'areacode' => $areaCode,
-    ]);
+    ], null, $accountId);
     if (!$r['ok']) return $r;
     return ['ok' => true, 'numbers' => $r['data']['numbers'] ?? []];
 }
@@ -208,7 +246,7 @@ function ctm_number_pattern_score(string $phoneE164): int
 /** Buy one specific number (E.164) under a sub-account. */
 function ctm_buy_number(string $accountId, string $phoneNumberE164): array
 {
-    $r = ctm_request('POST', "/accounts/{$accountId}/numbers", [], ['phone_number' => $phoneNumberE164]);
+    $r = ctm_request('POST', "/accounts/{$accountId}/numbers", [], ['phone_number' => $phoneNumberE164], $accountId);
     if (!$r['ok']) return $r;
     $num = $r['data']['number'] ?? null;
     if (!$num) return ['ok' => false, 'error' => 'Purchase call succeeded but returned no number object.'];
@@ -226,16 +264,16 @@ function ctm_buy_number(string $accountId, string $phoneNumberE164): array
  */
 function ctm_set_number_name(string $accountId, string $numberId, string $name): array
 {
-    $r = ctm_request('POST', "/accounts/{$accountId}/numbers/{$numberId}/update_number", [], ['name' => $name]);
+    $r = ctm_request('POST', "/accounts/{$accountId}/numbers/{$numberId}/update_number", [], ['name' => $name], $accountId);
     if (!$r['ok']) {
-        $r = ctm_request('PUT', "/accounts/{$accountId}/numbers/{$numberId}.json", [], ['number' => ['name' => $name]]);
+        $r = ctm_request('PUT', "/accounts/{$accountId}/numbers/{$numberId}.json", [], ['number' => ['name' => $name]], $accountId);
     }
     return $r;
 }
 
 function ctm_get_number(string $accountId, string $numberId): array
 {
-    return ctm_request('GET', "/accounts/{$accountId}/numbers/{$numberId}.json");
+    return ctm_request('GET', "/accounts/{$accountId}/numbers/{$numberId}.json", [], null, $accountId);
 }
 
 /**
@@ -260,7 +298,7 @@ function ctm_list_calls(string $accountId, string $startDate, string $endDate, i
 {
     $r = ctm_request('GET', "/accounts/{$accountId}/calls.json", [
         'start_date' => $startDate, 'end_date' => $endDate, 'page' => $page, 'per_page' => $perPage,
-    ]);
+    ], null, $accountId);
     if (!$r['ok']) return $r;
     return [
         'ok'            => true,
@@ -273,7 +311,7 @@ function ctm_list_calls(string $accountId, string $startDate, string $endDate, i
 /** One page of every number owned under a sub-account — used to find a number's id when only its phone value is known (purchase doesn't get re-fetched by phone alone anywhere else). */
 function ctm_list_numbers(string $accountId, int $page = 1): array
 {
-    $r = ctm_request('GET', "/accounts/{$accountId}/numbers.json", ['page' => $page]);
+    $r = ctm_request('GET', "/accounts/{$accountId}/numbers.json", ['page' => $page], null, $accountId);
     if (!$r['ok']) return $r;
     return [
         'ok'           => true,
@@ -285,7 +323,7 @@ function ctm_list_numbers(string $accountId, int $page = 1): array
 /** Release (permanently give up) a purchased number — the counterpart to ctm_buy_number(). Irreversible: CTM does not guarantee you can reclaim the same number later. */
 function ctm_release_number(string $accountId, string $numberId): array
 {
-    $r = ctm_request('DELETE', "/accounts/{$accountId}/numbers/{$numberId}.json");
+    $r = ctm_request('DELETE', "/accounts/{$accountId}/numbers/{$numberId}.json", [], null, $accountId);
     if (!$r['ok']) return $r;
     return ['ok' => true, 'released' => $r['data']['released'] ?? true];
 }
@@ -575,7 +613,14 @@ function ctm_combine_phone_area(string $phone, string $areaCode): string
 function ctm_number_by_phone(string $accountId, string $phone): array
 {
     $digits = preg_replace('/\D/', '', $phone);
-    $r = ctm_request('GET', "/accounts/{$accountId}/numbers.json", ['number' => $digits, 'per_page' => 1]);
+    // CTM's search normalizer rejects a bare 10-digit number on some accounts
+    // ("could not normalize the given number") but accepts the same number
+    // with the NANP country-code digit — confirmed live against account
+    // 312003, 2026-12-19, while 151459's own numbers happened to always
+    // already carry one some other way. Always supplying 11 digits makes
+    // this account-agnostic instead of relying on that coincidence.
+    $queryDigits = (strlen($digits) === 10) ? '1' . $digits : $digits;
+    $r = ctm_request('GET', "/accounts/{$accountId}/numbers.json", ['number' => $queryDigits, 'per_page' => 1], null, $accountId);
     if (!$r['ok']) return ['ok' => false, 'error' => $r['error']];
     $num = $r['data']['numbers'][0] ?? null;
     if (!$num) return ['ok' => false, 'error' => "CTM has no tracking number matching {$phone} under account {$accountId}."];
@@ -597,7 +642,7 @@ function ctm_number_by_phone(string $accountId, string $phone): array
 
 function ctm_add_receiving_number(string $accountId, string $numberId, string $destinationE164): array
 {
-    $r = ctm_request('POST', "/accounts/{$accountId}/numbers/{$numberId}/receiving_numbers.json", [], ['number' => $destinationE164]);
+    $r = ctm_request('POST', "/accounts/{$accountId}/numbers/{$numberId}/receiving_numbers.json", [], ['number' => $destinationE164], $accountId);
     if (!$r['ok']) return ['ok' => false, 'error' => $r['error']];
     $rpn = $r['data']['receiving_number'] ?? null;
     if (!$rpn || empty($rpn['id'])) return ['ok' => false, 'error' => 'CTM accepted the request but returned no receiving-number id.'];
@@ -607,7 +652,7 @@ function ctm_add_receiving_number(string $accountId, string $numberId, string $d
 /** Account-level, not nested under the number — see this section's docblock. */
 function ctm_remove_receiving_number(string $accountId, string $receivingNumberId): array
 {
-    return ctm_request('DELETE', "/accounts/{$accountId}/receiving_numbers/{$receivingNumberId}.json");
+    return ctm_request('DELETE', "/accounts/{$accountId}/receiving_numbers/{$receivingNumberId}.json", [], null, $accountId);
 }
 
 /**

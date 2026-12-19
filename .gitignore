@@ -185,6 +185,8 @@ __pycache__/
 # CallTrackingMetrics agency API credentials (secret — never commit)
 .ctm_key
 .ctm_secret
+.ctm_key_*
+.ctm_secret_*
 
 # Stripe API keys (secret key — never commit; publishable key isn't secret
 # but kept alongside it for consistency)
