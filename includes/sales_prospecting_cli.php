@@ -185,6 +185,10 @@ foreach ($cities as $city) {
         'city_businesses_found' => $itemsTotal, 'city_businesses_checked' => 0,
     ]);
 
+    // Cheap, no-network filtering first — collects only the businesses that
+    // actually need a real site check into $candidates, same skip rules as
+    // before (no website / domain-contains mismatch / already-known domain).
+    $candidates = [];
     foreach ($search['items'] as $item) {
         $website = (string) ($item['url'] ?? '');
         if ($website === '') { $itemsChecked++; continue; } // no website at all — nothing to evaluate, not saved
@@ -204,31 +208,42 @@ foreach ($cities as $city) {
             continue; // skip-known-domains, by design
         }
 
-        $homepage = sales_fetch_homepage($website); // one fetch, shared by the WordPress check and the office-city detector
-        $isWp = sales_check_wordpress($website, $homepage);
-        $sitemapCount = sales_count_sitemap_urls($domain);
-        // Office-city detection is WordPress-only, by request — non-WP leads aren't
-        // actionable via the pluscities-delivery WP plugin anyway, so detecting their
-        // office location is wasted parsing on a lead that isn't in scope yet.
-        $officeCities = $isWp === 'yes' ? sales_detect_office_cities($homepage) : [];
-        $inserted = sales_insert_prospect([
-            'domain'               => $domain,
-            'website_url'          => $website,
-            'business_name'        => (string) ($item['title'] ?? ''),
-            'phone'                => (string) ($item['phone'] ?? ''),
-            'niche'                => $niche,
-            'niche_keyword'        => $nicheKeyword,
-            'city'                 => $city['city'],
-            'state'                => $city['ss'],
-            'google_rating'        => $item['rating']['value'] ?? null,
-            'google_review_count'  => $item['rating']['votes_count'] ?? null,
-            'is_wordpress'         => $isWp,
-            'sitemap_url_count'    => $sitemapCount,
-            'office_cities'        => $officeCities,
-            'found_run_id'         => $runId,
-        ]);
-        if ($inserted) { $cityFoundNew++; $foundNew++; $newDomainsThisRun[] = $domain; }
-        $itemsChecked++;
+        $candidates[] = ['item' => $item, 'domain' => $domain, 'website' => $website];
+    }
+    $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors, [
+        'phase' => 'checking_businesses', 'current_city' => $cityLabel,
+        'city_businesses_found' => $itemsTotal, 'city_businesses_checked' => $itemsChecked,
+    ]);
+
+    // The real homepage/WordPress/sitemap fetches, overlapped SALES_SITE_CHECK_CONCURRENCY
+    // at a time instead of one full serial timeout-chain per business — see
+    // sales_check_businesses_concurrent()'s own docblock for why. Chunked (rather
+    // than one giant batch for the whole city) so the progress banner still
+    // updates every chunk instead of going silent until the whole city is done.
+    foreach (array_chunk($candidates, SALES_SITE_CHECK_CONCURRENCY) as $chunk) {
+        $checks = sales_check_businesses_concurrent($chunk);
+        foreach ($chunk as $ci => $cand) {
+            $check = $checks[$ci];
+            $item = $cand['item'];
+            $inserted = sales_insert_prospect([
+                'domain'               => $cand['domain'],
+                'website_url'          => $cand['website'],
+                'business_name'        => (string) ($item['title'] ?? ''),
+                'phone'                => (string) ($item['phone'] ?? ''),
+                'niche'                => $niche,
+                'niche_keyword'        => $nicheKeyword,
+                'city'                 => $city['city'],
+                'state'                => $city['ss'],
+                'google_rating'        => $item['rating']['value'] ?? null,
+                'google_review_count'  => $item['rating']['votes_count'] ?? null,
+                'is_wordpress'         => $check['is_wordpress'],
+                'sitemap_url_count'    => $check['sitemap_url_count'],
+                'office_cities'        => $check['office_cities'],
+                'found_run_id'         => $runId,
+            ]);
+            if ($inserted) { $cityFoundNew++; $foundNew++; $newDomainsThisRun[] = $cand['domain']; }
+            $itemsChecked++;
+        }
         $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors, [
             'phase' => 'checking_businesses', 'current_city' => $cityLabel,
             'city_businesses_found' => $itemsTotal, 'city_businesses_checked' => $itemsChecked,

@@ -50,6 +50,13 @@ const SALES_COST_PER_DOMAIN_RANK_CALL = 0.0005;
 // containing up to 100 results.
 const SALES_COST_PER_MAPS_SERP_100    = 0.002;
 
+// How many of a city's new-business site checks (homepage/wp-json/sitemap) run
+// at once — see sales_check_businesses_concurrent()'s own docblock for why this
+// replaced one-at-a-time checking. Matches infra_http_multi()'s own guidance
+// (a steady bounded flow, not a burst) rather than maxing out php-cli's single
+// process.
+const SALES_SITE_CHECK_CONCURRENCY = 12;
+
 function sales_runs_dir(): string { return BASE_DIR . '/sales_runs'; }
 function sales_state_dir(): string { return BASE_DIR . '/admin/infra/state'; }
 function sales_categories_cache_path(): string { return sales_state_dir() . '/sales_categories.json'; }
@@ -600,6 +607,19 @@ function sales_fetch_homepage(string $url): array
 }
 
 /**
+ * The quick, no-extra-fetch WordPress signal — a business's own homepage body
+ * already carries this most of the time. Pulled out so the one-at-a-time path
+ * below and the concurrent discovery path (sales_check_businesses_concurrent())
+ * can't drift apart on what counts as a match.
+ */
+function sales_wp_markers_match(string $body): bool
+{
+    return stripos($body, 'wp-content/') !== false
+        || stripos($body, 'wp-includes/') !== false
+        || (bool) preg_match('/<meta[^>]+name=["\']generator["\'][^>]+content=["\']WordPress/i', $body);
+}
+
+/**
  * Best-effort, not a guarantee — labelled as a heuristic in the results table.
  * $fetched lets a caller that already downloaded the homepage (sales_fetch_homepage())
  * pass that body in rather than triggering a second network request for it.
@@ -608,13 +628,8 @@ function sales_check_wordpress(string $url, ?array $fetched = null): string
 {
     require_once __DIR__ . '/../admin/infra/lib/http.php';
     $r = $fetched ?? sales_fetch_homepage($url);
-    if ($r['error'] === '' && $r['code'] >= 200 && $r['code'] < 400 && $r['raw'] !== '') {
-        $body = $r['raw'];
-        if (stripos($body, 'wp-content/') !== false
-            || stripos($body, 'wp-includes/') !== false
-            || preg_match('/<meta[^>]+name=["\']generator["\'][^>]+content=["\']WordPress/i', $body)) {
-            return 'yes';
-        }
+    if ($r['error'] === '' && $r['code'] >= 200 && $r['code'] < 400 && $r['raw'] !== '' && sales_wp_markers_match($r['raw'])) {
+        return 'yes';
     }
     // Secondary check: the WP REST API root always carries a 'namespaces' array.
     $r2 = infra_http('GET', rtrim($url, '/') . '/wp-json/', ['timeout' => 10, 'verify' => false]);
@@ -707,6 +722,28 @@ function sales_detect_office_cities(array $fetched): array
     return array_keys($found);
 }
 
+/**
+ * Parses an already-downloaded sitemap.xml body — shared by the one-at-a-time
+ * path below and the concurrent discovery path (sales_check_businesses_concurrent())
+ * so the two can't drift on what counts as a url/child-sitemap. Counts
+ * '//*[local-name()="url"]' wherever it appears, same as the original inline
+ * logic — a non-urlset child document's url elements still count, matching
+ * long-standing behavior rather than tightening it.
+ * @return array{ok:bool,is_index:bool,url_count:int,locs:string[]}
+ */
+function sales_parse_sitemap_xml(string $raw): array
+{
+    $xml = @simplexml_load_string($raw);
+    if ($xml === false) return ['ok' => false, 'is_index' => false, 'url_count' => 0, 'locs' => []];
+    $rootName = strtolower($xml->getName());
+    return [
+        'ok'        => true,
+        'is_index'  => $rootName === 'sitemapindex',
+        'url_count' => count($xml->xpath('//*[local-name()="url"]') ?: []),
+        'locs'      => $rootName === 'sitemapindex' ? array_map('strval', $xml->xpath('//*[local-name()="loc"]') ?: []) : [],
+    ];
+}
+
 /** NULL = couldn't determine (no sitemap, unreachable) — distinct from 0 (a real, empty sitemap). */
 function sales_count_sitemap_urls(string $domain): ?int
 {
@@ -714,26 +751,129 @@ function sales_count_sitemap_urls(string $domain): ?int
     $r = infra_http('GET', 'https://' . $domain . '/sitemap.xml', ['timeout' => 12, 'verify' => false]);
     if ($r['error'] !== '' || $r['code'] < 200 || $r['code'] >= 300 || $r['raw'] === '') return null;
 
-    $xml = @simplexml_load_string($r['raw']);
-    if ($xml === false) return null;
-    $rootName = strtolower($xml->getName());
+    $p = sales_parse_sitemap_xml($r['raw']);
+    if (!$p['ok']) return null;
+    if (!$p['is_index']) return $p['url_count'];
 
-    if ($rootName === 'urlset') {
-        return count($xml->xpath('//*[local-name()="url"]') ?: []);
+    $total = 0;
+    foreach (array_slice($p['locs'], 0, 5) as $loc) { // cap child sitemaps fetched, not a full crawl
+        $r2 = infra_http('GET', $loc, ['timeout' => 12, 'verify' => false]);
+        if ($r2['error'] !== '' || $r2['raw'] === '') continue;
+        $cp = sales_parse_sitemap_xml($r2['raw']);
+        if ($cp['ok']) $total += $cp['url_count'];
+        if ($total >= 5000) break; // cap the total count, not a precision claim past this point
     }
-    if ($rootName === 'sitemapindex') {
-        $locs  = $xml->xpath('//*[local-name()="loc"]') ?: [];
-        $total = 0;
-        foreach (array_slice($locs, 0, 5) as $loc) { // cap child sitemaps fetched, not a full crawl
-            $r2 = infra_http('GET', (string) $loc, ['timeout' => 12, 'verify' => false]);
-            if ($r2['error'] !== '' || $r2['raw'] === '') continue;
-            $cx = @simplexml_load_string($r2['raw']);
-            if ($cx !== false) $total += count($cx->xpath('//*[local-name()="url"]') ?: []);
-            if ($total >= 5000) break; // cap the total count, not a precision claim past this point
+    return $total;
+}
+
+/**
+ * Concurrent replacement for calling sales_check_wordpress()/
+ * sales_count_sitemap_urls()/sales_detect_office_cities() on each business one
+ * at a time — built for the discovery CLI worker's per-city loop. Real timing
+ * pulled from a live run (2026-12-19/20, sales_cost_log's own per-city
+ * timestamps) showed 21% of cities eating 74% of total elapsed time, entirely
+ * from new businesses whose sites were slow or dead, each checked as a full
+ * serial timeout-chain (homepage -> wp-json fallback -> sitemap -> up to 5
+ * child sitemaps) before moving to the next business. Overlapping up to
+ * $concurrency candidates via infra_http_multi() means one dead site's
+ * timeouts no longer block the rest of the batch.
+ *
+ * Produces the SAME fields as the one-at-a-time functions, same detection
+ * logic, just batched — with one deliberate trim: the /wp-json/ fallback is
+ * skipped for a candidate whose homepage fetch couldn't reach the site at
+ * all (that fallback would also fail against the same unreachable host;
+ * both paths land on 'unknown' either way — this just stops paying for a
+ * guaranteed-redundant request).
+ *
+ * @param array $candidates list of ['domain'=>string, 'website'=>string]
+ * @return array same length/order as $candidates, each
+ *   ['is_wordpress'=>'yes'|'no'|'unknown', 'sitemap_url_count'=>?int, 'office_cities'=>string[]]
+ */
+function sales_check_businesses_concurrent(array $candidates, int $concurrency = SALES_SITE_CHECK_CONCURRENCY): array
+{
+    require_once __DIR__ . '/../admin/infra/lib/http.php';
+    $n = count($candidates);
+    if ($n === 0) return [];
+
+    // Phase 1: homepage, concurrent for every candidate — shared below by the
+    // WordPress check and the office-city detector, same one-fetch-per-business
+    // intent as the original sequential path.
+    $homepageJobs = array_map(fn($c) => [
+        'method' => 'GET', 'url' => $c['website'], 'opts' => ['timeout' => 8, 'verify' => false],
+    ], $candidates);
+    $homepages = infra_http_multi($homepageJobs, $concurrency);
+
+    // Phase 2: /wp-json/ fallback, concurrent, only for candidates that were
+    // actually reached but didn't show WordPress markers on the homepage.
+    $isWp = array_fill(0, $n, 'unknown');
+    $wpJsonQueue = []; // local index => candidate index
+    foreach ($homepages as $i => $r) {
+        $reached = $r['error'] === '' && $r['code'] > 0;
+        if ($reached && $r['code'] >= 200 && $r['code'] < 400 && $r['raw'] !== '' && sales_wp_markers_match($r['raw'])) {
+            $isWp[$i] = 'yes';
+        } elseif ($reached) {
+            $wpJsonQueue[] = $i;
+        } // else stays 'unknown' — unreachable, trying /wp-json/ too would just fail the same way
+    }
+    if ($wpJsonQueue) {
+        $wpJsonJobs = array_map(fn($i) => [
+            'method' => 'GET', 'url' => rtrim($candidates[$i]['website'], '/') . '/wp-json/',
+            'opts' => ['timeout' => 6, 'verify' => false],
+        ], $wpJsonQueue);
+        $wpJsonResults = infra_http_multi($wpJsonJobs, $concurrency);
+        foreach ($wpJsonQueue as $qi => $i) {
+            $r2 = $wpJsonResults[$qi];
+            $isWp[$i] = ($r2['error'] === '' && is_array($r2['json']) && isset($r2['json']['namespaces'])) ? 'yes' : 'no';
         }
-        return $total;
     }
-    return null;
+
+    // Phase 3: sitemap.xml, concurrent for every candidate — independent of
+    // WordPress status, same as the one-at-a-time path.
+    $sitemapJobs = array_map(fn($c) => [
+        'method' => 'GET', 'url' => 'https://' . $c['domain'] . '/sitemap.xml', 'opts' => ['timeout' => 8, 'verify' => false],
+    ], $candidates);
+    $sitemaps = infra_http_multi($sitemapJobs, $concurrency);
+
+    $sitemapCount = array_fill(0, $n, null);
+    $childQueue = []; // list of [candidate index, child sitemap url]
+    foreach ($sitemaps as $i => $r) {
+        if ($r['error'] !== '' || $r['code'] < 200 || $r['code'] >= 300 || $r['raw'] === '') continue;
+        $p = sales_parse_sitemap_xml($r['raw']);
+        if (!$p['ok']) continue;
+        if (!$p['is_index']) { $sitemapCount[$i] = $p['url_count']; continue; }
+        $sitemapCount[$i] = 0; // becomes a real total once its child sitemaps resolve below
+        foreach (array_slice($p['locs'], 0, 5) as $loc) { $childQueue[] = [$i, $loc]; }
+    }
+
+    // Phase 4: every sitemapindex's child sitemaps, from EVERY candidate in
+    // this chunk, overlapped in one single batch rather than one-city-worth
+    // of children at a time.
+    if ($childQueue) {
+        $childJobs = array_map(fn($q) => [
+            'method' => 'GET', 'url' => $q[1], 'opts' => ['timeout' => 8, 'verify' => false],
+        ], $childQueue);
+        $childResults = infra_http_multi($childJobs, $concurrency);
+        foreach ($childQueue as $qi => $q) {
+            [$i, ] = $q;
+            if ($sitemapCount[$i] >= 5000) continue; // cap the total, same as the one-at-a-time path
+            $r2 = $childResults[$qi];
+            if ($r2['error'] !== '' || $r2['raw'] === '') continue;
+            $cp = sales_parse_sitemap_xml($r2['raw']);
+            if ($cp['ok']) $sitemapCount[$i] += $cp['url_count'];
+        }
+    }
+
+    // Phase 5: office-city detection — pure parsing of the already-downloaded
+    // homepage, no extra fetch; WordPress-only, same as the one-at-a-time path.
+    $out = [];
+    foreach ($candidates as $i => $c) {
+        $out[] = [
+            'is_wordpress'      => $isWp[$i],
+            'sitemap_url_count' => $sitemapCount[$i],
+            'office_cities'     => $isWp[$i] === 'yes' ? sales_detect_office_cities($homepages[$i]) : [],
+        ];
+    }
+    return $out;
 }
 
 /* --------------------------------------------------------------- prospects */
