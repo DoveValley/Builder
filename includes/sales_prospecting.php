@@ -40,15 +40,20 @@ const SALES_AHREFS_RATE_DELAY_US = 1100000; // ~1.1s between calls — Ahrefs' d
                                              // one target per request (no batching), stays safely under
                                              // the account's 60-requests/minute cap on a multi-domain run.
 
-// Placeholders — confirm the real per-call prices on your DataForSEO / Ahrefs
-// account's own pricing pages and adjust these two constants; shown in the
-// cost estimate as a low/high range, not billed from here.
+// Placeholder — confirm the real per-call price on your DataForSEO account's own
+// pricing page and adjust this constant; shown in the cost estimate as a low/high
+// range, not billed from here.
 const SALES_COST_PER_CITY_SEARCH      = 0.01;
-const SALES_COST_PER_DOMAIN_RANK_CALL = 0.0005;
-// Real, published price (not a placeholder like the two above) — confirmed on
+// Real, published price (not a placeholder like the one above) — confirmed on
 // DataForSEO's own serp/google/maps/live/advanced docs 2026-11-27: billed per SERP
 // containing up to 100 results.
 const SALES_COST_PER_MAPS_SERP_100    = 0.002;
+// Ahrefs bills domain-rating calls in its own API units, not dollars, and the
+// account has no stored $/unit rate anywhere in this codebase (see sales_db()'s
+// sales_cost_log table: every Ahrefs row logs unit='units', never 'usd'). This is
+// confirmed, not a placeholder — 1,111 of 1,119 logged domain-rating calls cost
+// exactly this many units apiece (x-api-units-cost-total header).
+const SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL = 50;
 
 // How many of a city's new-business site checks (homepage/wp-json/sitemap) run
 // at once — see sales_check_businesses_concurrent()'s own docblock for why this
@@ -1060,6 +1065,11 @@ function sales_refresh_prospect(int $id): bool
  * SALES_COST_PER_CITY_SEARCH regardless of how many results come back, while the
  * Maps SERP endpoint keyword-group mode uses (sales_dataforseo_maps_search()) bills
  * per 100 results — confirmed on DataForSEO's own docs 2026-11-27 ($0.002/100).
+ *
+ * Domain-rank lookups (Ahrefs) are reported separately in API units, not folded
+ * into cost_low/cost_high — Ahrefs bills in units with no known $/unit rate (see
+ * SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL), so adding a fake dollar figure to a
+ * real DataForSEO dollar estimate would understate the true cost silently.
  */
 function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domainRankEnabled, bool $isCategory = true): array
 {
@@ -1069,12 +1079,12 @@ function sales_cost_estimate(array $cities, int $businessesPerCity, bool $domain
     $costLow       = $isCategory
         ? $citiesTotal * SALES_COST_PER_CITY_SEARCH
         : $citiesTotal * ceil(min(700, $perCity) / 100) * SALES_COST_PER_MAPS_SERP_100;
-    $costHigh      = $costLow + ($domainRankEnabled ? $businessesEst * SALES_COST_PER_DOMAIN_RANK_CALL : 0);
     return [
-        'cities_total'   => $citiesTotal,
-        'businesses_est' => $businessesEst,
-        'cost_low'       => $costLow,
-        'cost_high'      => $costHigh,
+        'cities_total'        => $citiesTotal,
+        'businesses_est'      => $businessesEst,
+        'cost_low'            => $costLow,
+        'cost_high'           => $costLow,
+        'domain_rank_units'   => $domainRankEnabled ? $businessesEst * SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL : 0,
     ];
 }
 

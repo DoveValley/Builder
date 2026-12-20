@@ -368,11 +368,11 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
         <?php
         $missingRank = count(array_filter($rows, fn($r) => $r['domain_rank'] === null));
-        $rankCostEstimate = $missingRank * SALES_COST_PER_DOMAIN_RANK_CALL;
+        $rankUnitsEstimate = $missingRank * SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL;
         ?>
         <?php if ($missingRank > 0): ?>
             <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline"
-                data-missing="<?= (int) $missingRank ?>" data-cost="<?= h(number_format($rankCostEstimate, 2)) ?>"
+                data-missing="<?= (int) $missingRank ?>" data-units="<?= (int) $rankUnitsEstimate ?>"
                 data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
                 data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
                 data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
@@ -800,8 +800,10 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             data.append('csrf_token', csrfToken);
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { estimateEl.textContent = s.error; return; }
-                estimateEl.textContent = s.cities_total + ' cities, ~' + s.businesses_est + ' businesses — estimated cost $'
-                    + s.cost_low.toFixed(2) + ' to $' + s.cost_high.toFixed(2) + '.';
+                var text = s.cities_total + ' cities, ~' + s.businesses_est + ' businesses — estimated cost $'
+                    + s.cost_low.toFixed(2) + ' to $' + s.cost_high.toFixed(2);
+                if (s.domain_rank_units > 0) { text += ' + ' + s.domain_rank_units + ' Ahrefs API units (domain rank, no known $/unit rate)'; }
+                estimateEl.textContent = text + '.';
             }).catch(function() {});
         }, 400);
     }
@@ -1035,8 +1037,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
     if (bulkRankBtn) {
         bulkRankBtn.addEventListener('click', function() {
             var missing = bulkRankBtn.dataset.missing;
-            var cost = bulkRankBtn.dataset.cost;
-            if (!confirm('Look up domain rank for ' + missing + ' lead(s) missing one — rough estimated cost $' + cost + '. Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
+            var units = bulkRankBtn.dataset.units;
+            if (!confirm('Look up domain rank for ' + missing + ' lead(s) missing one — ' + units + ' Ahrefs API units (no known $/unit rate for this account — check your Ahrefs plan to convert). Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
             bulkRankBtn.disabled = true; bulkRankBtn.textContent = 'Starting…';
             var resetBtn = function() { bulkRankBtn.disabled = false; bulkRankBtn.textContent = 'Look up domain rank (' + missing + ' missing)'; };
             var data = new URLSearchParams({
