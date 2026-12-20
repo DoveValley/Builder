@@ -104,35 +104,40 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
     http_response_code(403); echo json_encode(['error' => 'Invalid request token']); exit;
 }
 
-if (($_POST['action'] ?? '') === 'backfill_offices') {
-    $filters = [
-        'niche'        => trim((string) ($_POST['niche'] ?? '')),
-        'state'        => trim((string) ($_POST['state'] ?? '')),
-        'status'       => trim((string) ($_POST['status'] ?? '')),
-        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
+// Shared by all three bulk-action launches below — must mirror every filter the
+// results table itself supports (admin/sales.php's $filters) and that sales_list_prospects()
+// knows how to apply. min_dr/min_reviews/keyword_match/domain were missing here until a
+// real run narrowed to 61 leads by filter but the launched job silently re-matched
+// the full unfiltered set (2,117) because this array dropped those four keys before
+// ever reaching sales_launch_rank_job()/sales_launch_office_detect_job().
+function sales_launch_filters_from_post(): array
+{
+    return [
+        'niche'         => trim((string) ($_POST['niche'] ?? '')),
+        'state'         => trim((string) ($_POST['state'] ?? '')),
+        'status'        => trim((string) ($_POST['status'] ?? '')),
+        'is_wordpress'  => trim((string) ($_POST['is_wordpress'] ?? '')),
+        'min_dr'        => trim((string) ($_POST['min_dr'] ?? '')),
+        'min_reviews'   => trim((string) ($_POST['min_reviews'] ?? '')),
+        'keyword_match' => trim((string) ($_POST['keyword_match'] ?? '')),
+        'domain'        => trim((string) ($_POST['domain'] ?? '')),
     ];
+}
+
+if (($_POST['action'] ?? '') === 'backfill_offices') {
+    $filters = sales_launch_filters_from_post();
     echo json_encode(sales_launch_office_detect_job(array_filter($filters, fn($v) => $v !== '')));
     exit;
 }
 
 if (($_POST['action'] ?? '') === 'rank_lookup') {
-    $filters = [
-        'niche'        => trim((string) ($_POST['niche'] ?? '')),
-        'state'        => trim((string) ($_POST['state'] ?? '')),
-        'status'       => trim((string) ($_POST['status'] ?? '')),
-        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
-    ];
+    $filters = sales_launch_filters_from_post();
     echo json_encode(sales_launch_rank_job(array_filter($filters, fn($v) => $v !== '')));
     exit;
 }
 
 if (($_POST['action'] ?? '') === 'verify_keyword') {
-    $filters = [
-        'niche'        => trim((string) ($_POST['niche'] ?? '')),
-        'state'        => trim((string) ($_POST['state'] ?? '')),
-        'status'       => trim((string) ($_POST['status'] ?? '')),
-        'is_wordpress' => trim((string) ($_POST['is_wordpress'] ?? '')),
-    ];
+    $filters = sales_launch_filters_from_post();
     $phrase = trim((string) ($_POST['phrase'] ?? ''));
     echo json_encode(sales_launch_keyword_verify_job(array_filter($filters, fn($v) => $v !== ''), $phrase));
     exit;
