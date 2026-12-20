@@ -33,7 +33,10 @@ $activeRunId = sales_active_run_id(); // a search started in another tab/session
 $filters = [
     'niche'         => trim((string) ($_GET['niche'] ?? '')),
     'state'         => trim((string) ($_GET['state'] ?? '')),
-    'status'        => trim((string) ($_GET['status'] ?? '')),
+    // Multi-select — one or more statuses at once. (array) handles both the
+    // normal status[]=a&status[]=b submission and an old bookmarked ?status=x
+    // single-value URL the same way.
+    'status'        => array_values(array_filter(array_map(fn($v) => trim((string) $v), (array) ($_GET['status'] ?? [])), fn($v) => $v !== '')),
     // Defaults to 'yes' on first load (no is_wordpress param at all) — only a
     // WordPress lead can get the pluscities-delivery plugin, so that's the
     // useful default view. Explicitly picking "WordPress: any" still works,
@@ -44,6 +47,10 @@ $filters = [
     'min_reviews'   => trim((string) ($_GET['min_reviews'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
     'domain'        => trim((string) ($_GET['domain'] ?? '')),
+    'has_facebook'  => trim((string) ($_GET['has_facebook'] ?? '')),
+    'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
+    'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
+    'has_reviews'   => trim((string) ($_GET['has_reviews'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
@@ -54,6 +61,7 @@ $knownStates = sales_db()->query('SELECT DISTINCT state FROM sales_prospects ORD
 
 $statusLabels = [
     'new' => 'New', 'contacted' => 'Contacted', 'qualified' => 'Qualified',
+    'qualified_has_pages' => 'Qualified - has pages',
     'not_interested' => 'Not interested', 'won' => 'Won', 'lost' => 'Lost',
 ];
 
@@ -103,6 +111,11 @@ function sales_sort_link(string $col, string $label, array $filters): string
 table.sales-table{width:100%;border-collapse:collapse;font-size:.84rem;}
 table.sales-table th,table.sales-table td{padding:7px 9px;border-bottom:1px solid #f1f5f9;text-align:left;vertical-align:top;}
 table.sales-table th a{color:inherit;text-decoration:none;}
+/* Vertical column headers — a growing column count (16 now) ate too much width
+   as plain horizontal labels; rotated text takes only as much width as the data
+   cells below it need. writing-mode + rotate(180deg) reads bottom-to-top. */
+table.sales-table thead th{writing-mode:vertical-rl;transform:rotate(180deg);height:120px;padding:8px 4px;white-space:nowrap;vertical-align:bottom;}
+table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writing-mode:horizontal-tb;transform:none;height:auto;vertical-align:middle;text-align:center;padding:7px 4px;}
 .sales-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
 .sales-notes-input{width:160px;font-size:.8rem;}
 .sales-pill{font-size:.68rem;font-weight:700;text-transform:uppercase;padding:2px 7px;border-radius:10px;}
@@ -112,6 +125,9 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 .sales-near-anchor{border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;padding:8px 12px;margin:10px 0;background:#fafbfc;}
 .sales-near-anchor .sales-city-row{background:#fff;}
 .sales-near-anchor .sales-city-row label.sales-city-pick{display:flex;align-items:center;gap:6px;font-weight:400;}
+.sales-bar-label{font-weight:700;font-size:.82rem;color:var(--pc-ink,#1b2433);margin:4px 0 6px;}
+.sales-actions-bar button:disabled{opacity:.5;cursor:not-allowed;}
+#sales-selected-count{font-weight:600;align-self:center;}
 </style>
 
 <div class="pc-card">
@@ -327,6 +343,7 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <?php endif; ?>
         </div>
     <?php endif; ?>
+    <div class="sales-bar-label">Filters</div>
     <form class="sales-filters" method="get">
         <select name="niche" onchange="this.form.submit()">
             <option value="">All categories</option>
@@ -340,12 +357,13 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 <option value="<?= h($s) ?>" <?= $filters['state'] === $s ? 'selected' : '' ?>><?= h($s) ?></option>
             <?php endforeach; ?>
         </select>
-        <select name="status" onchange="this.form.submit()">
-            <option value="">All statuses</option>
-            <?php foreach ($statusLabels as $k => $label): ?>
-                <option value="<?= h($k) ?>" <?= $filters['status'] === $k ? 'selected' : '' ?>><?= h($label) ?></option>
-            <?php endforeach; ?>
-        </select>
+        <span style="font-size:.82rem;color:var(--pc-muted,#52607a);align-self:center;">Status:</span>
+        <?php foreach ($statusLabels as $k => $label): ?>
+            <label style="font-weight:400;display:flex;align-items:center;gap:4px;font-size:.82rem;" title="Check any number of statuses — none checked means any status">
+                <input type="checkbox" name="status[]" value="<?= h($k) ?>" onchange="this.form.submit()" <?= in_array($k, $filters['status'], true) ? 'checked' : '' ?>>
+                <?= h($label) ?>
+            </label>
+        <?php endforeach; ?>
         <select name="is_wordpress" onchange="this.form.submit()">
             <option value="">WordPress: any</option>
             <option value="yes" <?= $filters['is_wordpress'] === 'yes' ? 'selected' : '' ?>>Yes</option>
@@ -363,54 +381,48 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         </select>
         <input type="text" name="domain" placeholder="Domain contains, e.g. foundation" style="min-width:200px;"
             value="<?= h($filters['domain']) ?>" onchange="this.form.submit()" title="Only show leads whose domain name contains this text">
+        <select name="has_facebook" onchange="this.form.submit()" title="Does it have a Facebook page?">
+            <option value="">Facebook: any</option>
+            <option value="yes" <?= $filters['has_facebook'] === 'yes' ? 'selected' : '' ?>>Has Facebook</option>
+            <option value="no" <?= $filters['has_facebook'] === 'no' ? 'selected' : '' ?>>No Facebook</option>
+        </select>
+        <select name="has_bbb" onchange="this.form.submit()" title="Does it have a BBB profile?">
+            <option value="">BBB: any</option>
+            <option value="yes" <?= $filters['has_bbb'] === 'yes' ? 'selected' : '' ?>>Has BBB</option>
+            <option value="no" <?= $filters['has_bbb'] === 'no' ? 'selected' : '' ?>>No BBB</option>
+        </select>
+        <select name="has_rank" onchange="this.form.submit()" title="Does it have an Ahrefs domain rank?">
+            <option value="">Rank: any</option>
+            <option value="yes" <?= $filters['has_rank'] === 'yes' ? 'selected' : '' ?>>Has rank</option>
+            <option value="no" <?= $filters['has_rank'] === 'no' ? 'selected' : '' ?>>No rank</option>
+        </select>
+        <select name="has_reviews" onchange="this.form.submit()" title="Does it have any Google reviews?">
+            <option value="">Reviews: any</option>
+            <option value="yes" <?= $filters['has_reviews'] === 'yes' ? 'selected' : '' ?>>Has reviews</option>
+            <option value="no" <?= $filters['has_reviews'] === 'no' ? 'selected' : '' ?>>No reviews</option>
+        </select>
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
-        <?php
-        $missingRank = count(array_filter($rows, fn($r) => $r['domain_rank'] === null));
-        $rankUnitsEstimate = $missingRank * SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL;
-        ?>
-        <?php if ($missingRank > 0): ?>
-            <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline"
-                data-missing="<?= (int) $missingRank ?>" data-units="<?= (int) $rankUnitsEstimate ?>"
-                data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
-                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
-                Look up domain rank (<?= (int) $missingRank ?> missing)
-            </button>
-        <?php endif; ?>
-        <?php
-        // WordPress-only, by request — matches what sales_detect_offices_cli.php actually processes.
-        $missingOffices = count(array_filter($rows, fn($r) => $r['office_cities'] === '' && $r['is_wordpress'] === 'yes'));
-        ?>
-        <?php if ($missingOffices > 0): ?>
-            <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline"
-                data-missing="<?= (int) $missingOffices ?>"
-                data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
-                data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-                data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
-                Backfill office cities for WordPress leads (<?= (int) $missingOffices ?> missing)
-            </button>
-        <?php endif; ?>
     </form>
 
-    <div class="sales-filters" style="margin-top:8px;">
-        <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:260px;">
-        <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline"
-            data-count="<?= count($rows) ?>"
-            data-niche="<?= h($filters['niche']) ?>" data-state="<?= h($filters['state']) ?>"
-            data-status="<?= h($filters['status']) ?>" data-is-wordpress="<?= h($filters['is_wordpress']) ?>"
-            data-min-dr="<?= h($filters['min_dr']) ?>" data-min-reviews="<?= h($filters['min_reviews']) ?>" data-keyword-match="<?= h($filters['keyword_match']) ?>" data-domain="<?= h($filters['domain']) ?>">
-            Verify homepage contains phrase (<?= count($rows) ?> shown)
-        </button>
-        <small style="color:var(--pc-muted,#52607a);">
-            Checks every lead currently shown above (use the filters to narrow it first) — fetches each
-            one's real homepage and marks Pass/Fail in the Keyword Check column.
-        </small>
+    <div class="sales-bar-label" style="margin-top:14px;">Actions on selected leads</div>
+    <div class="sales-filters sales-actions-bar">
+        <span id="sales-selected-count">0 selected</span>
+        <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline" disabled>Look up domain rank</button>
+        <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline" disabled>Backfill office cities (WordPress only)</button>
+        <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
+        <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:220px;">
+        <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline" disabled>Verify homepage contains phrase</button>
     </div>
+    <small style="color:var(--pc-muted,#52607a);display:block;margin:4px 0 10px;">
+        Check leads in the table below (or use the header checkbox to select all currently shown), then
+        click an action — each one only touches the leads you've checked, not the whole filtered list.
+    </small>
 
     <table class="sales-table">
         <thead><tr>
+            <th class="sales-check-col"><input type="checkbox" id="sales-select-all" title="Select all shown"></th>
             <th><?= sales_sort_link('business_name', 'Business', $filters) ?></th>
             <th>Niche</th>
             <th>Phone</th>
@@ -421,6 +433,9 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             <th>WordPress</th>
             <th><?= sales_sort_link('sitemap_url_count', 'Sitemap pages', $filters) ?></th>
             <th><?= sales_sort_link('domain_rank', 'Ahrefs DR', $filters) ?></th>
+            <th>BBB Rating</th>
+            <th><?= sales_sort_link('bbb_accredited', 'BBB Accredited', $filters) ?></th>
+            <th>Facebook</th>
             <th>Keyword Check</th>
             <th>Status</th>
             <th>Notes</th>
@@ -428,10 +443,18 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="14" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="18" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
+                <td class="sales-check-col">
+                    <input type="checkbox" class="sales-row-check" data-id="<?= (int) $r['id'] ?>"
+                        data-domain-rank-missing="<?= $r['domain_rank'] === null ? '1' : '0' ?>"
+                        data-is-wordpress="<?= h($r['is_wordpress']) ?>"
+                        data-office-missing="<?= ($r['office_cities'] === '' && $r['is_wordpress'] === 'yes') ? '1' : '0' ?>"
+                        data-bbb-missing="<?= $r['bbb_url'] === '' ? '1' : '0' ?>"
+                        data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>">
+                </td>
                 <td><?= h($r['business_name']) ?></td>
                 <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
                     <div style="color:var(--pc-muted,#52607a);font-size:.74rem;">via "<?= h($r['niche_keyword']) ?>"</div>
@@ -443,7 +466,16 @@ table.sales-table th a{color:inherit;text-decoration:none;}
                 <td><?= $r['google_rating'] !== null ? h((string) $r['google_rating']) . ' (' . (int) $r['google_review_count'] . ')' : '&mdash;' ?></td>
                 <td><span class="sales-pill sales-pill-<?= h($r['is_wordpress']) ?>"><?= h($r['is_wordpress']) ?></span></td>
                 <td><?= $r['sitemap_url_count'] !== null ? (int) $r['sitemap_url_count'] : '&mdash;' ?></td>
-                <td><?= $r['domain_rank'] !== null ? (int) $r['domain_rank'] : '&mdash;' ?></td>
+                <td><?= $r['domain_rank'] !== null ? h((string) $r['domain_rank']) : '&mdash;' ?></td>
+                <td><?php if ($r['bbb_url'] !== ''): ?>
+                    <a href="<?= h($r['bbb_url']) ?>" target="_blank" rel="noopener"><?= $r['bbb_rating'] !== '' ? h($r['bbb_rating']) : 'BBB' ?></a>
+                <?php else: ?>&mdash;<?php endif; ?></td>
+                <td><?php if ($r['bbb_accredited'] !== ''): ?>
+                    <span class="sales-pill sales-pill-<?= $r['bbb_accredited'] === 'yes' ? 'yes' : 'no' ?>"><?= $r['bbb_accredited'] === 'yes' ? 'Yes' : 'No' ?></span>
+                <?php else: ?>&mdash;<?php endif; ?></td>
+                <td><?php if ($r['facebook_url'] !== ''): ?>
+                    <a href="<?= h($r['facebook_url']) ?>" target="_blank" rel="noopener" title="Facebook">f</a>
+                <?php else: ?>&mdash;<?php endif; ?></td>
                 <td><?php if ($r['homepage_keyword_match'] === ''): ?>&mdash;<?php else: ?>
                     <span class="sales-pill sales-pill-<?= $r['homepage_keyword_match'] === 'yes' ? 'yes' : 'no' ?>">
                         <?= $r['homepage_keyword_match'] === 'yes' ? 'Pass' : 'Fail' ?>
@@ -866,6 +898,12 @@ table.sales-table th a{color:inherit;text-decoration:none;}
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far passed.',
             stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'social_lookup' ? ({
+            running: 'Checking ' + s.done + ' of ' + s.total + ' leads for BBB + Facebook&hellip; (' + s.found_new + ' found so far)',
+            done: 'Done — found a BBB profile and/or Facebook page for ' + s.found_new + ' of ' + s.total + ' leads.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far found something.',
+            stale: 'The lookup stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -1032,20 +1070,56 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         });
     });
 
-    /* ---- bulk domain-rank lookup, scoped to the current filter — a real background job, not a quick button ---- */
+    /* ---- row selection: header "select all" + per-row checkboxes feed every bulk action below.
+       No pagination on this table, so "select all" means every row currently shown (i.e. matching
+       the Filters bar above) — not literally every saved lead. ---- */
+    var ahrefsUnitsPerCall = <?= (int) SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL ?>;
+    var selectAllCheckbox = document.getElementById('sales-select-all');
+    var rowCheckboxes = Array.prototype.slice.call(document.querySelectorAll('.sales-row-check'));
+    var selectedCountEl = document.getElementById('sales-selected-count');
     var bulkRankBtn = document.getElementById('sales-bulk-rank-btn');
+    var backfillBtn = document.getElementById('sales-backfill-offices-btn');
+    var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
+    var verifyBtn = document.getElementById('sales-verify-keyword-btn');
+    var verifyPhraseInput = document.getElementById('sales-verify-phrase');
+    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, verifyBtn].filter(Boolean);
+
+    function selectedRows() { return rowCheckboxes.filter(function(cb) { return cb.checked; }); }
+
+    function updateSelectionUI() {
+        var n = selectedRows().length;
+        selectedCountEl.textContent = n + ' selected';
+        actionButtons.forEach(function(btn) { btn.disabled = n === 0; });
+        if (selectAllCheckbox) {
+            selectAllCheckbox.checked = n > 0 && n === rowCheckboxes.length;
+            selectAllCheckbox.indeterminate = n > 0 && n < rowCheckboxes.length;
+        }
+    }
+    rowCheckboxes.forEach(function(cb) { cb.addEventListener('change', updateSelectionUI); });
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            rowCheckboxes.forEach(function(cb) { cb.checked = selectAllCheckbox.checked; });
+            updateSelectionUI();
+        });
+    }
+    updateSelectionUI(); // initial: 0 selected, every action button disabled
+
+    function idsParam(rows) { return JSON.stringify(rows.map(function(cb) { return parseInt(cb.dataset.id, 10); })); }
+
+    /* ---- bulk domain-rank lookup, scoped to the checked selection — a real background job ---- */
     if (bulkRankBtn) {
         bulkRankBtn.addEventListener('click', function() {
-            var missing = bulkRankBtn.dataset.missing;
-            var units = bulkRankBtn.dataset.units;
-            if (!confirm('Look up domain rank for ' + missing + ' lead(s) missing one — ' + units + ' Ahrefs API units (no known $/unit rate for this account — check your Ahrefs plan to convert). Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var missing = rows.filter(function(cb) { return cb.dataset.domainRankMissing === '1'; });
+            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have a domain rank.'); return; }
+            var units = missing.length * ahrefsUnitsPerCall;
+            if (!confirm('Look up domain rank for ' + missing.length + ' of ' + rows.length + ' selected lead(s) missing one — '
+                + units + ' Ahrefs API units (no known $/unit rate for this account — check your Ahrefs plan to convert). '
+                + 'Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
             bulkRankBtn.disabled = true; bulkRankBtn.textContent = 'Starting…';
-            var resetBtn = function() { bulkRankBtn.disabled = false; bulkRankBtn.textContent = 'Look up domain rank (' + missing + ' missing)'; };
-            var data = new URLSearchParams({
-                action: 'rank_lookup', niche: bulkRankBtn.dataset.niche, state: bulkRankBtn.dataset.state,
-                status: bulkRankBtn.dataset.status, is_wordpress: bulkRankBtn.dataset.isWordpress,
-                min_dr: bulkRankBtn.dataset.minDr, min_reviews: bulkRankBtn.dataset.minReviews, keyword_match: bulkRankBtn.dataset.keywordMatch, domain: bulkRankBtn.dataset.domain, csrf_token: csrfToken
-            });
+            var resetBtn = function() { bulkRankBtn.textContent = 'Look up domain rank'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'rank_lookup', ids: idsParam(rows), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_rank_job() uses started/msg, NOT error, for an "already
@@ -1057,19 +1131,18 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         });
     }
 
-    /* ---- bulk office-city backfill, scoped to the current filter — a real background job, not a quick button ---- */
-    var backfillBtn = document.getElementById('sales-backfill-offices-btn');
+    /* ---- bulk office-city backfill, scoped to the checked selection — a real background job ---- */
     if (backfillBtn) {
         backfillBtn.addEventListener('click', function() {
-            var missing = backfillBtn.dataset.missing;
-            if (!confirm('Check ' + missing + ' WordPress website(s) for their office city. This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var missing = rows.filter(function(cb) { return cb.dataset.officeMissing === '1'; });
+            if (!missing.length) { alert('None of the ' + rows.length + ' selected lead(s) are WordPress leads still missing an office city.'); return; }
+            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected WordPress website(s) for their office city. '
+                + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
             backfillBtn.disabled = true; backfillBtn.textContent = 'Starting…';
-            var resetBtn = function() { backfillBtn.disabled = false; backfillBtn.textContent = 'Backfill office cities for WordPress leads (' + missing + ' missing)'; };
-            var data = new URLSearchParams({
-                action: 'backfill_offices', niche: backfillBtn.dataset.niche, state: backfillBtn.dataset.state,
-                status: backfillBtn.dataset.status, is_wordpress: backfillBtn.dataset.isWordpress,
-                min_dr: backfillBtn.dataset.minDr, min_reviews: backfillBtn.dataset.minReviews, keyword_match: backfillBtn.dataset.keywordMatch, domain: backfillBtn.dataset.domain, csrf_token: csrfToken
-            });
+            var resetBtn = function() { backfillBtn.textContent = 'Backfill office cities (WordPress only)'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'backfill_offices', ids: idsParam(rows), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_office_detect_job() uses started/msg, NOT error, for an "already
@@ -1081,23 +1154,43 @@ table.sales-table th a{color:inherit;text-decoration:none;}
         });
     }
 
-    /* ---- bulk homepage-keyword verification, scoped to the current filter — a real background job ---- */
-    var verifyBtn = document.getElementById('sales-verify-keyword-btn');
-    var verifyPhraseInput = document.getElementById('sales-verify-phrase');
+    /* ---- bulk BBB + Facebook lookup, scoped to the checked selection — a real background job ---- */
+    if (bulkSocialBtn) {
+        bulkSocialBtn.addEventListener('click', function() {
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var missing = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1' || cb.dataset.facebookMissing === '1'; });
+            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have both a BBB profile and a Facebook page.'); return; }
+            var missingBbb = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1'; }).length;
+            var estCost = (missingBbb * 0.002).toFixed(2);
+            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a BBB profile and Facebook page. '
+                + 'Facebook is free (parsed from their own homepage). BBB needs a real search for each lead still missing one ('
+                + missingBbb + ' of them) — about $' + estCost + ' at DataForSEO\'s documented $0.002/call rate. Continue?')) return;
+            bulkSocialBtn.disabled = true; bulkSocialBtn.textContent = 'Starting…';
+            var resetBtn = function() { bulkSocialBtn.textContent = 'Find BBB + Facebook'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'social_lookup', ids: idsParam(rows), csrf_token: csrfToken });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                if (s.started === false) { alert(s.msg || 'Could not start the lookup.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the lookup: ' + err); resetBtn(); });
+        });
+    }
+
+    /* ---- bulk homepage-keyword verification, scoped to the checked selection — a real background job ---- */
     if (verifyBtn) {
         verifyBtn.addEventListener('click', function() {
-            var count = verifyBtn.dataset.count;
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
             var phrase = verifyPhraseInput.value.trim();
             if (!phrase) { alert('Enter a word or phrase to check for first.'); return; }
-            if (!confirm('Check ' + count + ' lead(s) for "' + phrase + '" on their homepage. This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            if (!confirm('Check ' + rows.length + ' selected lead(s) for "' + phrase + '" on their homepage. This always re-checks every '
+                + 'selected lead (the phrase can change between runs) and is free, but checks one site at a time, so it may take a while '
+                + 'for a large selection. Continue?')) return;
             verifyBtn.disabled = true; verifyBtn.textContent = 'Starting…';
-            var resetBtn = function() { verifyBtn.disabled = false; verifyBtn.textContent = 'Verify homepage contains phrase (' + count + ' shown)'; };
-            var data = new URLSearchParams({
-                action: 'verify_keyword', phrase: phrase,
-                niche: verifyBtn.dataset.niche, state: verifyBtn.dataset.state,
-                status: verifyBtn.dataset.status, is_wordpress: verifyBtn.dataset.isWordpress,
-                min_dr: verifyBtn.dataset.minDr, min_reviews: verifyBtn.dataset.minReviews, keyword_match: verifyBtn.dataset.keywordMatch, domain: verifyBtn.dataset.domain, csrf_token: csrfToken
-            });
+            var resetBtn = function() { verifyBtn.textContent = 'Verify homepage contains phrase'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'verify_keyword', phrase: phrase, ids: idsParam(rows), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_keyword_verify_job() uses started/msg, NOT error, for an "already

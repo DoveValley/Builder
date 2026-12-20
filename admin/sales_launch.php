@@ -15,21 +15,29 @@
  *     niche name is typed) — read-only, no CSRF needed, same as search_cities.
  *   - POST action=backfill_offices: launches includes/sales_detect_offices_cli.php
  *     detached via sales_launch_office_detect_job() — backfills office_cities for
- *     every saved lead matching the current results-table filters that's missing one.
+ *     every lead id in the results table's checked selection that's missing one.
  *   - POST action=rank_lookup: launches includes/sales_rank_lookup_cli.php detached
- *     via sales_launch_rank_job() — Ahrefs Domain Rating for every saved lead
- *     matching the current results-table filters that doesn't have one yet. Used
- *     to run synchronously inside admin/sales_save.php's old `bulk_rank` action;
- *     moved here after a real few-hundred-domain run outran Cloudflare's proxy
- *     timeout (a live 524) while holding the request's PHP session lock, which
- *     made the entire admin panel look down, not just this one page.
+ *     via sales_launch_rank_job() — Ahrefs Domain Rating for every checked lead
+ *     that doesn't have one yet. Used to run synchronously inside admin/sales_save.php's
+ *     old `bulk_rank` action; moved here after a real few-hundred-domain run outran
+ *     Cloudflare's proxy timeout (a live 524) while holding the request's PHP session
+ *     lock, which made the entire admin panel look down, not just this one page.
  *   - POST action=verify_keyword: launches includes/sales_verify_keyword_cli.php
- *     detached via sales_launch_keyword_verify_job() — checks every saved lead
- *     matching the current results-table filters for a phrase on its own homepage.
+ *     detached via sales_launch_keyword_verify_job() — checks every checked lead
+ *     for a phrase on its own homepage.
+ *   - POST action=social_lookup: launches includes/sales_social_lookup_cli.php
+ *     detached via sales_launch_social_lookup_job() — a BBB profile (rating +
+ *     link) and Facebook page link for every checked lead missing either one.
+ *   All four bulk actions above take `ids` (JSON array of sales_prospects ids —
+ *   the results table's row checkboxes), NOT the dropdown filters above the
+ *   table — a past bug here (the filters were silently dropped, see commit
+ *   51730693) had these launches re-matching the FULL unfiltered table; scoping
+ *   to an explicit id list instead of re-deriving "what's currently filtered"
+ *   removes that whole class of mismatch.
  *   - POST preview=1: validates inputs and returns the cost estimate, nothing launched.
  *   - POST (default): validates inputs and launches includes/sales_prospecting_cli.php
  *     detached via sales_launch_job(). Mirrors admin/save.php's CSRF check exactly.
- * All seven folded into one file rather than seven, per the plan's file-count discipline.
+ * All eight folded into one file rather than eight, per the plan's file-count discipline.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
@@ -104,42 +112,45 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
     http_response_code(403); echo json_encode(['error' => 'Invalid request token']); exit;
 }
 
-// Shared by all three bulk-action launches below — must mirror every filter the
-// results table itself supports (admin/sales.php's $filters) and that sales_list_prospects()
-// knows how to apply. min_dr/min_reviews/keyword_match/domain were missing here until a
-// real run narrowed to 61 leads by filter but the launched job silently re-matched
-// the full unfiltered set (2,117) because this array dropped those four keys before
-// ever reaching sales_launch_rank_job()/sales_launch_office_detect_job().
-function sales_launch_filters_from_post(): array
+// Shared by all four bulk-action launches below — every one of them now scopes to
+// an explicit hand-picked selection (the results table's row checkboxes), NOT the
+// current dropdown filters, so a bulk action never silently runs against more leads
+// than what's visibly checked. ids='' (nothing selected) is rejected below, not
+// treated as "every lead" — a past bug here (fixed, see commit 51730693) had these
+// launches silently re-matching the FULL unfiltered table when scoping leaked.
+function sales_launch_ids_from_post(): array
 {
-    return [
-        'niche'         => trim((string) ($_POST['niche'] ?? '')),
-        'state'         => trim((string) ($_POST['state'] ?? '')),
-        'status'        => trim((string) ($_POST['status'] ?? '')),
-        'is_wordpress'  => trim((string) ($_POST['is_wordpress'] ?? '')),
-        'min_dr'        => trim((string) ($_POST['min_dr'] ?? '')),
-        'min_reviews'   => trim((string) ($_POST['min_reviews'] ?? '')),
-        'keyword_match' => trim((string) ($_POST['keyword_match'] ?? '')),
-        'domain'        => trim((string) ($_POST['domain'] ?? '')),
-    ];
+    $ids = json_decode((string) ($_POST['ids'] ?? ''), true);
+    $ids = is_array($ids) ? array_values(array_unique(array_map('intval', $ids))) : [];
+    return array_filter($ids, fn($id) => $id > 0);
 }
 
 if (($_POST['action'] ?? '') === 'backfill_offices') {
-    $filters = sales_launch_filters_from_post();
-    echo json_encode(sales_launch_office_detect_job(array_filter($filters, fn($v) => $v !== '')));
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_office_detect_job(['ids' => $ids]));
     exit;
 }
 
 if (($_POST['action'] ?? '') === 'rank_lookup') {
-    $filters = sales_launch_filters_from_post();
-    echo json_encode(sales_launch_rank_job(array_filter($filters, fn($v) => $v !== '')));
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_rank_job(['ids' => $ids]));
     exit;
 }
 
 if (($_POST['action'] ?? '') === 'verify_keyword') {
-    $filters = sales_launch_filters_from_post();
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
     $phrase = trim((string) ($_POST['phrase'] ?? ''));
-    echo json_encode(sales_launch_keyword_verify_job(array_filter($filters, fn($v) => $v !== ''), $phrase));
+    echo json_encode(sales_launch_keyword_verify_job(['ids' => $ids], $phrase));
+    exit;
+}
+
+if (($_POST['action'] ?? '') === 'social_lookup') {
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_social_lookup_job(['ids' => $ids]));
     exit;
 }
 

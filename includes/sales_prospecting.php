@@ -128,6 +128,26 @@ function sales_db(): PDO
     if (!in_array('homepage_keyword_match', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN homepage_keyword_match TEXT DEFAULT ""');
     }
+    // BBB profile (letter-grade rating, A+ through F — BBB's own scale, not a
+    // 5-star rating) and Facebook page link — both backfill-only, found via
+    // sales_launch_social_lookup_job(), same blank-until-checked convention as
+    // office_cities above.
+    if (!in_array('bbb_rating', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN bbb_rating TEXT DEFAULT ""');
+    }
+    if (!in_array('bbb_url', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN bbb_url TEXT DEFAULT ""');
+    }
+    if (!in_array('facebook_url', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN facebook_url TEXT DEFAULT ""');
+    }
+    // 'yes'/'no'/'' — BBB profile pages state accreditation plainly either way
+    // (unlike is_wordpress's 'unknown', there's no ambiguous middle case once a
+    // profile page is actually found), so blank means "no BBB profile found yet,"
+    // not "checked and inconclusive."
+    if (!in_array('bbb_accredited', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN bbb_accredited TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -657,6 +677,186 @@ function sales_check_homepage_keyword(array $fetched, string $phrase): bool
     return stripos($fetched['raw'], $phrase) !== false;
 }
 
+/**
+ * Best-effort Facebook page link, parsed from a business's own already-
+ * downloaded homepage body — free, no extra network call, same one-fetch-
+ * per-business pattern as sales_detect_office_cities(). Picks the first match
+ * (the common "Follow us" header/footer link) and strips common tracking
+ * params Facebook links regularly carry. Rejects Facebook's own generic
+ * share/plugin boilerplate URLs (e.g. a "Share on Facebook" button embed),
+ * which are not a real business page.
+ */
+function sales_find_facebook_url(array $fetched): ?string
+{
+    $body = $fetched['raw'] ?? '';
+    if ($body === '' || $fetched['error'] !== '') return null;
+    if (!preg_match('~https?://(?:www\.)?facebook\.com/[^\s"\'<>]+~i', $body, $m)) return null;
+    $url = rtrim($m[0], '/');
+    $url = (string) preg_replace('/[?&](?:fbclid|ref|utm_[a-z]+)=[^&]*/i', '', $url);
+    if (preg_match('~facebook\.com/(sharer|plugins|dialog|tr\?)~i', $url)) return null;
+    return $url;
+}
+
+/**
+ * Follows Google's click-tracking wrapper to the real bbb.org destination,
+ * WITHOUT requiring that final page to actually load — confirmed live
+ * 2026-12-20 that bbb.org sits behind a Cloudflare bot challenge (a 403 "Just a
+ * moment..." page) that a plain curl GET can never pass, no matter the User-
+ * Agent sent. admin/infra/lib/serp.php's shared infra_serp_resolve_redirect()
+ * only accepts a chain that ends in a real 200, which is correct for ITS
+ * caller (infra_serp_find_sources() wants fetchable citation pages) but wrong
+ * here: the redirect chain's own Location headers already reveal the real
+ * bbb.org URL (confirmed live via the 302 on google.com/goto's second hop) —
+ * that destination is real and correct even though BBB's own server then
+ * refuses US specifically. Stops as soon as the chain reaches a bbb.org host,
+ * without fetching it.
+ */
+function sales_resolve_bbb_redirect(string $wrapperUrl, int $maxHops = 4): ?string
+{
+    require_once __DIR__ . '/../admin/infra/lib/http.php';
+    $current = $wrapperUrl;
+    $uaHeader = ['User-Agent: Mozilla/5.0 (compatible; PlusCitiesResearchBot/1.0)'];
+    for ($i = 0; $i < $maxHops; $i++) {
+        $host = strtolower((string) parse_url($current, PHP_URL_HOST));
+        if ($host === 'bbb.org' || str_ends_with($host, '.bbb.org')) return $current;
+        $r = infra_http('GET', $current, ['timeout' => 15, 'capture_headers' => true, 'headers' => $uaHeader]);
+        if (in_array($r['code'], [301, 302, 303, 307, 308], true) && !empty($r['headers']['location'])) {
+            $current = $r['headers']['location'];
+            continue;
+        }
+        return null; // never reached bbb.org and nothing left to follow
+    }
+    return null;
+}
+
+/**
+ * Does this SERP item's own title actually name the business, not just share
+ * its city/category? A BBB result's title is normally "{Business Name} | BBB
+ * Business Profile" when it IS that business, and something generic like
+ * "Septic Tank Contractors near Corpus Christi, TX" or another business's own
+ * name entirely when Google fell back past the quoted phrase (see
+ * sales_find_bbb_profile()'s caller comment). Normalizes both strings
+ * (lowercase, strip the title's own boilerplate suffix, collapse punctuation
+ * to spaces) and requires one to contain the other — loose enough for minor
+ * punctuation/suffix differences ("A+ Septic" vs "A Plus Septic LLC"), strict
+ * enough to reject an unrelated business or a bare category page.
+ */
+function sales_bbb_title_matches(string $businessName, string $itemTitle): bool
+{
+    $normalize = function (string $s): string {
+        $s = strtolower($s);
+        $s = preg_replace('/\|\s*bbb\s*business\s*profile\s*$/', '', $s) ?? $s;
+        $s = preg_replace('/[^a-z0-9]+/', ' ', $s) ?? $s;
+        return trim(preg_replace('/\s+/', ' ', $s) ?? $s);
+    };
+    $name = $normalize($businessName);
+    $title = $normalize($itemTitle);
+    if ($name === '' || $title === '') return false;
+    return str_contains($title, $name) || str_contains($name, $title);
+}
+
+/**
+ * Searches for this business's BBB (Better Business Bureau) profile via a
+ * DataForSEO organic SERP lookup (serp/google/organic/live/advanced — the
+ * same endpoint and real per-call $ cost admin/infra/lib/serp.php already
+ * uses, reused rather than a second hand-rolled SERP call per CLAUDE.md's
+ * one-module-per-API rule) and, if a bbb.org result is found, fetches that
+ * profile page itself for its letter-grade rating (A+ through F — BBB's own
+ * scale). Best-effort, like sales_check_wordpress()/sales_detect_office_cities()
+ * — BBB's page markup isn't a stable public API, so a found profile with no
+ * parseable rating still saves the URL alone rather than nothing.
+ * @return array{url:?string,rating:?string,accredited:?string,cost:float}
+ */
+function sales_find_bbb_profile(array $c, string $businessName, string $city, string $state): array
+{
+    require_once __DIR__ . '/../admin/infra/lib/serp.php';
+    // site: restricts Google itself to bbb.org's own pages — confirmed live
+    // 2026-12-20 that the earlier "{business} {city} {state} bbb.org" plain-text
+    // query (bbb.org as a keyword, not a site restriction) regularly surfaced one
+    // of BBB's own CATEGORY/directory pages (e.g. bbb.org/us/tx/houston/category/
+    // roofing-contractors-4341) ahead of the actual business profile — those rank
+    // well for generic "{category} {city} bbb" phrasing and matched the old
+    // domain-only check just as well as a real profile would.
+    $query = trim('site:bbb.org "' . $businessName . '" ' . $city . ' ' . $state);
+    $r = infra_kw_dfs_post($c, 'serp/google/organic/live/advanced', [
+        'keyword'       => $query,
+        'location_code' => 2840,
+        'language_code' => 'en',
+        'device'        => 'desktop',
+        'depth'         => 10,
+    ]);
+    $cost = (float) ($r['cost'] ?? 0);
+    if (!$r['ok']) return ['url' => null, 'rating' => null, 'accredited' => null, 'cost' => $cost];
+
+    $items = (array) ($r['result'][0]['items'] ?? []);
+    $bbbUrl = null;
+    foreach ($items as $it) {
+        if (($it['type'] ?? '') !== 'organic') continue;
+        // The quoted business name in the query above is a REQUEST, not a guarantee —
+        // confirmed live 2026-12-20 that when BBB has no listing matching the quoted
+        // phrase, Google silently drops the quote constraint and still returns bbb.org
+        // category/profile pages for the surrounding city+state terms. Without this
+        // check, the /profile/ path check below alone happily accepted the first
+        // UNRELATED business's profile that happened to rank (confirmed live: two
+        // different real businesses both got matched to the exact same third
+        // business's BBB page). Checking the item's own title against the business
+        // name BEFORE resolving anything is the only signal available here that
+        // actually verifies identity — the resolved bbb.org page itself can't be
+        // fetched to double-check (see sales_resolve_bbb_redirect()'s docblock).
+        if (!sales_bbb_title_matches($businessName, (string) ($it['title'] ?? ''))) continue;
+        $domain = infra_serp_organic_domain($it);
+        if (strcasecmp($domain, 'bbb.org') !== 0 && !str_ends_with(strtolower($domain), '.bbb.org')) continue;
+        // `url` on every organic item is Google's own click-tracking wrapper
+        // (https://google.com/goto?url=<opaque-token>), NOT a real page — same
+        // behavior admin/infra/lib/serp.php's own docblock documents. Resolved
+        // via sales_resolve_bbb_redirect() (NOT the shared infra_serp_resolve_
+        // redirect() — see that function's own doc comment for why bbb.org
+        // specifically needs a different stopping rule).
+        $resolved = sales_resolve_bbb_redirect((string) ($it['url'] ?? ''));
+        if ($resolved === null) continue;
+        // A real business profile URL always has a /profile/ path segment
+        // (bbb.org/us/{st}/{city}/profile/{category}/{business-slug}-{id}) —
+        // category, search, and directory pages never do. Checked on the
+        // RESOLVED url, not the wrapper, since the wrapper's opaque token gives
+        // no path to check at all.
+        if (!str_contains(strtolower($resolved), '/profile/')) continue;
+        $bbbUrl = $resolved;
+        break; // first (highest-ranked) real profile match only
+    }
+    if ($bbbUrl === null) return ['url' => null, 'rating' => null, 'accredited' => null, 'cost' => $cost];
+
+    // Real, correct URL at this point — but bbb.org itself sits behind a
+    // Cloudflare bot challenge (confirmed live 2026-12-20: a 403 "Just a
+    // moment..." page, not the real profile) that a plain curl GET can't pass
+    // regardless of User-Agent. This fetch is expected to fail outright for
+    // most leads — the checks below simply won't match against a challenge
+    // page's HTML, so rating/accredited stay null and only $bbbUrl is saved,
+    // which is still real and useful on its own (the "best-effort, URL alone
+    // beats nothing" behavior this function already documents up top).
+    require_once __DIR__ . '/../admin/infra/lib/http.php';
+    $page = infra_http('GET', $bbbUrl, ['timeout' => 12, 'verify' => false]);
+    $rating = null;
+    $accredited = null;
+    if ($page['error'] === '' && $page['raw'] !== '') {
+        if (preg_match('/BBB\s+Rating\s*:?\s*(?:<[^>]*>\s*)*([A-F][+-]?)\b/i', $page['raw'], $m)) {
+            $rating = strtoupper($m[1]);
+        }
+        // Accreditation is a real signal worth surfacing on its own, not just the
+        // letter grade — an accredited business paid BBB a fee to be reviewed and
+        // listed, which plenty of small operators skip, so it's a rough proxy for
+        // "established enough to already spend on being found." Checked for the
+        // NEGATIVE phrasing first — "Not BBB Accredited" contains "BBB Accredited"
+        // as a substring, so checking the positive phrase first would misread
+        // every non-accredited profile as accredited.
+        if (preg_match('/Not\s+BBB\s+Accredited/i', $page['raw'])) {
+            $accredited = 'no';
+        } elseif (preg_match('/BBB\s+Accredited/i', $page['raw'])) {
+            $accredited = 'yes';
+        }
+    }
+    return ['url' => $bbbUrl, 'rating' => $rating, 'accredited' => $accredited, 'cost' => $cost];
+}
+
 /** Exact match (case-insensitive) against the real `cities` table — guards the text-pattern fallback below from matching arbitrary capitalized words. */
 function sales_city_is_real(string $city, string $ss): bool
 {
@@ -951,8 +1151,19 @@ function sales_get_prospect(int $id): ?array
 function sales_list_prospects(array $filters = []): array
 {
     $where = []; $params = [];
-    foreach (['niche', 'state', 'status', 'is_wordpress'] as $key) {
+    foreach (['niche', 'state', 'is_wordpress'] as $key) {
         if (!empty($filters[$key])) { $where[] = "$key = ?"; $params[] = $filters[$key]; }
+    }
+    // Multi-select — one or more statuses at once (e.g. "New" + "Contacted"
+    // together), not just one. Accepts a single string too (old bookmarked
+    // single-status URLs, or any other caller still passing a plain string).
+    if (!empty($filters['status'])) {
+        $statuses = is_array($filters['status']) ? $filters['status'] : [$filters['status']];
+        $statuses = array_values(array_filter($statuses, fn($v) => $v !== ''));
+        if ($statuses) {
+            $where[] = 'status IN (' . implode(',', array_fill(0, count($statuses), '?')) . ')';
+            array_push($params, ...$statuses);
+        }
     }
     if (isset($filters['min_dr']) && $filters['min_dr'] !== '') {
         // NULL domain_rank fails a numeric >= comparison in SQLite, same as everywhere
@@ -969,10 +1180,38 @@ function sales_list_prospects(array $filters = []): array
         $where[] = 'domain LIKE ? ESCAPE \'\\\'';
         $params[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $filters['domain']) . '%';
     }
+    // Four simple presence checks — "does it have X at all," not a threshold like
+    // min_dr/min_reviews already cover. 'yes'/'no'; anything else (blank) means "any."
+    if (!empty($filters['has_facebook'])) {
+        $where[] = $filters['has_facebook'] === 'yes' ? "facebook_url != ''" : "facebook_url = ''";
+    }
+    if (!empty($filters['has_bbb'])) {
+        $where[] = $filters['has_bbb'] === 'yes' ? "bbb_url != ''" : "bbb_url = ''";
+    }
+    if (!empty($filters['has_rank'])) {
+        // > 0, not just IS NOT NULL — a domain genuinely checked and scored DR 0 is
+        // not a useful signal here, same reasoning as has_reviews below. Confirmed
+        // live 2026-12-20: 606 real leads have domain_rank = 0, and "Has rank" was
+        // wrongly including every one of them.
+        $where[] = $filters['has_rank'] === 'yes' ? 'domain_rank > 0' : '(domain_rank IS NULL OR domain_rank = 0)';
+    }
+    if (!empty($filters['has_reviews'])) {
+        $where[] = $filters['has_reviews'] === 'yes' ? 'google_review_count > 0' : '(google_review_count IS NULL OR google_review_count = 0)';
+    }
+    // Scopes to an explicit set of ids — the results table's row checkboxes, for a
+    // bulk action launched against a hand-picked selection rather than "everything
+    // matching the current dropdown filters."
+    if (!empty($filters['ids']) && is_array($filters['ids'])) {
+        $ids = array_values(array_unique(array_map('intval', $filters['ids'])));
+        if ($ids) {
+            $where[] = 'id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
+            array_push($params, ...$ids);
+        }
+    }
     $sql = 'SELECT * FROM sales_prospects';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
 
-    $allowedSort = ['found_at', 'domain_rank', 'sitemap_url_count', 'google_rating', 'business_name', 'status', 'domain', 'office_cities'];
+    $allowedSort = ['found_at', 'domain_rank', 'sitemap_url_count', 'google_rating', 'business_name', 'status', 'domain', 'office_cities', 'bbb_accredited'];
     $sort = in_array($filters['sort'] ?? '', $allowedSort, true) ? $filters['sort'] : 'found_at';
     $dir  = (($filters['dir'] ?? 'desc') === 'asc') ? 'ASC' : 'DESC';
     $sql .= " ORDER BY $sort $dir";
@@ -1240,6 +1479,38 @@ function sales_launch_keyword_verify_job(array $filters, string $phrase): array
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_verify_keyword_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters), '--phrase=' . $phrase];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * Finds a BBB profile (rating + link, via a real SERP search — not free, see
+ * sales_find_bbb_profile()) and a Facebook page link (free, parsed from the
+ * already-downloaded homepage, see sales_find_facebook_url()) for every SAVED
+ * lead matching $filters still missing either one. A real background job
+ * (includes/sales_social_lookup_cli.php), same shape as the other three bulk
+ * actions. Shares the SAME launch lock as discovery/rank/office/keyword jobs —
+ * one background job of any kind at a time, deliberately.
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function sales_launch_social_lookup_job(array $filters): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_social_lookup_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];
     });

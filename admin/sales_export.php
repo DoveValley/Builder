@@ -15,12 +15,16 @@ if (empty($_SESSION['admin_logged_in']) || lpc_current_actor_role() !== 'super_a
 $filters = [
     'niche'         => trim((string) ($_GET['niche'] ?? '')),
     'state'         => trim((string) ($_GET['state'] ?? '')),
-    'status'        => trim((string) ($_GET['status'] ?? '')),
+    'status'        => array_values(array_filter(array_map(fn($v) => trim((string) $v), (array) ($_GET['status'] ?? [])), fn($v) => $v !== '')),
     'is_wordpress'  => trim((string) ($_GET['is_wordpress'] ?? '')),
     'min_dr'        => trim((string) ($_GET['min_dr'] ?? '')),
     'min_reviews'   => trim((string) ($_GET['min_reviews'] ?? '')),
     'keyword_match' => trim((string) ($_GET['keyword_match'] ?? '')),
     'domain'        => trim((string) ($_GET['domain'] ?? '')),
+    'has_facebook'  => trim((string) ($_GET['has_facebook'] ?? '')),
+    'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
+    'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
+    'has_reviews'   => trim((string) ($_GET['has_reviews'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? '')),
     'dir'           => trim((string) ($_GET['dir'] ?? '')),
 ];
@@ -32,6 +36,7 @@ header('Content-Disposition: attachment; filename="sales_prospects_' . gmdate('Y
 $out = fopen('php://output', 'w');
 $columns = ['id', 'business_name', 'phone', 'domain', 'website_url', 'niche', 'niche_keyword', 'city', 'state',
     'office_cities', 'google_rating', 'google_review_count', 'is_wordpress', 'sitemap_url_count', 'domain_rank',
+    'bbb_rating', 'bbb_url', 'bbb_accredited', 'facebook_url',
     'homepage_keyword', 'homepage_keyword_match', 'status', 'notes', 'found_at', 'last_checked_at'];
 fputcsv($out, $columns);
 foreach ($rows as $row) {
