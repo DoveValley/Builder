@@ -102,9 +102,11 @@ $pcNicheHappyCity = [];
 $pcNicheHappyService = [];
 $pcNicheServices = [];
 $pcNicheCityTiers = [];
+$pcNicheLabels = [];
 foreach ($niches as $pcNicheId) {
     $pcNiche = pluscities_niche_resolved($pcNicheId);
     if (!$pcNiche) continue;
+    $pcNicheLabels[$pcNicheId] = $pcNiche['label'] ?: $pcNicheId;
     $pcNichePools[$pcNicheId] = $pcNiche['city_blocks'] ?? [];
     $pcNicheServicePools[$pcNicheId] = $pcNiche['service_blocks'] ?? [];
     $pcNicheAlways[$pcNicheId] = array_merge($pcNiche['always_city_blocks'] ?? [], $pcNiche['always_service_blocks'] ?? []);
@@ -318,7 +320,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 <div class="fg"><label>Niche <span style="color:#dc2626;">*</span></label>
                     <select name="niche_id" required>
                         <option value="">— choose —</option>
-                        <?php foreach ($niches as $nid): ?><option value="<?= h($nid) ?>" <?= ($wizardDraft['niche_id'] ?? '') === $nid ? 'selected' : '' ?>><?= h($nid) ?></option><?php endforeach; ?>
+                        <?php foreach ($niches as $nid): ?><option value="<?= h($nid) ?>" <?= ($wizardDraft['niche_id'] ?? '') === $nid ? 'selected' : '' ?>><?= h($pcNicheLabels[$nid] ?? $nid) ?></option><?php endforeach; ?>
                     </select>
                 </div>
             </div>
@@ -353,8 +355,10 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 
         <div class="pc-step-panel" data-step-panel="3">
             <div class="pc-form-row">
-                <div class="fg"><label>Drive minutes from hub</label><input type="number" name="first_city_drive_minutes" min="0" value="15"></div>
-                <div class="fg"><label>Service radius (minutes)</label><input type="number" name="radius_minutes" min="0" value="30"></div>
+                <div class="fg"><label>Drive time for the cities you're adding now (minutes)</label>
+                    <input type="number" name="first_city_drive_minutes" min="0" value="15" title="Applied to every city you pick below in this wizard run"></div>
+                <div class="fg"><label>Default service radius for this client going forward (minutes)</label>
+                    <input type="number" name="radius_minutes" min="0" value="30" title="Saved on the client record as the default for any city added later, e.g. via Add Page"></div>
                 <div class="fg"><label>URL base path</label><input type="text" name="url_base_path" value="service-area"></div>
 
                 <div class="pc-section-label" style="flex-basis:100%;">Pick cities <span style="color:#dc2626;">*</span></div>
@@ -870,7 +874,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 p.classList.toggle('is-done', s < n);
             });
             if (n === 3) {
-                var nicheLabel = nicheSelect.value || '(none picked in step 1)';
+                var nicheLabel = (nicheSelect.options[nicheSelect.selectedIndex] && nicheSelect.value) ? nicheSelect.options[nicheSelect.selectedIndex].text : '(none picked in step 1)';
                 document.getElementById('pc-topics-niche-hint').textContent = 'City topics for "' + nicheLabel + '" (picked in step 1).';
             }
             if (n === 4) buildReview();
@@ -931,7 +935,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             var html = reviewRow('Business name', form.querySelector('[name="business_name"]').value)
                 + reviewRow('Domain', form.querySelector('[name="domain"]').value)
                 + reviewRow('Agency', form.querySelector('[name="agency_id"]').value)
-                + reviewRow('Niche', form.querySelector('[name="niche_id"]').value);
+                + reviewRow('Niche', nicheSelect.options[nicheSelect.selectedIndex] ? nicheSelect.options[nicheSelect.selectedIndex].text : '');
             html += reviewExpandableRow('Cities', cityLabels);
             html += reviewExpandableRow('Services', checkedServiceLabels);
             html += reviewRow('Pages to create', String(cityLabels.length * checkedServiceLabels.length - excludedCombos.size)
