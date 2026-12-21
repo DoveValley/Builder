@@ -218,7 +218,7 @@ lpc_admin_open('pluscities_clients', 'Add Page');
                 }
             ?>
                 <label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.84rem;">
-                    <input type="checkbox" class="pc-service-cb" name="services[]" value="<?= h($svc['slug']) ?>">
+                    <input type="checkbox" class="pc-service-cb" name="services[]" value="<?= h($svc['slug']) ?>" data-label="<?= h($svc['label'] ?? $svc['slug']) ?>">
                     <?php if ($photoUrl): ?>
                         <img src="<?= h($photoUrl) ?>" alt="" style="width:32px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--pc-line,#e2e8f2);flex-shrink:0;">
                     <?php else: ?>
@@ -246,7 +246,8 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         <div id="pc-combo-grid-wrap" style="flex-basis:100%;display:none;margin-bottom:10px;">
             <div class="pc-section-label" style="margin:0 0 4px;">Fine-tune which city × service combinations to build</div>
             <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
-                Starts fully checked — uncheck a box when a service genuinely doesn't belong in that city.
+                Pre-checked by the niche's City Size Tiers when it has them configured (see each city's
+                label above), otherwise fully checked — every box stays yours to change by hand either way.
             </p>
             <div style="overflow-x:auto;"><table id="pc-combo-grid-table"></table></div>
         </div>
@@ -287,7 +288,7 @@ lpc_admin_open('pluscities_clients', 'Add Page');
 
     function checkedServices() {
         return Array.prototype.slice.call(document.querySelectorAll('.pc-service-cb:checked'))
-            .map(function(cb) { return { slug: cb.value, label: cb.parentElement.textContent.trim() }; });
+            .map(function(cb) { return { slug: cb.value, label: cb.dataset.label }; });
     }
 
     function rebuildComboGrid() {

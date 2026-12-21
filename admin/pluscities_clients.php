@@ -400,7 +400,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                         <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;">
                             <?php foreach ($pcSvcList as $pcSvc): ?>
                                 <label style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:.84rem;">
-                                    <input type="checkbox" class="pc-bulk-service-cb" name="services[]" value="<?= h($pcSvc['slug']) ?>" data-niche="<?= h($pcNicheId) ?>">
+                                    <input type="checkbox" class="pc-bulk-service-cb" name="services[]" value="<?= h($pcSvc['slug']) ?>" data-niche="<?= h($pcNicheId) ?>" data-label="<?= h($pcSvc['label']) ?>">
                                     <?php if ($pcSvc['photo']): ?>
                                         <img src="<?= h($pcSvc['photo']) ?>" alt="" style="width:32px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--pc-line,#e2e8f2);flex-shrink:0;">
                                     <?php else: ?>
@@ -425,7 +425,9 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 <div id="pc-combo-grid-wrap" style="flex-basis:100%;display:none;margin-bottom:10px;">
                     <div class="pc-section-label" style="margin:0 0 4px;">Fine-tune which city × service combinations to build</div>
                     <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
-                        Starts fully checked — uncheck a box when a service genuinely doesn't belong in that city.
+                        Pre-checked by the niche's City Size Tiers when it has them configured (see each
+                        city's label above), otherwise fully checked — every box stays yours to change by
+                        hand either way.
                     </p>
                     <div style="overflow-x:auto;"><table id="pc-combo-grid-table"></table></div>
                 </div>
@@ -596,7 +598,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         function syncExcludedField() { excludedField.value = Array.from(excludedCombos).join('\n'); }
         function activeCheckedServices() {
             return Array.prototype.slice.call(document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]:checked'))
-                .map(function(cb) { return { slug: cb.value, label: cb.parentElement.textContent.trim() }; });
+                .map(function(cb) { return { slug: cb.value, label: cb.dataset.label }; });
         }
 
         function rebuildComboGrid(isSinglePage) {
@@ -923,7 +925,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             var cityLabels = selectedCities.map(function(c) { return c.city + ', ' + c.ss; });
             var checkedServiceLabels = Array.prototype.slice.call(
                 document.querySelectorAll('.pc-bulk-service-cb[data-niche="' + nicheSelect.value + '"]:checked')
-            ).map(function(cb) { return cb.parentElement.textContent.trim(); });
+            ).map(function(cb) { return cb.dataset.label; });
             var isSinglePage = cityLabels.length === 1 && checkedServiceLabels.length === 1;
 
             var html = reviewRow('Business name', form.querySelector('[name="business_name"]').value)
