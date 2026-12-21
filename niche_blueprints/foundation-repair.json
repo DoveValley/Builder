@@ -299,7 +299,19 @@
         "homes_by_decade"
     ],
     "niche_id": "foundation-repair",
-    "updated_at": "2026-12-05T22:22:15+00:00",
+    "updated_at": "2026-12-21T00:45:10+00:00",
     "created_at": "2026-11-28T20:38:51+00:00",
-    "wants_soil_snapshot": true
+    "wants_soil_snapshot": true,
+    "city_tier_small_max": 9999,
+    "city_tier_large_min": 50000,
+    "city_tier_small_services": [
+        "foundation-repair"
+    ],
+    "city_tier_medium_services": [
+        "foundation-repair",
+        "foundation-crack-repair",
+        "foundation-leveling",
+        "foundation-inspection",
+        "basement-waterproofing"
+    ]
 }

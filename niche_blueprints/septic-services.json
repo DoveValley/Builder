@@ -20,23 +20,11 @@
                 "provider": "dataforseo",
                 "checked_at": "2026-12-18T05:30:54+00:00"
             },
-            "secondary_keywords": [],
+            "secondary_keywords": [
+                "septic tank pumping cost",
+                "septic tank cleaning service"
+            ],
             "main": true
-        },
-        {
-            "slug": "septic-tank-cleaning",
-            "label": "Septic Tank Cleaning",
-            "primary_keyword": "septic tank cleaning",
-            "primary_keyword_data": {
-                "volume": "18100",
-                "kd": "21",
-                "cpc": "21.15",
-                "score": 5,
-                "provider": "dataforseo",
-                "checked_at": "2026-12-18T05:30:54+00:00"
-            },
-            "secondary_keywords": [],
-            "main": false
         },
         {
             "slug": "septic-system-repair",
@@ -129,16 +117,81 @@
             "main": false
         },
         {
-            "slug": "septic-tank-riser-installation",
-            "label": "Septic Tank Riser Installation",
-            "primary_keyword": "septic tank riser installation",
+            "slug": "emergency-septic-service",
+            "label": "Emergency Septic Service",
+            "primary_keyword": "emergency septic service",
             "primary_keyword_data": {
-                "volume": "1900",
+                "volume": "1600",
                 "kd": "0",
-                "cpc": "4.47",
+                "cpc": "33.08",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-20T23:54:44+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-pump-replacement",
+            "label": "Septic Pump Replacement",
+            "primary_keyword": "septic pump replacement",
+            "primary_keyword_data": {
+                "volume": "480",
+                "kd": "0",
+                "cpc": "11.40",
+                "score": 7,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-20T23:54:44+00:00"
+            },
+            "secondary_keywords": [],
+            "main": false
+        },
+        {
+            "slug": "septic-tank-locating",
+            "label": "Septic Tank Locating",
+            "primary_keyword": "septic tank locating",
+            "primary_keyword_data": {
+                "volume": "3600",
+                "kd": "0",
+                "cpc": "4.34",
                 "score": 6,
                 "provider": "dataforseo",
-                "checked_at": "2026-12-18T05:30:59+00:00"
+                "checked_at": "2026-12-20T23:54:44+00:00"
+            },
+            "secondary_keywords": [
+                "septic tank riser installation"
+            ],
+            "main": false
+        },
+        {
+            "slug": "septic-system-services",
+            "label": "Septic System Services",
+            "primary_keyword": "septic system services",
+            "primary_keyword_data": {
+                "volume": "27100",
+                "kd": "0",
+                "cpc": "24.44",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-21T00:25:29+00:00"
+            },
+            "secondary_keywords": [
+                "septic services",
+                "septic company"
+            ],
+            "main": false
+        },
+        {
+            "slug": "septic-system-maintenance",
+            "label": "Septic System Maintenance",
+            "primary_keyword": "septic system maintenance",
+            "primary_keyword_data": {
+                "volume": "49500",
+                "kd": "22",
+                "cpc": "11.57",
+                "score": 4,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-21T00:25:29+00:00"
             },
             "secondary_keywords": [],
             "main": false
@@ -157,7 +210,18 @@
     "safety_toolkit_items": [],
     "climate_chart_ids": [],
     "niche_id": "septic-services",
-    "updated_at": "2026-12-18T05:30:59+00:00",
+    "updated_at": "2026-12-21T00:43:00+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",
-    "wants_soil_snapshot": false
+    "wants_soil_snapshot": false,
+    "city_tier_small_max": 9999,
+    "city_tier_large_min": 20000,
+    "city_tier_small_services": [
+        "septic-system-services"
+    ],
+    "city_tier_medium_services": [
+        "septic-tank-pumping",
+        "septic-system-services",
+        "emergency-septic-service",
+        "septic-inspection"
+    ]
 }

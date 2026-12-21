@@ -133,7 +133,15 @@
         "homes_by_decade"
     ],
     "niche_id": "hvac",
-    "updated_at": "2026-12-05T20:25:27+00:00",
+    "updated_at": "2026-12-21T00:46:38+00:00",
     "created_at": "2026-11-21T20:34:15+00:00",
-    "wants_soil_snapshot": false
+    "wants_soil_snapshot": false,
+    "city_tier_small_max": 24999,
+    "city_tier_large_min": 100000,
+    "city_tier_small_services": [
+        "ac-repair"
+    ],
+    "city_tier_medium_services": [
+        "ac-repair"
+    ]
 }
