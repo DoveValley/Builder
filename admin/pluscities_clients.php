@@ -123,6 +123,7 @@ foreach ($niches as $pcNicheId) {
             'label' => $s['label'] ?: $s['slug'],
             'photo' => pluscities_resolve_service_image_url([], $pcNiche, $s['slug']) ?? pluscities_resolve_image_url([], $pcNiche, 'hero'),
             'primary_keyword' => $s['primary_keyword'] ?? '',
+            'main' => !empty($s['main']),
         ],
         $pcNiche['services'] ?? []
     );
@@ -407,6 +408,9 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                                     <?php endif; ?>
                                     <span style="flex:1;">
                                         <?= h($pcSvc['label']) ?>
+                                        <?php if ($pcSvc['main']): ?>
+                                            <span style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:#1e3a5f;background:#eef2f7;border-radius:8px;padding:1px 6px;margin-left:4px;" title="The niche's flagship service — gets a larger page recipe (more blocks, more words) than every other service">Main</span>
+                                        <?php endif; ?>
                                         <?php if ($pcSvc['primary_keyword'] !== ''): ?>
                                             <div style="font-size:.74rem;color:var(--pc-muted,#52607a);font-weight:400;">target: &quot;<?= h($pcSvc['primary_keyword']) ?>&quot;</div>
                                         <?php endif; ?>
