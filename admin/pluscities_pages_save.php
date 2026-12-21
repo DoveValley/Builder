@@ -100,5 +100,9 @@ foreach ($pageIds as $pageId) {
 }
 
 $msg = $okCount . ' page(s) updated.';
-if ($failMsgs) $msg .= ' Issues: ' . implode('; ', array_slice($failMsgs, 0, 3));
+if ($failMsgs) {
+    $shown = array_slice($failMsgs, 0, 3);
+    $remaining = count($failMsgs) - count($shown);
+    $msg .= ' Issues: ' . implode('; ', $shown) . ($remaining > 0 ? ' (+' . $remaining . ' more)' : '');
+}
 header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg));
