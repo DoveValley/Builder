@@ -55,7 +55,7 @@ general retail store.
 26. Junk removal
 27. Carpet cleaning
 28. Handyman services
-29. Septic tank service
+29. Septic tank service — *built* (`septic-services`)
 30. Chimney sweep
 31. Deck & patio builders
 32. Siding installation

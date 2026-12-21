@@ -204,13 +204,14 @@ what a new page actually ships with by default out of that pool — that's a sec
 Families, since 2026-12-05), genuinely separate concern: this doc's table answers "can a page have X
 at all," the other doc answers "does a new page start with X pre-checked."
 
-## The 7 real niches today, and which family owns their blocks
+## The 8 real niches today, and which family owns their blocks
 
 | Niche | Family | What that gets it |
 |---|---|---|
 | `hvac` | home-trades | Full 9-type pool, climate chart always on, contractor compliance rules |
 | `water-damage-restoration` | home-trades | Same as above — repointed here from the old `restoration` family in the 2026-11-26 consolidation, with its 45-minute radius preserved via `radius_minutes_override` |
 | `foundation-repair` | home-trades | Same as above, unmodified — inherits home-trades' pool/always-on/compliance verbatim, with its own 45-minute `radius_minutes_override` (built 2026-11-28; also the niche that surfaced the missing "source the image" step, see Building a Niche Blueprint) |
+| `septic-services` | home-trades | Same as above, unmodified (`radius_minutes_override: null`, no blocks removed from the family pool) — built from scratch 2026-12-18 for Dove Valley's `septicpartners.com` rank-and-rent client |
 | `dental-practice` | medical-wellness | The short pool, no climate chart, medical compliance rules |
 | `med-spa` | medical-wellness | Same as `dental-practice` |
 | `lawyer` | legal | Legal's own narrower pool (3 contractor-specific service blocks dropped at the family level). Adopted `drivers[]` for the first time 2026-12-01 — `real-estate-law`/`bankruptcy` each got the `house-age`/`census_acs` driver, `personal-injury` marked `main`; 30 of 30 real pages now live on `demo-lawyer.q111.xyz` |

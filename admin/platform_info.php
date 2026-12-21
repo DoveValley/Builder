@@ -49,12 +49,21 @@ $tab = $_GET['tab'] ?? 'who_logged_in';
 if (!isset($TABS[$tab])) $tab = 'who_logged_in';
 
 // Purely a display grouping for the tab bar — $TABS above stays the flat
-// key => label map everything else (validation, tab lookups) uses.
+// key => label map everything else (validation, tab lookups) uses. The old
+// single 'System' row (16 tabs, one flat list) was split into subject-based
+// rows below (2026-12-20) so related tabs sit together instead of requiring
+// a scan of 16 flat links — every tab is still its own standalone clickable
+// page, nothing merged or removed.
 $TAB_ROWS = [
     ['label' => 'Settings', 'tabs' => ['who_logged_in']],
     ['label' => 'PlusCities', 'tabs' => ['how_it_works', 'content_workflow', 'client_approval_stage', 'spec_document', 'city_page']],
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
-    ['label' => 'System', 'tabs' => ['roadmap', 'claude', 'use_cases', 'flow_diagrams', 'users', 'family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture', 'research', 'plugin', 'service_area_page', 'temp_foundation_items', 'demo_sites_proof', 'demo_sites_samples']],
+    ['label' => 'Roadmap', 'section_title' => 'System', 'tabs' => ['roadmap']],
+    ['label' => 'Reference Docs', 'tabs' => ['claude', 'use_cases', 'flow_diagrams', 'users']],
+    ['label' => 'Niche & Block Architecture', 'tabs' => ['family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture']],
+    ['label' => 'Platform Features', 'tabs' => ['research', 'plugin', 'service_area_page']],
+    ['label' => 'Demo Sites', 'tabs' => ['demo_sites_proof', 'demo_sites_samples']],
+    ['label' => 'Active Projects', 'tabs' => ['temp_foundation_items']],
 ];
 
 function platform_info_fmt_duration(int $seconds): string {
@@ -1041,10 +1050,14 @@ function platform_info_content_flow_data(): array {
 .pcadmin-subtabs-row-label { font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; color:var(--pc-muted); margin:10px 0 2px; }
 .pcadmin-subtabs-row .pcadmin-subtabs { margin-bottom:10px; border-bottom:none; }
 .pcadmin-subtabs-row:last-of-type .pcadmin-subtabs { border-bottom:1px solid var(--pc-line); margin-bottom:22px; }
+.pcadmin-subtabs-section-title { font-family:'Space Grotesk',sans-serif; font-size:1.1rem; font-weight:700; color:#1e3a5f; margin:22px 0 6px; padding-top:14px; border-top:1px solid var(--pc-line); }
 </style>
 </head>
 <?php lpc_admin_open('platform_info', 'Platform Information'); ?>
 <?php foreach ($TAB_ROWS as $row): ?>
+<?php if (!empty($row['section_title'])): ?>
+    <div class="pcadmin-subtabs-section-title"><?= h($row['section_title']) ?></div>
+<?php endif; ?>
 <div class="pcadmin-subtabs-row">
     <div class="pcadmin-subtabs-row-label"><?= h($row['label']) ?></div>
     <div class="pcadmin-subtabs">
@@ -2109,30 +2122,36 @@ function platform_info_content_flow_data(): array {
 <?php endif; ?>
 
 <?php if ($tab === 'niche_to_family'):
-    $roadmapPath = __DIR__ . '/../docs/pluscities-niche-roadmap.md';
-    $roadmapText = is_file($roadmapPath) ? file_get_contents($roadmapPath) : null;
+    // Variable names deliberately distinct from the 'roadmap' tab's own
+    // $r/$section vars above (platform_info_roadmap_data()) even though the
+    // backing file is historically named pluscities-niche-roadmap.md — that
+    // filename is shared by reference across 5 other docs (see its own
+    // cross-references), so it's left as-is; only the risk of a future
+    // reader conflating this with the Product Roadmap tab is fixed here.
+    $n2fPath = __DIR__ . '/../docs/pluscities-niche-roadmap.md';
+    $n2fText = is_file($n2fPath) ? file_get_contents($n2fPath) : null;
     ?>
     <h3 style="margin-top:0;color:#1e3a5f;">Niche to Family</h3>
     <p style="font-size:.88rem;line-height:1.7;">
         The locked ~50-niche buildout list (2026-11-26) — ranked by real agency purchase-demand, not
         build convenience — mapped to the 4 families on the Family to Niche Blocks tab, with an explicit
-        build-first order. 7 are already real (<code>hvac</code>, <code>water-damage-restoration</code>,
-        <code>foundation-repair</code>, <code>dental-practice</code>, <code>med-spa</code>,
-        <code>lawyer</code>, <code>insurance-agency</code>); the rest are planning only, not yet
-        authored as real <code>niche_blueprints/*.json</code> files.
+        build-first order. 8 are already real (<code>hvac</code>, <code>water-damage-restoration</code>,
+        <code>foundation-repair</code>, <code>septic-services</code>, <code>dental-practice</code>,
+        <code>med-spa</code>, <code>lawyer</code>, <code>insurance-agency</code>); the rest are planning
+        only, not yet authored as real <code>niche_blueprints/*.json</code> files.
     </p>
-    <?php if ($roadmapText === null): ?>
+    <?php if ($n2fText === null): ?>
         <div class="lpc-empty"><h2>File not found</h2>
             <p>Expected it at <code>docs/pluscities-niche-roadmap.md</code>.</p></div>
     <?php else: ?>
         <p style="font-size:.88rem;line-height:1.7;">
             Source file: <code>docs/pluscities-niche-roadmap.md</code>, last updated
-            <?= h(date('Y-m-d H:i', filemtime($roadmapPath))) ?>.
+            <?= h(date('Y-m-d H:i', filemtime($n2fPath))) ?>.
         </p>
         <div style="background:#fff;border:1px solid var(--pc-line, #e2e8f2);border-radius:14px;
                     padding:24px 28px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
                     font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
-                    max-height:none;color:#1C2B45;"><?= h($roadmapText) ?></div>
+                    max-height:none;color:#1C2B45;"><?= h($n2fText) ?></div>
     <?php endif; ?>
 <?php endif; ?>
 
