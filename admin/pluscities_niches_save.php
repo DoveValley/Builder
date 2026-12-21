@@ -331,6 +331,96 @@ if ($action === 'validate_keyword') {
     exit;
 }
 
+if ($action === 'save_primary_keyword') {
+    // Deliberately separate from the Services textarea above (which only adds/
+    // removes whole services, matched by slug) — editing a keyword's wording
+    // there risked a slug mismatch silently reading as "service deleted, new
+    // one created," wiping its validated score/secondary keywords. This path
+    // can't do that: it's matched by slug, never re-parsed from free text.
+    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
+    $slug    = trim((string) ($_POST['service_slug'] ?? ''));
+    $niche   = pluscities_niche_load($nicheId);
+    if (!$niche) { header('Location: pluscities_niches.php?msg=error:Niche+not+found'); exit; }
+
+    $newKeyword = trim((string) ($_POST['primary_keyword'] ?? ''));
+    $found = false;
+    foreach ($niche['services'] as $i => $svc) {
+        if (($svc['slug'] ?? '') === $slug) {
+            // A changed keyword invalidates its old score — that score was
+            // measured against the PREVIOUS wording, and silently keeping it
+            // attached to new wording would show a confident-looking number
+            // that no longer means anything. Unchanged wording keeps its score.
+            if (($svc['primary_keyword'] ?? '') !== $newKeyword) {
+                $niche['services'][$i]['primary_keyword_data'] = null;
+            }
+            $niche['services'][$i]['primary_keyword'] = $newKeyword;
+            $found = true;
+            break;
+        }
+    }
+    if (!$found) { header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Service+not+found'); exit; }
+
+    pluscities_niche_save($nicheId, $niche);
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'save_primary_keyword', 'niche:' . $nicheId . ' / ' . $slug, '');
+    header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=success:Primary+keyword+saved'); exit;
+}
+
+if ($action === 'save_city_tiers') {
+    // City-size defaults for the Add Page / New Client combo grid — see
+    // includes/pluscities_niche_library.php's pluscities_city_tier_default_
+    // services() for how a real city's population + these settings combine
+    // into "what's pre-checked." Both population fields blank means tiering
+    // is off for this niche (0 is a real, valid cutoff; blank/null is not the
+    // same as 0) — every city then starts fully checked, unchanged from
+    // before this feature existed.
+    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
+    $niche   = pluscities_niche_load($nicheId);
+    if (!$niche) { header('Location: pluscities_niches.php?msg=error:Niche+not+found'); exit; }
+
+    $smallMax = trim((string) ($_POST['city_tier_small_max'] ?? ''));
+    $largeMin = trim((string) ($_POST['city_tier_large_min'] ?? ''));
+    $niche['city_tier_small_max'] = $smallMax === '' ? null : (int) $smallMax;
+    $niche['city_tier_large_min'] = $largeMin === '' ? null : (int) $largeMin;
+
+    $validSlugs = array_column($niche['services'], 'slug');
+    $niche['city_tier_medium_services'] = array_values(array_intersect((array) ($_POST['tier_medium'] ?? []), $validSlugs));
+    $niche['city_tier_small_services']  = array_values(array_intersect((array) ($_POST['tier_small'] ?? []), $validSlugs));
+
+    pluscities_niche_save($nicheId, $niche);
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'save_city_tiers', 'niche:' . $nicheId, '');
+    header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=success:City+size+tiers+saved'); exit;
+}
+
+if ($action === 'save_secondary_keywords') {
+    // Secondary keywords exist to give the AI writer (includes/pluscities_
+    // writer.php's pluscities_keyword_focus_instruction()) real related terms
+    // it may work in naturally — NEVER meant to compete with or dilute the
+    // service's own primary_keyword, which stays the one thing every section
+    // is told to stay centered on. Comma-separated here (not pipe-delimited
+    // like the Services textarea above) since a keyword phrase itself can
+    // contain neither character safely, and commas read naturally for a list
+    // of short phrases.
+    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
+    $slug    = trim((string) ($_POST['service_slug'] ?? ''));
+    $niche   = pluscities_niche_load($nicheId);
+    if (!$niche) { header('Location: pluscities_niches.php?msg=error:Niche+not+found'); exit; }
+
+    $keywords = array_values(array_filter(array_map('trim', explode(',', (string) ($_POST['secondary_keywords'] ?? '')))));
+    $found = false;
+    foreach ($niche['services'] as $i => $svc) {
+        if (($svc['slug'] ?? '') === $slug) {
+            $niche['services'][$i]['secondary_keywords'] = $keywords;
+            $found = true;
+            break;
+        }
+    }
+    if (!$found) { header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Service+not+found'); exit; }
+
+    pluscities_niche_save($nicheId, $niche);
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'save_secondary_keywords', 'niche:' . $nicheId . ' / ' . $slug, '');
+    header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=success:Secondary+keywords+saved'); exit;
+}
+
 if ($action === 'remove_image_slot') {
     // Low-risk by comparison to the whole-entity deletes below — one array
     // entry, not a file — so no type-to-confirm needed. The uploaded image

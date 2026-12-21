@@ -192,7 +192,12 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
     <?php foreach ($niches as $n): ?>
         <div class="pc-row">
             <div><strong><?= h($n['label'] ?: $n['niche_id']) ?></strong>
-                <div style="font-size:.78rem;color:var(--pc-muted,#52607a);"><?= h($n['niche_id']) ?> — family: <?= h($n['family_id']) ?> — <?= count($n['services']) ?> service(s)</div></div>
+                <div style="font-size:.78rem;color:var(--pc-muted,#52607a);">
+                    <?= h($n['niche_id']) ?> — family: <?= h($n['family_id']) ?> — <?= count($n['services']) ?> service(s)
+                    — tiers: <?= ($n['city_tier_small_max'] === null && $n['city_tier_large_min'] === null)
+                        ? 'not configured'
+                        : 'Small ≤' . number_format((int) ($n['city_tier_small_max'] ?? 0)) . ', Large ≥' . number_format((int) ($n['city_tier_large_min'] ?? 0)) ?>
+                </div></div>
             <a href="?edit_niche=<?= h($n['niche_id']) ?>" class="btn-sm-outline">Edit</a>
         </div>
     <?php endforeach; ?>
@@ -475,26 +480,89 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
         })();
         </script>
 
-        <h4 style="margin-top:18px;">Validate a service's keyword</h4>
+        <h4 style="margin-top:18px;">Per-service keywords</h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
-            Runs once, against real search data, using the same shared keyword-scoring module the fleet
-            already uses (<code>infra_kw_score()</code>) — not a per-page cost.
+            Editing the primary keyword here (not the Services box above) keeps its slug/photo/secondary-
+            keywords intact — the Services box above is for adding or removing whole services, not for
+            fixing a keyword's wording. Changing the primary keyword here clears its old validated score,
+            since that score was measured against the previous wording, not this one — Validate again to
+            get a current one. Scoring uses the same shared module the fleet already uses
+            (<code>infra_kw_score()</code>) — not a per-page cost.
         </p>
         <?php foreach ($editingNiche['services'] as $svc): ?>
-            <form method="post" action="pluscities_niches_save.php" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-                <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
-                <input type="hidden" name="action" value="validate_keyword">
-                <input type="hidden" name="niche_id" value="<?= h($editingNiche['niche_id']) ?>">
-                <input type="hidden" name="service_slug" value="<?= h($svc['slug']) ?>">
-                <span style="min-width:160px;"><?= h($svc['label']) ?></span>
-                <span style="font-size:.78rem;color:var(--pc-muted,#52607a);">
-                    <?= !empty($svc['primary_keyword_data'])
-                        ? 'score ' . h((string) $svc['primary_keyword_data']['score']) . '/10 (checked ' . h($svc['primary_keyword_data']['checked_at']) . ')'
-                        : 'not yet validated' ?>
-                </span>
-                <button type="submit" class="btn-sm-outline">Validate Keyword</button>
-            </form>
+            <div style="padding:8px 0 10px;border-bottom:1px solid #f1f5f9;margin-bottom:4px;">
+                <div style="font-size:.84rem;font-weight:600;margin-bottom:4px;"><?= h($svc['label']) ?></div>
+                <form method="post" action="pluscities_niches_save.php" style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="save_primary_keyword">
+                    <input type="hidden" name="niche_id" value="<?= h($editingNiche['niche_id']) ?>">
+                    <input type="hidden" name="service_slug" value="<?= h($svc['slug']) ?>">
+                    <span style="min-width:110px;font-size:.78rem;color:var(--pc-muted,#52607a);">Primary keyword</span>
+                    <input type="text" name="primary_keyword" style="flex:1;font-size:.82rem;" value="<?= h($svc['primary_keyword'] ?? '') ?>">
+                    <button type="submit" class="btn-sm-outline">Save</button>
+                </form>
+                <form method="post" action="pluscities_niches_save.php" style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="validate_keyword">
+                    <input type="hidden" name="niche_id" value="<?= h($editingNiche['niche_id']) ?>">
+                    <input type="hidden" name="service_slug" value="<?= h($svc['slug']) ?>">
+                    <span style="min-width:110px;"></span>
+                    <span style="font-size:.78rem;color:var(--pc-muted,#52607a);flex:1;">
+                        <?= !empty($svc['primary_keyword_data'])
+                            ? 'score ' . h((string) $svc['primary_keyword_data']['score']) . '/10 (checked ' . h($svc['primary_keyword_data']['checked_at']) . ')'
+                            : 'not yet validated' ?>
+                    </span>
+                    <button type="submit" class="btn-sm-outline">Validate Keyword</button>
+                </form>
+                <form method="post" action="pluscities_niches_save.php" style="display:flex;gap:8px;align-items:center;">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="action" value="save_secondary_keywords">
+                    <input type="hidden" name="niche_id" value="<?= h($editingNiche['niche_id']) ?>">
+                    <input type="hidden" name="service_slug" value="<?= h($svc['slug']) ?>">
+                    <span style="min-width:110px;font-size:.78rem;color:var(--pc-muted,#52607a);">Secondary keywords</span>
+                    <input type="text" name="secondary_keywords" style="flex:1;font-size:.82rem;"
+                        placeholder="comma-separated related terms, e.g. leach field repair, drain field replacement"
+                        value="<?= h(implode(', ', $svc['secondary_keywords'] ?? [])) ?>"
+                        title="Related search terms the writer may mention naturally — never allowed to compete with the primary keyword above">
+                    <button type="submit" class="btn-sm-outline">Save</button>
+                </form>
+            </div>
         <?php endforeach; ?>
+
+        <h4 style="margin-top:18px;">City Size Tiers</h4>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
+            Controls what's pre-checked on the city &times; service grid (Add Page, New Client) based on
+            each city's real population — still fully overridable by hand there, this only sets the
+            starting point. A city with no population on file is treated as Small. Leave both population
+            fields blank to turn this off entirely for this niche — every city then starts fully checked,
+            today's behavior, unchanged.
+        </p>
+        <form method="post" action="pluscities_niches_save.php">
+            <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+            <input type="hidden" name="action" value="save_city_tiers">
+            <input type="hidden" name="niche_id" value="<?= h($editingNiche['niche_id']) ?>">
+            <div class="pc-form-row">
+                <div class="fg"><label>Small: population at or below</label>
+                    <input type="number" name="city_tier_small_max" min="0" value="<?= h((string) ($editingNiche['city_tier_small_max'] ?? '')) ?>"></div>
+                <div class="fg"><label>Large: population at or above</label>
+                    <input type="number" name="city_tier_large_min" min="0" value="<?= h((string) ($editingNiche['city_tier_large_min'] ?? '')) ?>"></div>
+            </div>
+            <table class="lpc-table" style="margin:10px 0;">
+                <thead><tr><th>Service</th><th style="text-align:center;">Medium</th><th style="text-align:center;">Small</th></tr></thead>
+                <tbody>
+                <?php foreach ($editingNiche['services'] as $svc): ?>
+                    <tr>
+                        <td><?= h($svc['label']) ?></td>
+                        <td style="text-align:center;"><input type="checkbox" name="tier_medium[]" value="<?= h($svc['slug']) ?>"
+                            <?= in_array($svc['slug'], $editingNiche['city_tier_medium_services'] ?? [], true) ? 'checked' : '' ?>></td>
+                        <td style="text-align:center;"><input type="checkbox" name="tier_small[]" value="<?= h($svc['slug']) ?>"
+                            <?= in_array($svc['slug'], $editingNiche['city_tier_small_services'] ?? [], true) ? 'checked' : '' ?>></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <button type="submit" class="btn-sm-outline">Save City Size Tiers</button>
+        </form>
 
         <div style="margin-top:18px;padding-top:14px;border-top:1px solid #fecaca;">
             <h4 style="margin:0 0 6px;color:#991b1b;">Danger Zone</h4>

@@ -101,6 +101,7 @@ $pcNicheAlways = [];
 $pcNicheHappyCity = [];
 $pcNicheHappyService = [];
 $pcNicheServices = [];
+$pcNicheCityTiers = [];
 foreach ($niches as $pcNicheId) {
     $pcNiche = pluscities_niche_resolved($pcNicheId);
     if (!$pcNiche) continue;
@@ -115,6 +116,17 @@ foreach ($niches as $pcNicheId) {
         fn($s) => ['slug' => $s['slug'], 'label' => $s['label'] ?: $s['slug']],
         $pcNiche['services'] ?? []
     );
+    // City-size tier defaults — see includes/pluscities_niche_library.php's
+    // pluscities_city_tier_default_services() for the server-side source of
+    // truth this mirrors, and admin/pluscities_page_add.php for the identical
+    // mechanism on the single-client Add Page screen (kept in sync by hand;
+    // no shared runtime between PHP and either inline script).
+    $pcNicheCityTiers[$pcNicheId] = [
+        'smallMax' => $pcNiche['city_tier_small_max'] ?? null,
+        'largeMin' => $pcNiche['city_tier_large_min'] ?? null,
+        'smallServices' => $pcNiche['city_tier_small_services'] ?? [],
+        'mediumServices' => $pcNiche['city_tier_medium_services'] ?? [],
+    ];
 }
 ?>
 <!DOCTYPE html>
@@ -541,6 +553,12 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         // "no stale pick rides along" discipline onNicheChange() already
         // applies to the block-topic pickers above.
         var excludedCombos = new Set();
+        // Every combo this function has ever assigned a city-size-tier default
+        // to — a tier default is a one-time starting point per combo, never
+        // recomputed on a later rebuild, so it can't silently overwrite a
+        // combo a human already toggled by hand. Same mechanism as
+        // admin/pluscities_page_add.php's own decidedCombos.
+        var decidedCombos = new Set();
         var gridWrapEl    = document.getElementById('pc-combo-grid-wrap');
         var gridTableEl   = document.getElementById('pc-combo-grid-table');
         var excludedField = document.getElementById('pc-excluded-combos');
@@ -557,7 +575,20 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             var cities = selectedCities;
             var validKeys = new Set();
             cities.forEach(function(c) { services.forEach(function(s) { validKeys.add(comboKey(c.id, s.slug)); }); });
+
+            var activeNicheId = nicheSelect.value;
+            var allServiceSlugs = services.map(function(s) { return s.slug; });
+            cities.forEach(function(c) {
+                var defaultSlugs = pcCityTierDefaultServices(c.population, allServiceSlugs, activeNicheId);
+                services.forEach(function(s) {
+                    var key = comboKey(c.id, s.slug);
+                    if (decidedCombos.has(key)) return;
+                    decidedCombos.add(key);
+                    if (defaultSlugs.indexOf(s.slug) === -1) excludedCombos.add(key);
+                });
+            });
             Array.from(excludedCombos).forEach(function(k) { if (!validKeys.has(k)) excludedCombos.delete(k); });
+            Array.from(decidedCombos).forEach(function(k) { if (!validKeys.has(k)) decidedCombos.delete(k); });
 
             if (isSinglePage || cities.length < 1 || services.length < 1 || cities.length * services.length <= 1) {
                 gridWrapEl.style.display = 'none';
@@ -645,9 +676,22 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             syncHiddenFields();
             updateCombo();
         }
+        var pcCityTiersByNiche = <?= json_encode($pcNicheCityTiers) ?>;
+        function pcCityTierDefaultServices(population, allSlugs, nicheId) {
+            var tiers = pcCityTiersByNiche[nicheId];
+            if (!tiers || (tiers.smallMax == null && tiers.largeMin == null)) return allSlugs;
+            var tier;
+            if (population == null) tier = 'small';
+            else if (tiers.smallMax != null && population <= tiers.smallMax) tier = 'small';
+            else if (tiers.largeMin != null && population >= tiers.largeMin) tier = 'large';
+            else tier = 'medium';
+            if (tier === 'large') return allSlugs;
+            var picked = tier === 'small' ? tiers.smallServices : tiers.mediumServices;
+            return allSlugs.filter(function(s) { return picked.indexOf(s) !== -1; });
+        }
         function addCity(c) {
             if (selectedCities.some(function(s) { return s.id === c.id; })) return;
-            selectedCities.push({id: c.id, city: c.city, ss: c.ss});
+            selectedCities.push({id: c.id, city: c.city, ss: c.ss, population: c.population != null ? Number(c.population) : null});
             renderSelected();
         }
         function removeCity(id) {

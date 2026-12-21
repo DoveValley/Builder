@@ -327,9 +327,55 @@ function pluscities_niche_defaults(): array
         // movement), not a universal furniture piece like Area Map.
         'wants_soil_snapshot' => false,
 
+        // City-size defaults for the Add Page / New Client combo grid — see
+        // pluscities_city_tier_default_services() below. Both population
+        // fields null (the default for every niche until someone opts in on
+        // the Niche Library screen) means tiering is off for this niche:
+        // every city starts fully checked, same as before this existed.
+        'city_tier_small_max'       => null, // population AT OR BELOW this = Small
+        'city_tier_large_min'       => null, // population AT OR ABOVE this = Large; between the two = Medium
+        'city_tier_small_services'  => [],   // service slugs pre-checked for a Small-tier city
+        'city_tier_medium_services' => [],   // service slugs pre-checked for a Medium-tier city
+
         'created_at' => '',
         'updated_at' => '',
     ];
+}
+
+/**
+ * Given a real city's population (or null if unknown) and a resolved niche's
+ * city-tier settings, returns which service slugs should start CHECKED on the
+ * city x service combo grid (Add Page, New Client wizard) — a default, never
+ * a hard rule; every slot on that grid stays individually overridable by hand
+ * exactly as it already was. Tiering is OFF (every real service slug
+ * returned, i.e. today's unchanged "starts fully checked" behavior) whenever
+ * a niche hasn't set EITHER population cutoff yet — opt-in per niche, not a
+ * platform-wide default every niche suddenly inherits.
+ *
+ * A missing population (null) is treated as Small, not Large — the safer
+ * default when a city's real size isn't on file at all, by explicit decision
+ * (favors fewer thin pages over silently over-building).
+ */
+function pluscities_city_tier_default_services(?int $population, array $resolvedNiche): array
+{
+    $allSlugs = array_column($resolvedNiche['services'] ?? [], 'slug');
+    $smallMax = $resolvedNiche['city_tier_small_max'] ?? null;
+    $largeMin = $resolvedNiche['city_tier_large_min'] ?? null;
+    if ($smallMax === null && $largeMin === null) return $allSlugs;
+
+    if ($population === null) {
+        $tier = 'small';
+    } elseif ($smallMax !== null && $population <= $smallMax) {
+        $tier = 'small';
+    } elseif ($largeMin !== null && $population >= $largeMin) {
+        $tier = 'large';
+    } else {
+        $tier = 'medium';
+    }
+
+    if ($tier === 'large') return $allSlugs;
+    $picked = $tier === 'small' ? ($resolvedNiche['city_tier_small_services'] ?? []) : ($resolvedNiche['city_tier_medium_services'] ?? []);
+    return array_values(array_intersect($picked, $allSlugs));
 }
 
 function pluscities_niche_file(string $niche_id): ?string
@@ -537,6 +583,20 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         $items[] = $liveCount > 0
             ? ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'pass', 'detail' => "$liveCount of " . count($clientIds) . ' client(s) in this niche have 1+ live page.']
             : ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'warn', 'detail' => count($clientIds) . ' client(s) exist but none have a live page yet.'];
+    }
+
+    // Opt-in, not required — a niche with no real deployed clients yet
+    // (nothing to ground a real population cutoff in) correctly stays 'warn'
+    // rather than 'fail'; see pluscities_city_tier_default_services()'s own
+    // doc comment for why "unset" means "every city starts fully checked,"
+    // not a broken/incomplete niche.
+    if ($n['city_tier_small_max'] === null && $n['city_tier_large_min'] === null) {
+        $items[] = ['id' => 'city_tiers', 'label' => 'City size tiers', 'status' => 'warn',
+            'detail' => 'Not configured yet — every city defaults to the full service list on Add Page / New Client (optional, not required to ship).'];
+    } else {
+        $items[] = ['id' => 'city_tiers', 'label' => 'City size tiers', 'status' => 'pass',
+            'detail' => 'Small ≤ ' . number_format((int) ($n['city_tier_small_max'] ?? 0)) . ', Large ≥ ' . number_format((int) ($n['city_tier_large_min'] ?? 0))
+                . ' — Medium gets ' . count($n['city_tier_medium_services'] ?? []) . ' service(s), Small gets ' . count($n['city_tier_small_services'] ?? []) . '.'];
     }
 
     return $items;

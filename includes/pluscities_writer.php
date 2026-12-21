@@ -15,6 +15,32 @@
  */
 
 /**
+ * Shared prompt fragment, used by every AI-writer function below — states
+ * the page's real primary keyword as the section's required central subject
+ * and, if the niche service has any, offers secondary keywords as optional
+ * natural mentions only. Standing rule: a page must always read as being
+ * about its primary keyword first ([[feedback_seo_primary_keyword_focus]]) —
+ * secondary keywords are for incremental search coverage, never allowed to
+ * dilute or compete with that focus. Returns '' when $context carries no
+ * primary_keyword at all (e.g. a caller that hasn't threaded it through yet)
+ * rather than emitting an empty/confusing instruction.
+ */
+function pluscities_keyword_focus_instruction(array $context): string
+{
+    $primary = trim((string) ($context['primary_keyword'] ?? ''));
+    if ($primary === '') return '';
+    $instruction = " Primary keyword this section must stay focused on: \"$primary\" — it should read as "
+        . "the clear, central subject throughout, not just mentioned once and dropped.";
+    $secondary = array_values(array_filter(array_map('trim', (array) ($context['secondary_keywords'] ?? []))));
+    if ($secondary) {
+        $instruction .= " You may also naturally work in related terms for secondary search value: "
+            . implode(', ', $secondary) . " — but only where they fit naturally, and never in a way that "
+            . "dilutes or competes with the primary keyword's focus.";
+    }
+    return $instruction;
+}
+
+/**
  * The standard client-profile facts a spine block may state directly (per
  * spec Section 4's "client profile" allowed source) — one place, so every
  * block that needs them builds the same list the same way.
@@ -102,6 +128,7 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
     $prompt = "Write one short section (heading + 1-2 short paragraphs) for a local-service landing page. "
         . "Section topic: $heading_hint. City: {$context['city_label']}. Service: {$context['service_label']}. "
         . "Business performing the work: {$context['business_name']}."
+        . pluscities_keyword_focus_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
         . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
@@ -177,6 +204,7 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
 
     $prompt = "$items_instruction "
         . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
+        . pluscities_keyword_focus_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
         . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
@@ -240,7 +268,8 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
     $bannedList = $client_facts['_banned_phrases'] ?? [];
 
     $prompt = "Write 3 short FAQ question/answer pairs for a local-service landing page. "
-        . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}.\n\n"
+        . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
+        . pluscities_keyword_focus_instruction($context) . "\n\n"
         . "At least one question must be answered using one of these city-specific facts (tag the claim "
         . "with its [[fact_id]], copied exactly):\n$factList\n"
         . "The client's own facts, stated directly in plain text, NEVER inside [[ ]] brackets (that "

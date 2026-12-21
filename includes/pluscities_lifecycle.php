@@ -751,10 +751,12 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     // wording the niche's display label happens to use.
     $serviceLabel = $block['service_key'];
     $primaryKeyword = $block['service_key'];
+    $secondaryKeywords = [];
     foreach ($niche['services'] ?? [] as $svc) {
         if (($svc['slug'] ?? '') === $block['service_key']) {
             $serviceLabel = $svc['label'];
             $primaryKeyword = trim((string) ($svc['primary_keyword'] ?? '')) ?: $svc['slug'];
+            $secondaryKeywords = $svc['secondary_keywords'] ?? [];
             break;
         }
     }
@@ -764,7 +766,13 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     // "Bedford-TX" in generated body text) instead of reliably normalizing
     // it itself. Same function pluscities_sync.php/pluscities_schema.php
     // already use for the real visible city name.
-    $context = ['city_label' => pluscities_city_label($block['city_id']), 'service_label' => $serviceLabel, 'business_name' => $client['identity']['business_name'] ?? ''];
+    $context = [
+        'city_label' => pluscities_city_label($block['city_id']),
+        'service_label' => $serviceLabel,
+        'business_name' => $client['identity']['business_name'] ?? '',
+        'primary_keyword' => $primaryKeyword,
+        'secondary_keywords' => $secondaryKeywords,
+    ];
     // Which driver (if any) produced this block type, per the platform-wide
     // map (not a per-service list — that per-service override was retired
     // 2026-12-05, see docs/pluscities-block-library-redesign.md step 4).

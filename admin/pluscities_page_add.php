@@ -113,6 +113,32 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         Every page this creates uses this same set automatically — pick cities and services below, nothing else to choose.
     </p>
 
+    <script>
+    // City-size tier defaults for this niche — see includes/pluscities_niche_
+    // library.php's pluscities_city_tier_default_services() for the server-
+    // side source of truth this mirrors (kept in sync by hand; no shared
+    // runtime between PHP and this inline script). smallMax/largeMin null
+    // means tiering is off for this niche — every service stays checked by
+    // default, unchanged from before this existed.
+    var pcCityTiers = <?= json_encode([
+        'smallMax' => $niche['city_tier_small_max'] ?? null,
+        'largeMin' => $niche['city_tier_large_min'] ?? null,
+        'smallServices' => $niche['city_tier_small_services'] ?? [],
+        'mediumServices' => $niche['city_tier_medium_services'] ?? [],
+    ]) ?>;
+    function pcCityTierDefaultServices(population, allSlugs) {
+        if (pcCityTiers.smallMax == null && pcCityTiers.largeMin == null) return allSlugs;
+        var tier;
+        if (population == null) tier = 'small';
+        else if (pcCityTiers.smallMax != null && population <= pcCityTiers.smallMax) tier = 'small';
+        else if (pcCityTiers.largeMin != null && population >= pcCityTiers.largeMin) tier = 'large';
+        else tier = 'medium';
+        if (tier === 'large') return allSlugs;
+        var picked = tier === 'small' ? pcCityTiers.smallServices : pcCityTiers.mediumServices;
+        return allSlugs.filter(function(s) { return picked.indexOf(s) !== -1; });
+    }
+    </script>
+
     <form method="post" action="pluscities_page_add_save.php" class="pc-form-row" id="pc-page-add-form">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
         <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
@@ -192,6 +218,12 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     // pairs on every rebuild so a removed city/service can never leave a
     // stale exclusion silently affecting a future, unrelated combo.
     var excludedCombos = new Set();
+    // Every combo this function has ever assigned a city-size-tier default
+    // to, so a later rebuild (triggered by picking another city/service)
+    // never re-decides — and silently overwrites — a combo a human already
+    // toggled by hand. A tier default is a one-time starting point per combo,
+    // not something recomputed every rebuild.
+    var decidedCombos = new Set();
     var gridWrapEl   = document.getElementById('pc-combo-grid-wrap');
     var gridTableEl  = document.getElementById('pc-combo-grid-table');
     var excludedField = document.getElementById('pc-excluded-combos');
@@ -209,7 +241,28 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         var cities = selectedCities;
         var validKeys = new Set();
         cities.forEach(function(c) { services.forEach(function(s) { validKeys.add(comboKey(c.id, s.slug)); }); });
+
+        // Seed each genuinely-new combo's starting state from the niche's city-
+        // size tiers before the table renders — still just a default; the
+        // checkbox below remains fully togglable, same as any manually-set
+        // exclusion. Never touches a combo already decided once (see
+        // decidedCombos' own comment above).
+        var allServiceSlugs = services.map(function(s) { return s.slug; });
+        cities.forEach(function(c) {
+            var defaultSlugs = pcCityTierDefaultServices(c.population, allServiceSlugs);
+            services.forEach(function(s) {
+                var key = comboKey(c.id, s.slug);
+                if (decidedCombos.has(key)) return;
+                decidedCombos.add(key);
+                if (defaultSlugs.indexOf(s.slug) === -1) excludedCombos.add(key);
+            });
+        });
         Array.from(excludedCombos).forEach(function(k) { if (!validKeys.has(k)) excludedCombos.delete(k); });
+        // A removed-then-re-added city/service must get a FRESH tier default,
+        // not inherit whatever its combo happened to be decided as last time
+        // (e.g. excluded while part of an earlier, different selection) —
+        // pruned the same way excludedCombos is, for the same reason.
+        Array.from(decidedCombos).forEach(function(k) { if (!validKeys.has(k)) decidedCombos.delete(k); });
 
         if (cities.length < 1 || services.length < 1 || cities.length * services.length <= 1) {
             gridWrapEl.style.display = 'none';
@@ -301,7 +354,7 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     }
     function addCity(c) {
         if (selectedCities.some(function(s) { return s.id === c.id; })) return;
-        selectedCities.push({id: c.id, city: c.city, ss: c.ss});
+        selectedCities.push({id: c.id, city: c.city, ss: c.ss, population: c.population != null ? Number(c.population) : null});
         renderSelected();
     }
     function removeCity(id) {
