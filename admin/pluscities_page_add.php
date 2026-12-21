@@ -80,6 +80,8 @@ lpc_admin_open('pluscities_clients', 'Add Page');
 #pc-combo-grid-table th{background:#f8fafc;font-weight:600;}
 #pc-combo-grid-table td.pc-combo-city{text-align:left;font-weight:600;white-space:nowrap;}
 #pc-combo-grid-table input[type=checkbox]{accent-color:#16a34a;}
+#pc-combo-grid-table .pc-combo-tier{font-weight:400;font-size:.76rem;color:var(--pc-muted,#52607a);}
+#pc-combo-grid-table td.pc-combo-overridden{background:#fff7ed;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -126,15 +128,20 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         'smallServices' => $niche['city_tier_small_services'] ?? [],
         'mediumServices' => $niche['city_tier_medium_services'] ?? [],
     ]) ?>;
+    // Single source of truth for both "what's checked by default" and "why,
+    // in plain words" — the grid label and the actual default-service logic
+    // below must never describe two different reasons for the same city.
+    function pcCityTierInfo(population) {
+        if (pcCityTiers.smallMax == null && pcCityTiers.largeMin == null) return null; // tiering off for this niche
+        if (population == null) return { tier: 'Small', reason: 'no population on file' };
+        if (pcCityTiers.smallMax != null && population <= pcCityTiers.smallMax) return { tier: 'Small', reason: 'pop. ' + population.toLocaleString() };
+        if (pcCityTiers.largeMin != null && population >= pcCityTiers.largeMin) return { tier: 'Large', reason: 'pop. ' + population.toLocaleString() };
+        return { tier: 'Medium', reason: 'pop. ' + population.toLocaleString() };
+    }
     function pcCityTierDefaultServices(population, allSlugs) {
-        if (pcCityTiers.smallMax == null && pcCityTiers.largeMin == null) return allSlugs;
-        var tier;
-        if (population == null) tier = 'small';
-        else if (pcCityTiers.smallMax != null && population <= pcCityTiers.smallMax) tier = 'small';
-        else if (pcCityTiers.largeMin != null && population >= pcCityTiers.largeMin) tier = 'large';
-        else tier = 'medium';
-        if (tier === 'large') return allSlugs;
-        var picked = tier === 'small' ? pcCityTiers.smallServices : pcCityTiers.mediumServices;
+        var info = pcCityTierInfo(population);
+        if (!info || info.tier === 'Large') return allSlugs;
+        var picked = info.tier === 'Small' ? pcCityTiers.smallServices : pcCityTiers.mediumServices;
         return allSlugs.filter(function(s) { return picked.indexOf(s) !== -1; });
     }
     </script>
@@ -184,10 +191,51 @@ lpc_admin_open('pluscities_clients', 'Add Page');
                 <input type="checkbox" id="pc-service-select-all">
                 Select all
             </label>
-            <?php foreach ($niche['services'] ?? [] as $svc): ?>
-                <label style="display:block;padding:3px 0;font-size:.84rem;">
+            <?php foreach ($niche['services'] ?? [] as $svc):
+                // Real resolved photo this client's page will actually get — same
+                // priority chain the page itself renders with (pluscities_resolve_
+                // service_image_url() first, pluscities_resolve_image_url()'s
+                // niche-wide 'hero' slot as the fallback a caller is responsible
+                // for, per that function's own doc comment). Preview only — no
+                // upload/override here, by design: a client's own upload already
+                // has a real screen (Photos), and the per-service/niche-wide
+                // defaults already have one too (Niche Library) — a third place to
+                // upload would make "where do I actually fix this" less clear, not
+                // more. The link below always points to whichever of those two
+                // screens actually controls the photo being shown — there is NO
+                // per-client per-service upload anywhere in this admin today (only
+                // niche-wide slots get a client override), so a per-service photo
+                // is only ever fixable in Niche Library, never here.
+                $svcPhoto = pluscities_resolve_service_image_url($client, $niche, $svc['slug']);
+                if ($svcPhoto !== null) {
+                    $photoUrl = $svcPhoto;
+                    $changeUrl = 'pluscities_niches.php?edit_niche=' . urlencode($client['niche_id'] ?? '');
+                    $changeLabel = "Change this service's photo (affects every client in this niche) →";
+                } else {
+                    $photoUrl = pluscities_resolve_image_url($client, $niche, 'hero');
+                    $changeUrl = !empty($client['images']['hero']['uploaded_path']) ? null : 'pluscities_photos.php?client_id=' . urlencode($clientId);
+                    $changeLabel = "Change this client's photo →";
+                }
+            ?>
+                <label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.84rem;">
                     <input type="checkbox" class="pc-service-cb" name="services[]" value="<?= h($svc['slug']) ?>">
-                    <?= h($svc['label'] ?? $svc['slug']) ?>
+                    <?php if ($photoUrl): ?>
+                        <img src="<?= h($photoUrl) ?>" alt="" style="width:32px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--pc-line,#e2e8f2);flex-shrink:0;">
+                    <?php else: ?>
+                        <span style="width:32px;height:24px;border-radius:4px;background:#f1f5f9;flex-shrink:0;" title="No photo set anywhere for this service yet"></span>
+                    <?php endif; ?>
+                    <span style="flex:1;">
+                        <?= h($svc['label'] ?? $svc['slug']) ?>
+                        <?php if (!empty($svc['primary_keyword'])): ?>
+                            <div style="font-size:.74rem;color:var(--pc-muted,#52607a);font-weight:400;">
+                                target: &quot;<?= h($svc['primary_keyword']) ?>&quot;
+                                — <a href="pluscities_niches.php?edit_niche=<?= h(urlencode($client['niche_id'] ?? '')) ?>" target="_blank">change →</a>
+                            </div>
+                        <?php endif; ?>
+                    </span>
+                    <?php if ($changeUrl): ?>
+                        <a href="<?= h($changeUrl) ?>" target="_blank" style="font-size:.74rem;color:var(--pc-muted,#52607a);white-space:nowrap;"><?= h($changeLabel) ?></a>
+                    <?php endif; ?>
                 </label>
             <?php endforeach; ?>
         </div>
@@ -219,11 +267,14 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     // stale exclusion silently affecting a future, unrelated combo.
     var excludedCombos = new Set();
     // Every combo this function has ever assigned a city-size-tier default
-    // to, so a later rebuild (triggered by picking another city/service)
-    // never re-decides — and silently overwrites — a combo a human already
-    // toggled by hand. A tier default is a one-time starting point per combo,
-    // not something recomputed every rebuild.
-    var decidedCombos = new Set();
+    // to, mapped to what that default actually was (true = tier default
+    // excludes it) — so a later rebuild (triggered by picking another city/
+    // service) never re-decides, and silently overwrites, a combo a human
+    // already toggled by hand (the Map's keys double as "already decided").
+    // Also doubles as the baseline for the "manually changed from the
+    // default" marker below — a tier default is a one-time starting point
+    // per combo, not something recomputed every rebuild.
+    var tierDefaultExcluded = new Map();
     var gridWrapEl   = document.getElementById('pc-combo-grid-wrap');
     var gridTableEl  = document.getElementById('pc-combo-grid-table');
     var excludedField = document.getElementById('pc-excluded-combos');
@@ -246,15 +297,16 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         // size tiers before the table renders — still just a default; the
         // checkbox below remains fully togglable, same as any manually-set
         // exclusion. Never touches a combo already decided once (see
-        // decidedCombos' own comment above).
+        // tierDefaultExcluded's own comment above).
         var allServiceSlugs = services.map(function(s) { return s.slug; });
         cities.forEach(function(c) {
             var defaultSlugs = pcCityTierDefaultServices(c.population, allServiceSlugs);
             services.forEach(function(s) {
                 var key = comboKey(c.id, s.slug);
-                if (decidedCombos.has(key)) return;
-                decidedCombos.add(key);
-                if (defaultSlugs.indexOf(s.slug) === -1) excludedCombos.add(key);
+                if (tierDefaultExcluded.has(key)) return;
+                var isExcludedByDefault = defaultSlugs.indexOf(s.slug) === -1;
+                tierDefaultExcluded.set(key, isExcludedByDefault);
+                if (isExcludedByDefault) excludedCombos.add(key);
             });
         });
         Array.from(excludedCombos).forEach(function(k) { if (!validKeys.has(k)) excludedCombos.delete(k); });
@@ -262,7 +314,7 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         // not inherit whatever its combo happened to be decided as last time
         // (e.g. excluded while part of an earlier, different selection) —
         // pruned the same way excludedCombos is, for the same reason.
-        Array.from(decidedCombos).forEach(function(k) { if (!validKeys.has(k)) decidedCombos.delete(k); });
+        Array.from(tierDefaultExcluded.keys()).forEach(function(k) { if (!validKeys.has(k)) tierDefaultExcluded.delete(k); });
 
         if (cities.length < 1 || services.length < 1 || cities.length * services.length <= 1) {
             gridWrapEl.style.display = 'none';
@@ -272,10 +324,16 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         gridWrapEl.style.display = 'block';
         var html = '<thead><tr><th></th>' + services.map(function(s) { return '<th>' + s.label.replace(/</g, '&lt;') + '</th>'; }).join('') + '</tr></thead><tbody>';
         cities.forEach(function(c) {
-            html += '<tr><td class="pc-combo-city">' + (c.city + ', ' + c.ss).replace(/</g, '&lt;') + '</td>';
+            var tierInfo = pcCityTierInfo(c.population);
+            var tierLabel = tierInfo ? ' <span class="pc-combo-tier">— ' + tierInfo.tier + ' (' + tierInfo.reason + ')</span>' : '';
+            html += '<tr><td class="pc-combo-city">' + (c.city + ', ' + c.ss).replace(/</g, '&lt;') + tierLabel + '</td>';
             services.forEach(function(s) {
                 var key = comboKey(c.id, s.slug);
-                html += '<td><input type="checkbox" class="pc-combo-cb" data-key="' + key + '" ' + (excludedCombos.has(key) ? '' : 'checked') + '></td>';
+                var checked = !excludedCombos.has(key);
+                var defaultChecked = !tierDefaultExcluded.get(key);
+                var overridden = checked !== defaultChecked;
+                html += '<td' + (overridden ? ' class="pc-combo-overridden" title="Manually changed from the default"' : '') + '>'
+                    + '<input type="checkbox" class="pc-combo-cb" data-key="' + key + '" ' + (checked ? 'checked' : '') + '></td>';
             });
             html += '</tr>';
         });
@@ -283,7 +341,15 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         gridTableEl.innerHTML = html;
         gridTableEl.querySelectorAll('.pc-combo-cb').forEach(function(cb) {
             cb.addEventListener('change', function() {
-                if (cb.checked) excludedCombos.delete(cb.dataset.key); else excludedCombos.add(cb.dataset.key);
+                var key = cb.dataset.key;
+                if (cb.checked) excludedCombos.delete(key); else excludedCombos.add(key);
+                // Live-update the "manually changed" marker on this one cell —
+                // no full rebuild needed, same comparison rebuildComboGrid()
+                // itself does at render time.
+                var cell = cb.closest('td');
+                var overridden = cb.checked === tierDefaultExcluded.get(key);
+                cell.classList.toggle('pc-combo-overridden', overridden);
+                cell.title = overridden ? 'Manually changed from the default' : '';
                 syncExcludedField();
                 refreshComboCountText();
             });

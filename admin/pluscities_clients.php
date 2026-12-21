@@ -112,8 +112,18 @@ foreach ($niches as $pcNicheId) {
     $pcNicheHappyService[$pcNicheId] = $pcNiche['happy_path_service_blocks'] ?? [];
     // Which real page/keyword the first page targets — added 2026-11-26, was
     // previously always hardcoded to services[0] with no agency choice at all.
+    // 'photo' resolved against an empty client ([]) since this wizard creates
+    // a brand-new client that doesn't exist yet — correctly falls through to
+    // the niche-level photo only (service-level, else niche-wide default);
+    // there's nothing client-specific to resolve yet. Preview only, same
+    // "no third upload location" reasoning as admin/pluscities_page_add.php.
     $pcNicheServices[$pcNicheId] = array_map(
-        fn($s) => ['slug' => $s['slug'], 'label' => $s['label'] ?: $s['slug']],
+        fn($s) => [
+            'slug' => $s['slug'],
+            'label' => $s['label'] ?: $s['slug'],
+            'photo' => pluscities_resolve_service_image_url([], $pcNiche, $s['slug']) ?? pluscities_resolve_image_url([], $pcNiche, 'hero'),
+            'primary_keyword' => $s['primary_keyword'] ?? '',
+        ],
         $pcNiche['services'] ?? []
     );
     // City-size tier defaults — see includes/pluscities_niche_library.php's
@@ -192,6 +202,8 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 #pc-combo-grid-table th{background:#f8fafc;font-weight:600;}
 #pc-combo-grid-table td.pc-combo-city{text-align:left;font-weight:600;white-space:nowrap;}
 #pc-combo-grid-table input[type=checkbox]{accent-color:#16a34a;}
+#pc-combo-grid-table .pc-combo-tier{font-weight:400;font-size:.76rem;color:var(--pc-muted,#52607a);}
+#pc-combo-grid-table td.pc-combo-overridden{background:#fff7ed;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -386,9 +398,20 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                     <?php foreach ($niches as $pcNicheId): $pcSvcList = $pcNicheServices[$pcNicheId] ?? []; ?>
                         <div class="pc-niche-bulk-services" data-niche="<?= h($pcNicheId) ?>" style="display:none;">
                             <?php foreach ($pcSvcList as $pcSvc): ?>
-                                <label style="display:block;padding:3px 0;font-size:.84rem;">
+                                <label style="display:flex;align-items:center;gap:8px;padding:3px 0;font-size:.84rem;">
                                     <input type="checkbox" class="pc-bulk-service-cb" name="services[]" value="<?= h($pcSvc['slug']) ?>" data-niche="<?= h($pcNicheId) ?>">
-                                    <?= h($pcSvc['label']) ?>
+                                    <?php if ($pcSvc['photo']): ?>
+                                        <img src="<?= h($pcSvc['photo']) ?>" alt="" style="width:32px;height:24px;object-fit:cover;border-radius:4px;border:1px solid var(--pc-line,#e2e8f2);flex-shrink:0;">
+                                    <?php else: ?>
+                                        <span style="width:32px;height:24px;border-radius:4px;background:#f1f5f9;flex-shrink:0;" title="No photo set anywhere for this service yet"></span>
+                                    <?php endif; ?>
+                                    <span style="flex:1;">
+                                        <?= h($pcSvc['label']) ?>
+                                        <?php if ($pcSvc['primary_keyword'] !== ''): ?>
+                                            <div style="font-size:.74rem;color:var(--pc-muted,#52607a);font-weight:400;">target: &quot;<?= h($pcSvc['primary_keyword']) ?>&quot;</div>
+                                        <?php endif; ?>
+                                    </span>
+                                    <a href="pluscities_niches.php?edit_niche=<?= h($pcNicheId) ?>" target="_blank" style="font-size:.74rem;color:var(--pc-muted,#52607a);white-space:nowrap;">Niche defaults — change after creating this client →</a>
                                 </label>
                             <?php endforeach; ?>
                         </div>
@@ -554,11 +577,13 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
         // applies to the block-topic pickers above.
         var excludedCombos = new Set();
         // Every combo this function has ever assigned a city-size-tier default
-        // to — a tier default is a one-time starting point per combo, never
-        // recomputed on a later rebuild, so it can't silently overwrite a
-        // combo a human already toggled by hand. Same mechanism as
-        // admin/pluscities_page_add.php's own decidedCombos.
-        var decidedCombos = new Set();
+        // to, mapped to what that default actually was — a tier default is a
+        // one-time starting point per combo, never recomputed on a later
+        // rebuild, so it can't silently overwrite a combo a human already
+        // toggled by hand. Also the baseline for the "manually changed from
+        // the default" marker below. Same mechanism as admin/pluscities_page_
+        // add.php's own tierDefaultExcluded.
+        var tierDefaultExcluded = new Map();
         var gridWrapEl    = document.getElementById('pc-combo-grid-wrap');
         var gridTableEl   = document.getElementById('pc-combo-grid-table');
         var excludedField = document.getElementById('pc-excluded-combos');
@@ -582,13 +607,14 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 var defaultSlugs = pcCityTierDefaultServices(c.population, allServiceSlugs, activeNicheId);
                 services.forEach(function(s) {
                     var key = comboKey(c.id, s.slug);
-                    if (decidedCombos.has(key)) return;
-                    decidedCombos.add(key);
-                    if (defaultSlugs.indexOf(s.slug) === -1) excludedCombos.add(key);
+                    if (tierDefaultExcluded.has(key)) return;
+                    var isExcludedByDefault = defaultSlugs.indexOf(s.slug) === -1;
+                    tierDefaultExcluded.set(key, isExcludedByDefault);
+                    if (isExcludedByDefault) excludedCombos.add(key);
                 });
             });
             Array.from(excludedCombos).forEach(function(k) { if (!validKeys.has(k)) excludedCombos.delete(k); });
-            Array.from(decidedCombos).forEach(function(k) { if (!validKeys.has(k)) decidedCombos.delete(k); });
+            Array.from(tierDefaultExcluded.keys()).forEach(function(k) { if (!validKeys.has(k)) tierDefaultExcluded.delete(k); });
 
             if (isSinglePage || cities.length < 1 || services.length < 1 || cities.length * services.length <= 1) {
                 gridWrapEl.style.display = 'none';
@@ -598,10 +624,16 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             gridWrapEl.style.display = 'block';
             var html = '<thead><tr><th></th>' + services.map(function(s) { return '<th>' + s.label.replace(/</g, '&lt;') + '</th>'; }).join('') + '</tr></thead><tbody>';
             cities.forEach(function(c) {
-                html += '<tr><td class="pc-combo-city">' + (c.city + ', ' + c.ss).replace(/</g, '&lt;') + '</td>';
+                var tierInfo = pcCityTierInfo(c.population, activeNicheId);
+                var tierLabel = tierInfo ? ' <span class="pc-combo-tier">— ' + tierInfo.tier + ' (' + tierInfo.reason + ')</span>' : '';
+                html += '<tr><td class="pc-combo-city">' + (c.city + ', ' + c.ss).replace(/</g, '&lt;') + tierLabel + '</td>';
                 services.forEach(function(s) {
                     var key = comboKey(c.id, s.slug);
-                    html += '<td><input type="checkbox" class="pc-combo-cb" data-key="' + key + '" ' + (excludedCombos.has(key) ? '' : 'checked') + '></td>';
+                    var checked = !excludedCombos.has(key);
+                    var defaultChecked = !tierDefaultExcluded.get(key);
+                    var overridden = checked !== defaultChecked;
+                    html += '<td' + (overridden ? ' class="pc-combo-overridden" title="Manually changed from the default"' : '') + '>'
+                        + '<input type="checkbox" class="pc-combo-cb" data-key="' + key + '" ' + (checked ? 'checked' : '') + '></td>';
                 });
                 html += '</tr>';
             });
@@ -609,7 +641,15 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             gridTableEl.innerHTML = html;
             gridTableEl.querySelectorAll('.pc-combo-cb').forEach(function(cb) {
                 cb.addEventListener('change', function() {
-                    if (cb.checked) excludedCombos.delete(cb.dataset.key); else excludedCombos.add(cb.dataset.key);
+                    var key = cb.dataset.key;
+                    if (cb.checked) excludedCombos.delete(key); else excludedCombos.add(key);
+                    // Live-update the "manually changed" marker on this one cell —
+                    // no full rebuild needed, same comparison rebuildComboGrid()
+                    // itself does at render time.
+                    var cell = cb.closest('td');
+                    var overridden = cb.checked === tierDefaultExcluded.get(key);
+                    cell.classList.toggle('pc-combo-overridden', overridden);
+                    cell.title = overridden ? 'Manually changed from the default' : '';
                     syncExcludedField();
                     refreshComboCountText();
                 });
@@ -677,16 +717,23 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             updateCombo();
         }
         var pcCityTiersByNiche = <?= json_encode($pcNicheCityTiers) ?>;
-        function pcCityTierDefaultServices(population, allSlugs, nicheId) {
+        // Single source of truth for both "what's checked by default" and
+        // "why, in plain words" — same split as admin/pluscities_page_add.php's
+        // own pcCityTierInfo()/pcCityTierDefaultServices(), just keyed per
+        // niche here since this screen can switch niches mid-form.
+        function pcCityTierInfo(population, nicheId) {
             var tiers = pcCityTiersByNiche[nicheId];
-            if (!tiers || (tiers.smallMax == null && tiers.largeMin == null)) return allSlugs;
-            var tier;
-            if (population == null) tier = 'small';
-            else if (tiers.smallMax != null && population <= tiers.smallMax) tier = 'small';
-            else if (tiers.largeMin != null && population >= tiers.largeMin) tier = 'large';
-            else tier = 'medium';
-            if (tier === 'large') return allSlugs;
-            var picked = tier === 'small' ? tiers.smallServices : tiers.mediumServices;
+            if (!tiers || (tiers.smallMax == null && tiers.largeMin == null)) return null;
+            if (population == null) return { tier: 'Small', reason: 'no population on file' };
+            if (tiers.smallMax != null && population <= tiers.smallMax) return { tier: 'Small', reason: 'pop. ' + population.toLocaleString() };
+            if (tiers.largeMin != null && population >= tiers.largeMin) return { tier: 'Large', reason: 'pop. ' + population.toLocaleString() };
+            return { tier: 'Medium', reason: 'pop. ' + population.toLocaleString() };
+        }
+        function pcCityTierDefaultServices(population, allSlugs, nicheId) {
+            var info = pcCityTierInfo(population, nicheId);
+            if (!info || info.tier === 'Large') return allSlugs;
+            var tiers = pcCityTiersByNiche[nicheId];
+            var picked = info.tier === 'Small' ? tiers.smallServices : tiers.mediumServices;
             return allSlugs.filter(function(s) { return picked.indexOf(s) !== -1; });
         }
         function addCity(c) {
