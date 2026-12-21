@@ -69,6 +69,11 @@ if ($agencyIdFilter !== '') {
 }
 
 $agencies = lpc_current_actor_role() === 'super_admin' ? lpc_list_agencies() : [lpc_current_actor_agency_id()];
+$agencyLabels = [];
+foreach ($agencies as $aid) {
+    $a = lpc_load_agency($aid);
+    $agencyLabels[$aid] = ($a['name'] ?? '') !== '' ? $a['name'] : $aid;
+}
 $niches   = pluscities_niche_list();
 $graceDays = pluscities_platform_settings()['cancellation_grace_days'];
 
@@ -314,7 +319,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                 <div class="fg"><label>Domain (their real site) <span style="color:#dc2626;">*</span></label><input type="text" name="domain" placeholder="example.com" value="<?= $wd('domain') ?>" required></div>
                 <div class="fg"><label>Agency <span style="color:#dc2626;">*</span></label>
                     <select name="agency_id" required>
-                        <?php foreach ($agencies as $aid): $aidSelected = $wizardDraft ? (($wizardDraft['agency_id'] ?? '') === $aid) : ($agencyIdFilter === $aid); ?><option value="<?= h($aid) ?>" <?= $aidSelected ? 'selected' : '' ?>><?= h($aid) ?></option><?php endforeach; ?>
+                        <?php foreach ($agencies as $aid): $aidSelected = $wizardDraft ? (($wizardDraft['agency_id'] ?? '') === $aid) : ($agencyIdFilter === $aid); ?><option value="<?= h($aid) ?>" <?= $aidSelected ? 'selected' : '' ?>><?= h($agencyLabels[$aid]) ?></option><?php endforeach; ?>
                     </select>
                 </div>
                 <div class="fg"><label>Niche <span style="color:#dc2626;">*</span></label>
@@ -932,10 +937,26 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
             ).map(function(cb) { return cb.dataset.label; });
             var isSinglePage = cityLabels.length === 1 && checkedServiceLabels.length === 1;
 
-            var html = reviewRow('Business name', form.querySelector('[name="business_name"]').value)
-                + reviewRow('Domain', form.querySelector('[name="domain"]').value)
-                + reviewRow('Agency', form.querySelector('[name="agency_id"]').value)
+            var agencySelect = form.querySelector('[name="agency_id"]');
+            var val = function(name) { var el = form.querySelector('[name="' + name + '"]'); return el ? el.value : ''; };
+
+            var html = reviewRow('Business name', val('business_name'))
+                + reviewRow('Domain', val('domain'))
+                + reviewRow('Agency', agencySelect.options[agencySelect.selectedIndex] ? agencySelect.options[agencySelect.selectedIndex].text : '')
                 + reviewRow('Niche', nicheSelect.options[nicheSelect.selectedIndex] ? nicheSelect.options[nicheSelect.selectedIndex].text : '');
+            // Hub & Hours (step 2) and the radius/path settings at the top of
+            // step 3 were missing from this review entirely until now — the
+            // one screen meant to let someone catch a typo before an
+            // irreversible Create Client action didn't show the fields most
+            // likely to actually have one (a hand-typed address/phone).
+            html += reviewRow('Hub address', val('hub_address'))
+                + reviewRow('Hub phone', val('hub_phone'))
+                + reviewRow('License', [val('license_trade'), val('license_number'), val('license_state')].filter(function(v) { return v; }).join(' / '))
+                + reviewRow('Years in business', val('years_in_business'))
+                + reviewRow('Hours', 'Mon-Fri ' + (val('hours_mon_fri') || '—') + ', Sat ' + (val('hours_sat') || '—') + ', Sun ' + (val('hours_sun') || '—'))
+                + reviewRow('Drive time for new cities', val('first_city_drive_minutes') + ' min')
+                + reviewRow('Default service radius', val('radius_minutes') + ' min')
+                + reviewRow('URL base path', val('url_base_path'));
             html += reviewExpandableRow('Cities', cityLabels);
             html += reviewExpandableRow('Services', checkedServiceLabels);
             html += reviewRow('Pages to create', String(cityLabels.length * checkedServiceLabels.length - excludedCombos.size)
