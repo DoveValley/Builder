@@ -890,6 +890,57 @@ the revert (`test6`, `test7`) — back to ~20 sec/page, pages no longer vanish f
 account, including the 3 real bugs found along the way before reverting: `docs/pluscities-niche-to-page-
 architecture.md`'s research-automation addendum.
 
+### 2.3l Secondary keywords wired into the writer, and per-niche City Size Tiers added, 2026-12-20/21
+
+Two related additions, both grown out of polishing `septic-services` toward sell-ready
+and then generalized platform-wide, not niche-specific hacks.
+
+**Secondary keywords** (`services[].secondary_keywords`) existed as a stored field since
+the original niche-blueprint schema but had zero callers — nothing read it. Now wired
+into every AI-writer function (`pluscities_write_editable_block()`,
+`pluscities_write_items_block()`, `pluscities_write_faq_block()`, all in
+`includes/pluscities_writer.php`) via one shared prompt fragment,
+`pluscities_keyword_focus_instruction()`: the service's `primary_keyword` is stated as
+the section's required central subject; any `secondary_keywords` may be mentioned
+naturally but are explicitly told never to compete with or dilute that focus. Verified
+live both with real secondary keywords present (a generated page naturally worked in a
+secondary term once, without displacing the primary keyword) and with none set (a
+control case on a real, unrelated HVAC page — primary keyword stayed the sole focus,
+unchanged behavior). The Niche Library screen (`admin/pluscities_niches.php`) gained a
+dedicated per-service field for this, plus a dedicated primary-keyword field separate
+from the bulk add/remove-services textarea — editing a keyword there now automatically
+clears that service's old validated score (it was measured against the previous
+wording), rather than silently leaving a stale score attached to new text.
+
+**City Size Tiers** — new niche fields `city_tier_small_max`/`city_tier_large_min`
+(population cutoffs) and `city_tier_small_services[]`/`city_tier_medium_services[]`
+(explicit per-tier service picklists; Large always means every service). Both null by
+default — tiering is opt-in per niche, not a platform-wide behavior change. Consumed by
+`pluscities_city_tier_default_services()` (`includes/pluscities_niche_library.php`),
+which both the single-client Add Page screen and the New Client Wizard's bulk city×
+service grid call to decide what's pre-checked for a given city, based on its real
+population — still fully overridable by hand, this only changes the starting default.
+A city with no population on file defaults to Small (explicit decision — favors
+building fewer pages over silently over-building). Configured with real population data
+(not guessed round numbers) for 6 niches as of this writing: `septic-services`,
+`water-damage-restoration`, `med-spa`, `lawyer`, `foundation-repair`, `hvac`. Left
+unconfigured for `dental-practice`/`insurance-agency` — no real deployed clients yet to
+ground a threshold in.
+
+**Picker-screen previews, same two days** — both screens now also show, per service: a
+thumbnail of the REAL resolved photo (same priority chain the page itself renders with —
+`pluscities_resolve_service_image_url()` then `pluscities_resolve_image_url()`'s
+niche-wide `hero` fallback), the primary keyword as plain text, a "Main" badge on the
+niche's flagship service, and — per city — the computed tier and why, plus a visual
+marker on any checkbox manually changed away from its tier default. All four are
+preview-only; none add editing capability to the picker screen itself. Deliberate,
+stated design rule behind this: a niche-wide or client-wide setting (a keyword, a
+niche-level photo) already has exactly one real screen that controls it (Niche Library,
+or the client's own Photos screen) — adding a second editable copy on the picker screen
+would fragment "where do I actually fix this" rather than clarify it. Real gap surfaced
+while building the photo preview, not fixed: there is no per-client PER-SERVICE photo
+override anywhere in this admin today — only a niche-wide client override exists.
+
 ### 2.4 Block `content_json` shapes, by classification
 
 **`editable`** (AI-written, fact-grounded) — real `overview` example:

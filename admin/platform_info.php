@@ -93,6 +93,26 @@ function platform_info_fmt_duration(int $seconds): string {
 function platform_info_roadmap_data(): array {
     return [
         [
+            'title' => 'Secondary keywords wired into the writer + City Size Tiers, picker-screen previews (2026-12-20/21)',
+            'rows' => [
+                ['cap' => 'Secondary keywords — dead stored-only field made real, platform-wide', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'A service\'s "secondary keywords" field existed in every niche but did nothing until now — the page-writing AI never read it. Now it does: the main keyword stays the clear focus of every section, and secondary keywords get worked in naturally where they fit, never competing with it.',
+                 'detail' => "New shared prompt fragment, pluscities_keyword_focus_instruction() (includes/pluscities_writer.php), used by every AI-writer function (editable/items/FAQ blocks alike) — one place, not three separately-drifting copies. Verified live both with real secondary keywords present (correctly worked in once, without displacing the primary keyword) and with none set (a real, unrelated HVAC page regenerated as a control case — unchanged behavior). Niche Library (admin/pluscities_niches.php) gained a dedicated per-service field for this, plus split the primary keyword out of the bulk add/remove-services textarea into its own safe field — editing a keyword there now auto-clears its stale old validated score instead of silently leaving a wrong number attached to new wording. Grew out of polishing septic-services toward sell-ready, then generalized to every niche rather than left Septic-only."],
+                ['cap' => 'City Size Tiers — new per-niche feature: page count scales with real city population', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => 'A tiny town and a major metro used to get the exact same full set of service pages by default, with no connection to how much real search demand that city actually has. Now a niche can define "Large gets every service, Medium gets a handful, Small gets just the flagship" based on real population — off by default until a niche opts in.',
+                 'detail' => "New niche fields (city_tier_small_max/large_min population cutoffs, city_tier_small_services[]/medium_services[] explicit picklists) consumed by pluscities_city_tier_default_services() (includes/pluscities_niche_library.php), called from BOTH the single-client Add Page screen and the New Client Wizard's bulk grid — same logic, not two drifting copies. Still just a default: every checkbox stays fully overridable by hand. A city with no population on file defaults to Small, by explicit decision (fewer thin pages beats silent over-building). Verified live: tested all 4 outcomes (Small/Medium/Large/missing-population) against real data before saving for real. Configured with real population data for 6 niches (septic-services, water-damage-restoration, med-spa, lawyer, foundation-repair, hvac); dental-practice/insurance-agency left unconfigured — no real deployed clients yet to ground a threshold in."],
+                ['cap' => 'Picker-screen previews: tier reasoning, real photo, keyword, and Main-service badge', 'roles' => 'Platform Admin, Agency Admin, Agency Editor', 'status' => 'complete',
+                 'simple' => 'The city/service picker used to show checkboxes with zero explanation of why they were checked or what they\'d actually produce. It now shows, per city, its computed size tier and the real reason ("Medium (pop. 11,805)"), plus a visual marker on any box manually changed from that default; and per service, a real thumbnail of the photo the page will actually use, its target keyword, and a badge marking the niche\'s flagship service.',
+                 'detail' => "Deliberate scope limit, confirmed with Scott before building: show-only, no editing added to either picker screen — a niche-wide keyword or photo already has exactly one real screen that controls it (Niche Library, or the client's own Photos screen), and a second editable copy here would make \"where do I actually fix this\" less clear, not more. The happy path (accept every default with zero clicks) is unchanged. Real gap surfaced while building the photo preview, not fixed: no per-client PER-SERVICE photo override exists anywhere in this admin today — only a niche-wide client override does."],
+                ['cap' => 'septic-services niche rebuilt from 9 to 12 real services, each backed by real keyword data', 'roles' => 'Platform Admin', 'status' => 'complete',
+                 'simple' => 'Septic was picked as the first niche to polish to a genuinely sell-ready state. Its service list was rebuilt using real search-volume data rather than guesses: merged two near-duplicate services, dropped one with weak/wrong-market data, and added three real, validated new ones (including an umbrella "Septic System Services" page modeled on a pattern seen on real competitor sites).',
+                 'detail' => "Aurora (the hub city) rebuilt to match: 2 retired pages deleted, 5 new pages built, validated, and published. Real bug caught by the validator before publish, not after: a regenerated FAQ invented a \$300–500 price the client never supplied (triggered by adding a cost-related secondary keyword) — caught, regenerated once more, came back clean. See docs/pluscities-family-niche-blocks.md's niche table and docs/pluscities-system-reference.md §2.3l for the full account."],
+                ['cap' => 'Known gaps, flagged honestly', 'roles' => 'n/a', 'status' => 'todo', 'gate' => 'differentiate', 'effort' => 'moderate',
+                 'simple' => "What's still open after this round.",
+                 'detail' => "No per-client per-service photo override exists anywhere (noted above). Block Library's per-service 'Service Override' mechanism is confirmed completely unused across every real niche today — Scott explicitly flagged it to revisit later, not to be treated as dead. The rest of the originally-scoped 'panel simplicity' walkthrough (review → approve → publish, as a fresh user) hasn't been started — only the picker screen itself has had this pass. Septic's reviews mechanism (still a raw pipe-delimited textarea, no Google import) and the photo/review screens' end-client access question are both explicitly deferred per Scott's own instruction, not forgotten."],
+            ],
+        ],
+        [
             'title' => 'Block Library redesign — all 8 steps shipped, driver-authoritative system fully retired (2026-12-05)',
             'rows' => [
                 ['cap' => 'Data Charts screen (step 1) + Housing Snapshot unified into the shared chart engine (step 2)', 'roles' => 'Platform Admin', 'status' => 'complete',
@@ -3313,10 +3333,16 @@ function platform_info_content_flow_data(): array {
             <tr><td><code>premiermedspas.com</code></td><td>med-spa</td><td>21</td><td>1 (Boca Raton)</td><td>130 (13&times;10)</td><td>108</td></tr>
             <tr><td><code>texseniorlaw.com</code></td><td>lawyer</td><td>9</td><td>1 (Round Rock)</td><td>24 (8&times;3)</td><td>14</td></tr>
             <tr><td><code>completebeautymedspa.com</code></td><td>med-spa</td><td>19</td><td>1 (Portland)</td><td>110 (11&times;10)</td><td>90</td></tr>
-            <tr><td><code>septicpartners.com</code></td><td>septic-services</td><td>19</td><td>1 (Canton)</td><td>108 (12&times;9)</td><td>88</td></tr>
+            <tr><td><code>septicpartners.com</code></td><td>septic-services</td><td>22</td><td>1 (Canton)</td><td>144 (12&times;12)</td><td>121</td></tr>
         </table>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
+            <code>septicpartners.com</code>'s row updated 2026-12-21 — the niche grew from 9 to 12 real
+            services the same session (see the Niche &amp; Block Architecture tab's Family to Niche Blocks
+            doc), and Aurora was rebuilt to all 12 services live/approved; every other row below is
+            unchanged from the original 2026-12-18 snapshot.
+        </p>
         <p style="font-size:.85rem;line-height:1.6;margin:0 0 10px;">
-            <strong>135 pages live fleet-wide, ~503 remaining</strong> to reach full coverage across all 6
+            <strong>138 pages live fleet-wide, ~536 remaining</strong> to reach full coverage across all 6
             sites. <strong>Watch this one:</strong> <code>texseniorlaw.com</code>'s client record lists all
             15 generic <code>lawyer</code> services (a mechanic of how the client-creation handler always
             stores every niche service regardless of which ones were actually built) &mdash; the real
@@ -3335,7 +3361,7 @@ function platform_info_content_flow_data(): array {
                 towns and a major city (Portland), so it isn't explained by market size. Worth checking
                 whether it's a research/fact-card coverage gap (thin or missing local data for that
                 specific city, regardless of size) before writing it off as one-off AI variance again.</li>
-            <li><strong>Finish each site's remaining pages</strong> (503 total) once satisfied with quality
+            <li><strong>Finish each site's remaining pages</strong> (536 total) once satisfied with quality
                 &mdash; same proven pattern each time: launch the bulk build for the untouched city&times;service
                 combos, run the proactive phone-number block-scan before validating (catches AI phone
                 hallucinations before they reach the validator), then validate &rarr; approve &rarr; publish.</li>
