@@ -430,7 +430,7 @@
         "grease-trap-pumping": "grease_trap"
     },
     "niche_id": "septic-services",
-    "updated_at": "2026-12-22T20:38:00+00:00",
+    "updated_at": "2026-12-22T22:07:22+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 9999,
@@ -453,9 +453,10 @@
         "niche_data_table",
         "cost_factors",
         "why_choose_us",
-        "maintenance"
+        "maintenance",
+        "service_gallery"
     ],
-    "niche_rev": 8,
+    "niche_rev": 9,
     "climate_chart_service_captions": {
         "heavy_rain_days": {
             "septic-tank-pumping": "Heavy rain raises the water table around your tank, which can trigger a backup if it is already due for pumping — getting ahead of pumping before the rainy season gives a saturated system the room it needs.",
