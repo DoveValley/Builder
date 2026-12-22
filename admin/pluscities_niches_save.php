@@ -255,8 +255,17 @@ if ($action === 'upload_niche_image') {
  */
 if ($action === 'upload_service_photo') {
     header('Content-Type: application/json');
-    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
-    $svcSlug = (string) ($_POST['service_slug'] ?? '');
+    $nicheId   = trim((string) ($_POST['niche_id'] ?? ''));
+    $svcSlug   = (string) ($_POST['service_slug'] ?? '');
+    // block_type generalized 2026-12-22 alongside the how_it_works diagram
+    // slot — includes/pluscities_images.php's resolution already supported
+    // any block_type, this handler was the one place still hardcoded to
+    // 'hero'. Validated against a plain slug pattern (not checked against
+    // the real block catalog) since this is a trusted super_admin-only
+    // screen and the slot id only ever becomes part of a filename/array key,
+    // never executed — same trust level every other admin-only input here.
+    $blockType = (string) ($_POST['block_type'] ?? 'hero');
+    if (!preg_match('/^[a-z][a-z0-9_]*$/', $blockType)) $blockType = 'hero';
     $niche   = pluscities_niche_load($nicheId);
     if (!$niche) { echo json_encode(['ok' => false, 'msg' => 'Niche not found.']); exit; }
     if (empty($_FILES['image_file']['tmp_name']) || !is_uploaded_file($_FILES['image_file']['tmp_name'])) {
@@ -264,7 +273,7 @@ if ($action === 'upload_service_photo') {
     }
 
     $saved = save_uploaded_file(
-        $_FILES['image_file']['tmp_name'], $nicheId . '_svc_' . $svcSlug, $_FILES['image_file']['name'],
+        $_FILES['image_file']['tmp_name'], $nicheId . '_svc_' . $blockType . '_' . $svcSlug, $_FILES['image_file']['name'],
         BASE_DIR . '/niche_default_images/' . $nicheId . '/', 'niche_default_images/' . $nicheId . '/'
     );
     if (!$saved) {
@@ -273,7 +282,7 @@ if ($action === 'upload_service_photo') {
 
     $found = false;
     foreach ($niche['services'] as &$svc) {
-        if ($svc['slug'] === $svcSlug) { $svc['photo']['default_image_path'] = $saved; $found = true; break; }
+        if ($svc['slug'] === $svcSlug) { $svc['photos'][$blockType]['default_image_path'] = $saved; $found = true; break; }
     }
     unset($svc);
     if (!$found) {
@@ -281,7 +290,7 @@ if ($action === 'upload_service_photo') {
     }
 
     pluscities_niche_save($nicheId, $niche);
-    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_service_photo', 'niche:' . $nicheId . ' / ' . $svcSlug, '');
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_service_photo', 'niche:' . $nicheId . ' / ' . $blockType . ' / ' . $svcSlug, '');
     echo json_encode(['ok' => true, 'path' => '/' . ltrim($saved, '/'), 'msg' => '']); exit;
 }
 

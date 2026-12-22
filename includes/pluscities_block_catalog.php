@@ -175,6 +175,9 @@ function platform_info_city_page_blocks_data(): array {
                 ['block' => 'Photo gallery', 'slug' => 'service_gallery', 'class' => 'client',
                  'what' => 'Real company photos (trucks, team, job sites) for this specific service — up to 3 shown, rotating from whatever the agency has uploaded.',
                  'how' => 'Agency-uploaded, never AI — same "client\'s own content, read live, never a stored snapshot" design as Reviews.', 'note' => ''],
+                ['block' => 'How it works', 'slug' => 'how_it_works', 'class' => 'editable',
+                 'what' => 'A diagram/illustration of the service plus bullet points explaining how it actually works, step by step.',
+                 'how' => 'Diagram is a niche-wide default authored once per service (Niche Library, not per-client); the bullet text is AI-written per page, tied to the city where genuinely relevant.', 'note' => ''],
             ],
         ],
     ];

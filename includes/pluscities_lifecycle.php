@@ -870,6 +870,23 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
             . 'local-service landing page\'s "Seasonal Guide" section. Each item\'s heading must be the '
             . 'season name (e.g. "Spring") and the body is a 1-2 sentence description of that season\'s '
             . 'specific risk/need and how this business addresses it.',
+        // Added 2026-12-22 alongside the niche-wide diagram slot, Scott's
+        // explicit ask: a diagram + bullets explaining HOW the service
+        // works, with the text tied to the city. Deliberately scoped apart
+        // from 'process' (which is about what the BUSINESS does when they
+        // arrive) — this is about the underlying mechanism/system itself,
+        // so the two blocks can sit on the same page without repeating each
+        // other. The "tie it to the city" part needs no new mechanism: the
+        // shared prompt below already injects the real local angle/keyword
+        // instruction for every items-block, same as process/common_problems.
+        'how_it_works' => 'Write 3-4 short bullet points explaining HOW this service or system actually works '
+            . 'mechanically — the underlying process itself (e.g. what physically happens inside the system, '
+            . 'not what the business\'s technicians do when they show up — that is a DIFFERENT section on this '
+            . 'same page, never repeat it here). Written for a homeowner with no technical background, for a '
+            . 'local-service landing page\'s "How It Works" section. Each item needs its own short heading '
+            . '(2-5 words) and a 1-2 sentence body. Tie this to the specific city only where it is genuinely '
+            . 'relevant (e.g. a real local factor that actually changes how this works here) — never force a '
+            . 'city connection that would not naturally belong in a plain explanation of how something works.',
     ];
     // Fact-topic lookups are the block's own type name by convention —
     // except where the driver library (includes/pluscities_driver_library.php)

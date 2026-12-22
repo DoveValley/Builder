@@ -1455,7 +1455,26 @@ function pluscities_render_block_photo_html(?array $client, ?array $niche, strin
     // less data downloaded, not the same desktop image just shown smaller.
     $srcset = pluscities_service_photo_srcset($url);
     $srcsetAttr = $srcset['srcset'] ? ' srcset="' . htmlspecialchars($srcset['srcset']) . '" sizes="' . htmlspecialchars($srcset['sizes']) . '"' : '';
-    return '<div class="' . htmlspecialchars($mediaClass) . '"><img class="lpc-block-photo" src="' . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $url) . '"' . $srcsetAttr . ' alt=""></div>';
+
+    // Real, descriptive alt text — found live, 2026-12-22, during an SEO
+    // audit: every photo here rendered with alt="", a genuine image-SEO/
+    // accessibility gap, not a design choice. Derived from the niche's own
+    // real service label (already in scope via $niche), not a generic
+    // placeholder — different phrasing per block_type since "a photo of X"
+    // and "a diagram of how X works" are different claims about the image.
+    $serviceLabel = $service_key;
+    foreach (($niche['services'] ?? []) as $svc) {
+        if (($svc['slug'] ?? '') === $service_key) { $serviceLabel = $svc['label'] ?: $service_key; break; }
+    }
+    $altPhrases = [
+        'hero'          => $serviceLabel,
+        'overview'      => $serviceLabel . ' overview',
+        'process'       => $serviceLabel . ' process',
+        'how_it_works'  => 'Diagram of how ' . $serviceLabel . ' works',
+    ];
+    $alt = $altPhrases[$block_type] ?? $serviceLabel;
+
+    return '<div class="' . htmlspecialchars($mediaClass) . '"><img class="lpc-block-photo" src="' . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $url) . '"' . $srcsetAttr . ' alt="' . htmlspecialchars($alt) . '"></div>';
 }
 
 /**
@@ -1829,6 +1848,27 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div></li>';
         }
         $html .= '</ol></div>';
+        return $html . '</div></section>';
+    }
+
+    // How it works — a diagram (niche-wide default, authored once per
+    // service in the Niche Library, never per-client) plus AI-written
+    // bullet points explaining the underlying mechanism (added 2026-12-22,
+    // Scott's ask). Same float-photo layout as Process, but the photo slot
+    // is 'how_it_works' — a completely separate niche-default image from
+    // Process's own real-job photo, resolved the exact same way (client
+    // override > niche default), just a different slot id under the hood.
+    if ($block_row['block_type'] === 'how_it_works' && !empty($content['items'])) {
+        $photoHtml = pluscities_render_block_photo_html($client, $niche, 'how_it_works', $service_key, 'lpc-process-float');
+        $html = '<section class="lpc-how-it-works' . $altClass . '"><div class="lpc-band-inner"><div class="lpc-process-photo-wrap">';
+        $html .= $photoHtml;
+        $html .= '<h3>How It Works</h3>';
+        foreach ($content['items'] as $item) {
+            $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
+            $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+                . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
+        }
+        $html .= '</div>';
         return $html . '</div></section>';
     }
 

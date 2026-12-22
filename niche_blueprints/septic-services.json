@@ -37,6 +37,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-tank-pumping_process_1797964936_f08074.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-tank-pumping_diagram_1797978718_869260.webp"
                 }
             }
         },
@@ -63,6 +66,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-system-repair_process_1797964936_fc0b83.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-system-repair_diagram_1797978733_a5a8d3.webp"
                 }
             }
         },
@@ -89,6 +95,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-system-installation_process_1797964936_059f8b.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-system-installation_diagram_1797978745_f4cd16.webp"
                 }
             }
         },
@@ -115,6 +124,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-inspection_process_1797964937_45c33f.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-inspection_diagram_1797978758_92a613.webp"
                 }
             }
         },
@@ -141,6 +153,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-tank-replacement_process_1797964937_19da74.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-tank-replacement_diagram_1797978770_6d31a3.webp"
                 }
             }
         },
@@ -167,6 +182,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_drain-field-repair_process_1797964937_9cad4a.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_drain-field-repair_diagram_1797978783_6ca371.webp"
                 }
             }
         },
@@ -193,6 +211,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_grease-trap-pumping_process_1797964937_540765.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_grease-trap-pumping_diagram_1797978796_e446e6.webp"
                 }
             }
         },
@@ -219,6 +240,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_emergency-septic-service_process_1797964937_425206.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_emergency-septic-service_diagram_1797978809_6c2bfa.webp"
                 }
             }
         },
@@ -245,6 +269,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-pump-replacement_process_1797964938_fe3b0e.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-pump-replacement_diagram_1797978823_77cfbf.webp"
                 }
             }
         },
@@ -273,6 +300,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-tank-locating_process_1797964938_abdc2e.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-tank-locating_diagram_1797978835_f340c9.webp"
                 }
             }
         },
@@ -302,6 +332,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-system-services_process_1797964938_30697e.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-system-services_diagram_1797978848_3bc3c5.webp"
                 }
             }
         },
@@ -328,6 +361,9 @@
                 },
                 "process": {
                     "default_image_path": "niche_default_images/septic-services/septic-services_svc_septic-system-maintenance_process_1797964938_408bf8.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/septic-services/septic-services_svc_how_it_works_septic-system-maintenance_diagram_1797978860_745695.webp"
                 }
             }
         }
@@ -430,7 +466,7 @@
         "grease-trap-pumping": "grease_trap"
     },
     "niche_id": "septic-services",
-    "updated_at": "2026-12-22T22:07:22+00:00",
+    "updated_at": "2026-12-22T22:34:42+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 9999,
@@ -454,9 +490,10 @@
         "cost_factors",
         "why_choose_us",
         "maintenance",
-        "service_gallery"
+        "service_gallery",
+        "how_it_works"
     ],
-    "niche_rev": 9,
+    "niche_rev": 22,
     "climate_chart_service_captions": {
         "heavy_rain_days": {
             "septic-tank-pumping": "Heavy rain raises the water table around your tank, which can trigger a backup if it is already due for pumping — getting ahead of pumping before the rainy season gives a saturated system the room it needs.",

@@ -395,17 +395,36 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
         </form>
         <?php endif; ?>
 
-        <h4 style="margin-top:18px;">Per-Service Photos</h4>
+        <?php
+        // Per-service photo SLOTS — one drag/drop grid per block_type, not a
+        // hardcoded single hero-only grid. Generalized 2026-12-22 alongside
+        // the new "how_it_works" diagram block: includes/pluscities_images.php's
+        // resolution functions already supported any $block_type string, this
+        // was the one place still hardcoded to 'hero'. Add a new entry here
+        // (and nowhere else) the next time a new block type needs its own
+        // niche-wide per-service default photo/diagram.
+        $servicePhotoSlots = [
+            'hero' => [
+                'label' => 'Per-Service Photos',
+                'hint'  => 'One photo per service, used instead of the shared default above for that service\'s own pages — e.g. a real helical-pier photo for Helical Pier Installation rather than the generic hero shot.',
+            ],
+            'how_it_works' => [
+                'label' => 'Per-Service Diagrams',
+                'hint'  => 'A diagram or illustration per service, shown on that service\'s "How It Works" block — explains the mechanics of the service itself, not a photo of a job site.',
+            ],
+        ];
+        foreach ($servicePhotoSlots as $slotBlockType => $slotMeta):
+        ?>
+        <h4 style="margin-top:18px;"><?= h($slotMeta['label']) ?></h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
-            One photo per service, used instead of the shared default above for that service's own
-            pages — e.g. a real helical-pier photo for Helical Pier Installation rather than the
-            generic hero shot. Drop a photo on a service's box, or click it to choose one; it saves
-            immediately, no separate upload step. A service with no photo here just keeps using the
-            shared default above.
+            <?= h($slotMeta['hint']) ?> Drop an image on a service's box, or click it to choose one;
+            it saves immediately, no separate upload step. A service with nothing here just has no
+            image for this slot.
         </p>
-        <div class="pc-photo-grid" id="pc-service-photo-grid">
+        <div class="pc-photo-grid" id="pc-service-photo-grid-<?= h($slotBlockType) ?>">
             <?php foreach ($editingNiche['services'] as $svc):
-                $svcImgPath = $svc['photo']['default_image_path'] ?? '';
+                $svcImgPath = $svc['photos'][$slotBlockType]['default_image_path'] ?? '';
+                if ($svcImgPath === '' && $slotBlockType === 'hero') $svcImgPath = $svc['photo']['default_image_path'] ?? '';
                 $svcImgUrl  = $svcImgPath ? '/' . ltrim($svcImgPath, '/') : '';
             ?>
             <div class="pc-photo-tile" data-service-slug="<?= h($svc['slug']) ?>">
@@ -416,16 +435,17 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                         Drop a photo here or click to choose
                     <?php endif; ?>
                 </div>
-                <div class="caption"><strong><?= h($svc['label']) ?></strong> — <?= $svcImgUrl ? 'own photo set' : 'using shared default' ?></div>
+                <div class="caption"><strong><?= h($svc['label']) ?></strong> — <?= $svcImgUrl ? 'set' : 'not set' ?></div>
             </div>
             <?php endforeach; ?>
         </div>
         <script>
         (function() {
-            var grid = document.getElementById('pc-service-photo-grid');
+            var grid = document.getElementById('pc-service-photo-grid-<?= h($slotBlockType) ?>');
             if (!grid) return;
             var nicheId = <?= json_encode($editingNiche['niche_id']) ?>;
             var csrf = <?= json_encode($csrf) ?>;
+            var blockType = <?= json_encode($slotBlockType) ?>;
 
             function upload(zone, file) {
                 zone.classList.add('is-uploading');
@@ -433,6 +453,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                 fd.append('csrf_token', csrf);
                 fd.append('action', 'upload_service_photo');
                 fd.append('niche_id', nicheId);
+                fd.append('block_type', blockType);
                 fd.append('service_slug', zone.closest('.pc-photo-tile').dataset.serviceSlug);
                 fd.append('image_file', file);
                 fetch('pluscities_niches_save.php', { method: 'POST', body: fd })
@@ -447,7 +468,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                         zone.style.borderStyle = 'solid';
                         zone.innerHTML = '<img src="' + data.path + '" alt="">';
                         var caption = zone.closest('.pc-photo-tile').querySelector('.caption');
-                        if (caption) caption.innerHTML = caption.querySelector('strong').outerHTML + ' — own photo set';
+                        if (caption) caption.innerHTML = caption.querySelector('strong').outerHTML + ' — set';
                     })
                     .catch(function() {
                         zone.classList.remove('is-uploading');
@@ -479,6 +500,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             });
         })();
         </script>
+        <?php endforeach; ?>
 
         <h4 style="margin-top:18px;">Per-service keywords</h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
