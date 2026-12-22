@@ -1393,6 +1393,11 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-review-star{color:#dbe2ea;font-size:1.1rem;letter-spacing:1px;}'
         . '.lpc-review-star.is-filled{color:#fbbc05;}'
         . '.lpc-review-card p{font-size:.92rem;line-height:1.6;color:#334155;margin:0;}'
+        . '.lpc-gallery-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:8px;}'
+        . '@media(min-width:720px){.lpc-gallery-grid{grid-template-columns:repeat(3,1fr);}}'
+        . '.lpc-gallery-item{margin:0;border-radius:12px;overflow:hidden;background:#fff;border:1px solid #e2e8f2;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
+        . '.lpc-gallery-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;}'
+        . '.lpc-gallery-item figcaption{font-size:.84rem;color:#334155;padding:10px 14px;}'
         . '.lpc-faq-grid{display:grid;grid-template-columns:1fr;gap:12px;}'
         . '@media(min-width:720px){.lpc-faq-grid{grid-template-columns:1fr 1fr;}}'
         . '.pluscities-page .lpc-faq-item{background:#f1f5f9;border-radius:10px;padding:16px 18px;margin:0;}'
@@ -1485,14 +1490,28 @@ function pluscities_review_source_logo_svg(string $source): string
  * reviews with no 'id' (shouldn't exist going forward) fall back to a hash
  * of their own text+author so they still rank stably rather than crash.
  */
-function pluscities_select_top_reviews(array $reviews, string $city_id, string $service_key, int $max): array
+/**
+ * Generalized 2026-12-22 (Scott: "make it modular") when the Company Photos
+ * gallery needed the exact same stability guarantee reviews already had —
+ * a review's/photo's selection must depend only on its own id + the page,
+ * never on array position or pool size, so deleting one item never
+ * reshuffles what shows on pages that never referenced it. One shared
+ * function, two callers (pluscities_select_top_reviews() below,
+ * service_gallery's render branch), instead of a near-duplicate.
+ */
+function pluscities_select_top_by_id_hash(array $items, string $seed, int $max): array
 {
-    if (count($reviews) <= $max) return $reviews;
-    usort($reviews, function ($a, $b) use ($city_id, $service_key) {
-        $scoreOf = fn($r) => crc32((($r['id'] ?? '') ?: ($r['text'] ?? '') . '|' . ($r['author'] ?? '')) . '|' . $city_id . '|' . $service_key);
+    if (count($items) <= $max) return $items;
+    usort($items, function ($a, $b) use ($seed) {
+        $scoreOf = fn($i) => crc32((string) ($i['id'] ?? '') . '|' . $seed);
         return $scoreOf($b) <=> $scoreOf($a);
     });
-    return array_slice($reviews, 0, $max);
+    return array_slice($items, 0, $max);
+}
+
+function pluscities_select_top_reviews(array $reviews, string $city_id, string $service_key, int $max): array
+{
+    return pluscities_select_top_by_id_hash($reviews, $city_id . '|' . $service_key, $max);
 }
 
 /**
@@ -1550,6 +1569,32 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
                 . '<div class="lpc-review-stars">' . $stars . '</div>'
                 . '<p>' . htmlspecialchars($rev['text'] ?? '') . '</p>'
                 . '</blockquote>';
+        }
+        return $html . '</div></div></section>';
+    }
+
+    if ($block_row['block_type'] === 'service_gallery') {
+        // Same live-read design as reviews_from_city — real company photos,
+        // never an AI-touched or stale stored snapshot. Keyed by SERVICE
+        // only (not city), since these are the same real trucks/team/work
+        // regardless of which city's page it's on — but the seed still
+        // includes $city_id so two different cities' pages for the same
+        // service don't show the literal identical 3-of-N subset when a
+        // service has more real photos than the cap.
+        $photos = ($client && $service_key) ? ($client['company_photos_by_service'][$service_key] ?? []) : [];
+        if (!$photos) return ''; // no real photos for this service — no empty shell block
+        $shown = pluscities_select_top_by_id_hash($photos, (string) $city_id . '|' . (string) $service_key, 3);
+
+        $html = '<section class="lpc-gallery' . $altClass . '"><div class="lpc-band-inner"><h3>See Our Work</h3><div class="lpc-gallery-grid">';
+        foreach ($shown as $photo) {
+            $url = (string) ($photo['url'] ?? '');
+            if ($url === '') continue;
+            $caption = (string) ($photo['caption'] ?? '');
+            $absUrl = str_starts_with($url, 'http') ? $url : PLUSCITIES_PUBLIC_BASE . $url;
+            $html .= '<figure class="lpc-gallery-item">'
+                . '<img src="' . htmlspecialchars($absUrl) . '" alt="' . htmlspecialchars($caption !== '' ? $caption : 'Photo') . '" loading="lazy">'
+                . ($caption !== '' ? '<figcaption>' . htmlspecialchars($caption) . '</figcaption>' : '')
+                . '</figure>';
         }
         return $html . '</div></div></section>';
     }

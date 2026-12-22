@@ -172,6 +172,9 @@ function platform_info_city_page_blocks_data(): array {
                 ['block' => 'Before the tech arrives', 'slug' => 'before_the_tech_arrives', 'class' => 'editable',
                  'what' => 'What a customer should do/expect before the appointment.',
                  'how' => 'AI-written from service-level research.', 'note' => ''],
+                ['block' => 'Photo gallery', 'slug' => 'service_gallery', 'class' => 'client',
+                 'what' => 'Real company photos (trucks, team, job sites) for this specific service — up to 3 shown, rotating from whatever the agency has uploaded.',
+                 'how' => 'Agency-uploaded, never AI — same "client\'s own content, read live, never a stored snapshot" design as Reviews.', 'note' => ''],
             ],
         ],
     ];

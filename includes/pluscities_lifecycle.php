@@ -473,6 +473,15 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
         $blockIds[] = (int) $db->lastInsertId();
     }
     foreach ($service_block_picks as $bt) {
+        if ($bt === 'service_gallery') {
+            // Client-supplied, live-read — same pattern as reviews_from_city
+            // above (added 2026-12-22, same day as the Company Photos tab),
+            // just service-scoped instead of city-scoped. content_json stays
+            // empty; nothing ever reads it, the block reads $client['company_
+            // photos_by_service'][$service_key] live at render time.
+            $ins->execute([$pageId, $bt, $position++, 'service', 'client-supplied', '{}', '[]', '[]', 0, 'client']);
+            continue;
+        }
         $classification = $bt === 'niche_data_table' ? 'automatic' : 'editable';
         $ins->execute([$pageId, $bt, $position++, 'service', $classification, '{}', '[]', '[]', 0, 'generated']);
         $blockIds[] = (int) $db->lastInsertId();
@@ -1060,7 +1069,7 @@ function pluscities_add_missing_block(string $page_id, string $block_type, strin
     $db->prepare('UPDATE blocks SET position = position + 1 WHERE page_id = ? AND position >= ?')
        ->execute([$page_id, $insertPosition]);
 
-    if ($block_type === 'reviews_from_city') {
+    if (in_array($block_type, ['reviews_from_city', 'service_gallery'], true)) {
         // Live-read at render time (see pluscities_create_page()'s own
         // comment) — nothing to snapshot here either.
         $ins = $db->prepare('INSERT INTO blocks (page_id, block_type, position, pool, classification, content_json, fact_ids, dataset_refs, locked, origin) VALUES (?,?,?,?,?,?,?,?,?,?)');
