@@ -87,6 +87,14 @@ if ($action === 'add_review') {
         'source' => pluscities_valid_review_source((string) ($_POST['source'] ?? 'other')),
     ];
     $client['reviews_by_city'][$cityId][] = $review;
+    // Reviews are live-read, not a stored block snapshot, so there's no
+    // regenerate step — but the plugin that fetches/caches each page's HTML
+    // only re-fetches when site_rev moves past what it last saw (admin/
+    // pluscities_sync.php's $changed gate). Missing this bump was a real bug
+    // found live, 2026-12-22: reviews were added correctly, rendered
+    // correctly in every direct test, and were STILL invisible on the
+    // actual site because the plugin had no signal anything changed.
+    $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
     pluscities_atomic_write_json($clientFile, $client);
     pluscities_log_event($actor, 'add_review', 'client:' . $clientId, $cityId);
     header('Location: ' . $back . '&msg=success:Review+added'); exit;
@@ -97,6 +105,7 @@ if ($action === 'delete_review') {
     $reviewId = trim((string) ($_POST['review_id'] ?? ''));
     $reviews  = $client['reviews_by_city'][$cityId] ?? [];
     $client['reviews_by_city'][$cityId] = array_values(array_filter($reviews, fn($r) => ($r['id'] ?? '') !== $reviewId));
+    $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
     pluscities_atomic_write_json($clientFile, $client);
     pluscities_log_event($actor, 'delete_review', 'client:' . $clientId, $reviewId);
     header('Location: ' . $back . '&msg=success:Review+deleted'); exit;
@@ -152,6 +161,7 @@ if ($action === 'import_csv') {
     }
     fclose($handle);
     $client['reviews_by_city'] = $reviewsByCity;
+    $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
     pluscities_atomic_write_json($clientFile, $client);
     pluscities_log_event($actor, 'import_reviews_csv', 'client:' . $clientId, "added=$added skipped=$skipped");
     header('Location: ' . $back . '&msg=success:' . urlencode("$added review(s) imported" . ($skipped ? ", $skipped row(s) skipped" : ''))); exit;

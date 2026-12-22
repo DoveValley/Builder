@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "septic-services",
     "domain": "septicpartners.com",
-    "site_rev": 43,
+    "site_rev": 45,
     "plugin_rev": 0,
     "plugin_version": "0.3.2",
-    "last_seen_at": "2026-12-22T19:46:20+00:00",
+    "last_seen_at": "2026-12-22T21:31:11+00:00",
     "class_prefix": "lpc-septicpartnersllc",
     "radius_minutes": 25,
     "identity": {
@@ -27,7 +27,116 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "aurora-oh": [
+            {
+                "id": "rev_a177ade3a1f2",
+                "text": "Had our tank pumped after noticing slow drains and they got someone out the same week. Explained everything clearly and didn't try to upsell us.",
+                "author": "Megan R.",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "canton-oh": [
+            {
+                "id": "rev_bf12641466e9",
+                "text": "Called for an inspection before buying a house and they were thorough and honest about what we'd need to budget for down the road.",
+                "author": "Dave H.",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "salem-oh": [
+            {
+                "id": "rev_137bda258925",
+                "text": "Quick response when our system backed up on a Sunday. Technician was friendly and didn't leave a mess behind.",
+                "author": "Carol T.",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "kent-oh": [
+            {
+                "id": "rev_40346dad1f65",
+                "text": "Used them for a drain field repair. Took a bit longer than expected but the work held up fine and they stood by it.",
+                "author": "Brian K.",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ],
+        "cuyahoga-falls-oh": [
+            {
+                "id": "rev_20e1bbca3d66",
+                "text": "Scheduling was easy and the technician actually showed up on time, which hasn't always been our experience with other companies.",
+                "author": "Lauren P.",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "akron-oh": [
+            {
+                "id": "rev_85dc3f643048",
+                "text": "Replaced our pump after it finally gave out. Fair price and they walked us through what went wrong.",
+                "author": "Tom W.",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "medina-oh": [
+            {
+                "id": "rev_9d639f65aa02",
+                "text": "Routine pumping, no surprises. They reminded us when we were due which was a nice touch.",
+                "author": "Angela S.",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "geneva-oh": [
+            {
+                "id": "rev_21f070f83213",
+                "text": "Had a septic tank located before some landscaping work. Found it quickly and marked everything clearly.",
+                "author": "Rick M.",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "hiram-oh": [
+            {
+                "id": "rev_eb71971c04c1",
+                "text": "Good experience overall. Office staff was easy to reach and the technician answered all our questions.",
+                "author": "Patricia N.",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "massillon-oh": [
+            {
+                "id": "rev_e11dfbc1e350",
+                "text": "Grease trap service for our restaurant - reliable and they work around our hours so it doesn't disrupt service.",
+                "author": "Joe D.",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "ravenna-oh": [
+            {
+                "id": "rev_91ad4861fc66",
+                "text": "System repair after a storm flooded our yard. They diagnosed it fast and got us back up and running.",
+                "author": "Sandra L.",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "tallmadge-oh": [
+            {
+                "id": "rev_831219bede20",
+                "text": "Straightforward septic system maintenance visit. Nothing fancy but they did what they said they'd do.",
+                "author": "Kevin B.",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",
