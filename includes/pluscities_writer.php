@@ -209,7 +209,9 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "2) The client's own facts about themselves — state these directly, in plain text, NEVER inside "
         . "[[ ]] brackets (that bracket syntax is reserved only for the externally-sourced fact_ids in "
         . "list 1 above, nothing else — do not bracket a license number, a phone number, or any other "
-        . "client fact):\n$clientFactList\n"
+        . "client fact). If one of these facts says it's a SAMPLE of a larger real set (e.g. \"all ZIP "
+        . "codes in X, including A, B, C\"), keep that framing — never reword it into what reads like "
+        . "the complete list, since that changes the actual claim being made:\n$clientFactList\n"
         . "Do not state any specific fact that isn't in one of these two lists — if something relevant "
         . "isn't in either list, leave it out entirely rather than adding a plausible-sounding fact of "
         . "your own. Only tag ids copied exactly from the list above are ever accepted; a tag naming "
@@ -294,7 +296,9 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "2) The client's own facts about themselves — state these directly, in plain text, NEVER inside "
         . "[[ ]] brackets (that bracket syntax is reserved only for the externally-sourced fact_ids in "
         . "list 1 above, nothing else — do not bracket a license number, a phone number, or any other "
-        . "client fact):\n$clientFactList\n"
+        . "client fact). If one of these facts says it's a SAMPLE of a larger real set (e.g. \"all ZIP "
+        . "codes in X, including A, B, C\"), keep that framing — never reword it into what reads like "
+        . "the complete list, since that changes the actual claim being made:\n$clientFactList\n"
         . "Do not state any specific fact that isn't in one of these two lists — if something relevant "
         . "isn't in either list, leave it out entirely rather than adding a plausible-sounding fact of "
         . "your own. Only tag ids copied exactly from the list above are ever accepted; a tag naming "
@@ -449,22 +453,17 @@ function pluscities_local_area_client_facts(string $city_id, string $service_key
 
     $facts = [];
     if ($zips) {
-        // A small town's full ZIP list (Septic's 12 cities top out at 8, for
-        // Akron) reads fine stated directly. A real big city (Dallas: 40+)
-        // would not — spelling out every one is unreadable, and it's also
-        // not even the honest claim: a service business covering "all of
-        // Dallas" doesn't mean every single one of 40+ ZIPs is equally
-        // relevant to this page. Past this threshold, state the honest
-        // summary claim ("all ZIP codes in Dallas") plus a real, rotating
-        // sample — never a fabricated or truncated-looking list.
-        $maxZipsListed = 8;
-        if (count($zips) <= $maxZipsListed) {
-            $facts['ZIP code(s) in this service area'] = implode(', ', $zips);
-        } else {
-            $sample = pluscities_pick_rotating_subset($zips, 4, $seed . '|zips');
-            $cityPhrase = $city_label !== '' ? $city_label : 'this city';
-            $facts['ZIP code(s) in this service area'] = "all ZIP codes in $cityPhrase, including " . implode(', ', $sample);
-        }
+        // Same "all ZIP codes in {City}, including {sample}" phrasing
+        // regardless of city size (Scott, 2026-12-22) — not just past a
+        // large-city threshold. A small pool's "sample" IS the full list
+        // (nothing left to round out), so this degrades naturally: Aurora's
+        // one real ZIP reads "all ZIP codes in Aurora, OH, including
+        // 44202," Akron's eight read "...including 44301, 44302, 44303,
+        // 44304" (a real rotating subset, not the full eight), Dallas's 40+
+        // read the same shape. One phrasing, one code path, every city size.
+        $sample = pluscities_pick_rotating_subset($zips, 4, $seed . '|zips');
+        $cityPhrase = $city_label !== '' ? $city_label : 'this city';
+        $facts['ZIP code(s) in this service area'] = "all ZIP codes in $cityPhrase, including " . implode(', ', $sample);
     }
     if ($landmarks) $facts['Real local landmarks in this area'] = implode(', ', $landmarks);
     if ($neighborhoods) $facts['Real named neighborhoods in this area'] = implode(', ', $neighborhoods);
