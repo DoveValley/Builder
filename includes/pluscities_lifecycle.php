@@ -867,9 +867,17 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
         // only); permits-style city blocks are grounded in the matching
         // fact-card topic — $factTopic above already resolves the real
         // topic name via the driver library where one differs from the
-        // block's own type name (e.g. hoa_rules -> "hoa").
-        $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
-            ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
+        // block's own type name (e.g. hoa_rules -> "hoa"). cited_expert_
+        // guidance is its own case, added 2026-12-22: it has no driver-
+        // library entry (national-agency guidance isn't a per-city research
+        // topic), so it's grounded in a niche-wide fact instead, picked by
+        // this page's service via pluscities_expert_guidance_fact_cards().
+        if ($block['block_type'] === 'cited_expert_guidance') {
+            $facts = pluscities_expert_guidance_fact_cards((string) ($client['niche_id'] ?? ''), $niche, (string) $block['service_key']);
+        } else {
+            $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
+                ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
+        }
         $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the

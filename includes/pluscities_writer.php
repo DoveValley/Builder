@@ -215,7 +215,13 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
         . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
         . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
-        . "id) for a claim that isn't word-for-word backed by list 1."
+        . "id) for a claim that isn't word-for-word backed by list 1. The same discipline applies with NO "
+        . "tag involved at all: do NOT name any specific agency, organization, standards body, or "
+        . "authority anywhere in the text — not \"the EPA,\" not a state agency, not an invented-sounding "
+        . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "
+        . "1's [[fact_id]] tags. If none of list 1's facts genuinely fit what this section needs to say, "
+        . "write it in plain general terms with no named source at all rather than naming one anyway — "
+        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         // The [[fact_id]] in this example is a FORMAT illustration, not literal
         // text to copy — confirmed in testing that with an empty fact list the
@@ -294,7 +300,13 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
         . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
         . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
-        . "id) for a claim that isn't word-for-word backed by list 1."
+        . "id) for a claim that isn't word-for-word backed by list 1. The same discipline applies with NO "
+        . "tag involved at all: do NOT name any specific agency, organization, standards body, or "
+        . "authority anywhere in the text — not \"the EPA,\" not a state agency, not an invented-sounding "
+        . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "
+        . "1's [[fact_id]] tags. If none of list 1's facts genuinely fit what this section needs to say, "
+        . "write it in plain general terms with no named source at all rather than naming one anyway — "
+        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         . ($fact_cards
             ? "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"... [[an id copied from list 1]] ...\"}]}"
@@ -361,6 +373,31 @@ function pluscities_faq_real_data_facts(string $city_id, string $niche_id): arra
     }
 
     return $facts;
+}
+
+/**
+ * Fact cards for the 'cited_expert_guidance' block — added 2026-12-22. This
+ * block was structurally incapable of citing anything real: it has no entry
+ * in the driver library, so its city-research fact lookup always resolved to
+ * an empty list (confirmed: 258 live blocks platform-wide, 1 real citation).
+ * Fixed not by giving it a city-research topic (this kind of guidance — EPA/
+ * state agency recommendations — genuinely doesn't vary by city, so forcing
+ * per-city research would be pointless busywork, same reasoning that sank
+ * seasonal_guide) but by a NICHE-wide fact card (scope='niche', same
+ * fact_cards table, just a different scope the function already supports),
+ * paired with a service->topic map in the niche blueprint
+ * ('cited_expert_guidance_topics') so different service clusters genuinely
+ * cite different real facts instead of all 12 services converging on one
+ * fact reworded — same "service determines WHICH real thing gets shown"
+ * principle climate_chart_service_captions already uses.
+ */
+function pluscities_expert_guidance_fact_cards(string $niche_id, array $niche, string $service_key): array
+{
+    $topic = $niche['cited_expert_guidance_topics'][$service_key]
+        ?? $niche['cited_expert_guidance_default_topic']
+        ?? '';
+    if ($topic === '') return [];
+    return pluscities_fact_card_get_active('niche', $niche_id, $topic);
 }
 
 /**
