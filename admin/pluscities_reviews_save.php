@@ -100,6 +100,38 @@ if ($action === 'add_review') {
     header('Location: ' . $back . '&msg=success:Review+added'); exit;
 }
 
+if ($action === 'edit_review') {
+    $cityId   = trim((string) ($_POST['city_id'] ?? ''));
+    $reviewId = trim((string) ($_POST['review_id'] ?? ''));
+    $text     = trim((string) ($_POST['text'] ?? ''));
+    if ($reviewId === '' || $text === '') {
+        header('Location: ' . $back . '&msg=error:Review+text+is+required'); exit;
+    }
+    $reviews = $client['reviews_by_city'][$cityId] ?? [];
+    $found = false;
+    foreach ($reviews as &$r) {
+        if (($r['id'] ?? '') !== $reviewId) continue;
+        // 'id' is never touched — same review identity, same rotation rank
+        // on every page, before and after this edit (pluscities_select_top_
+        // reviews() ranks by id, not by these other fields).
+        $r['text']   = $text;
+        $r['author'] = trim((string) ($_POST['author'] ?? ''));
+        $r['rating'] = max(1, min(5, (int) ($_POST['rating'] ?? 5)));
+        $r['source'] = pluscities_valid_review_source((string) ($_POST['source'] ?? 'other'));
+        $found = true;
+        break;
+    }
+    unset($r);
+    if (!$found) {
+        header('Location: ' . $back . '&msg=error:Review+not+found'); exit;
+    }
+    $client['reviews_by_city'][$cityId] = $reviews;
+    $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
+    pluscities_atomic_write_json($clientFile, $client);
+    pluscities_log_event($actor, 'edit_review', 'client:' . $clientId, $reviewId);
+    header('Location: ' . $back . '&msg=success:Review+updated'); exit;
+}
+
 if ($action === 'delete_review') {
     $cityId   = trim((string) ($_POST['city_id'] ?? ''));
     $reviewId = trim((string) ($_POST['review_id'] ?? ''));

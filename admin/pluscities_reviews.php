@@ -91,6 +91,7 @@ lpc_admin_open('pluscities_clients', 'Reviews');
     $reviewsByCity = $client['reviews_by_city'] ?? [];
     $enabled = !in_array('reviews_from_city', $client['blocks_off'] ?? [], true);
     $totalReviews = array_sum(array_map('count', $reviewsByCity));
+    $editId = trim((string) ($_GET['edit'] ?? ''));
 ?>
 
 <div class="pc-card pc-toggle-card">
@@ -170,18 +171,57 @@ lpc_admin_open('pluscities_clients', 'Reviews');
     <?php elseif ($totalReviews === 0): ?>
         <p style="font-size:.84rem;color:var(--pc-muted,#52607a);">No reviews on file yet — add one above, or upload a CSV.</p>
     <?php else: ?>
+        <?php if ($editId !== ''): ?>
+            <!-- Standards note: a <form> can't legally wrap <tr>/<td> as a direct
+                 child of a table — browsers silently break that association.
+                 This one empty form lives OUTSIDE the table; every input in the
+                 editing row below points back to it via the form="..." attribute,
+                 the standard way to associate table-cell inputs with a form. -->
+            <form id="pc-edit-review-form" method="post" action="pluscities_reviews_save.php"></form>
+        <?php endif; ?>
         <table class="pc-reviews-table">
             <thead><tr><th>City</th><th>Review</th><th>Author</th><th>Rating</th><th>Source</th><th></th></tr></thead>
             <tbody>
-            <?php foreach ($cities as $tc): $cid = $tc['city_id']; foreach (($reviewsByCity[$cid] ?? []) as $rev): ?>
+            <?php foreach ($cities as $tc): $cid = $tc['city_id']; foreach (($reviewsByCity[$cid] ?? []) as $rev):
+                $isEditing = $editId !== '' && ($rev['id'] ?? '') === $editId;
+            ?>
+                <?php if ($isEditing): ?>
+                <tr class="pc-review-row-editing">
+                    <input type="hidden" form="pc-edit-review-form" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" form="pc-edit-review-form" name="client_id" value="<?= h($clientId) ?>">
+                    <input type="hidden" form="pc-edit-review-form" name="action" value="edit_review">
+                    <input type="hidden" form="pc-edit-review-form" name="city_id" value="<?= h($cid) ?>">
+                    <input type="hidden" form="pc-edit-review-form" name="review_id" value="<?= h($rev['id'] ?? '') ?>">
+                    <td><?= h($cid) ?></td>
+                    <td><input type="text" form="pc-edit-review-form" name="text" value="<?= h($rev['text'] ?? '') ?>" required></td>
+                    <td><input type="text" form="pc-edit-review-form" name="author" value="<?= h($rev['author'] ?? '') ?>"></td>
+                    <td>
+                        <select form="pc-edit-review-form" name="rating">
+                            <?php for ($i = 5; $i >= 1; $i--): ?><option value="<?= $i ?>"<?= $i === (int) ($rev['rating'] ?? 5) ? ' selected' : '' ?>><?= $i ?>/5</option><?php endfor; ?>
+                        </select>
+                    </td>
+                    <td>
+                        <select form="pc-edit-review-form" name="source">
+                            <?php foreach (['google' => 'Google', 'facebook' => 'Facebook', 'other' => 'Other / Direct'] as $val => $lbl): ?>
+                                <option value="<?= $val ?>"<?= ($rev['source'] ?? 'other') === $val ? ' selected' : '' ?>><?= $lbl ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </td>
+                    <td style="white-space:nowrap;">
+                        <button type="submit" form="pc-edit-review-form" class="btn-open">Save</button>
+                        <a class="btn-sm-outline" href="pluscities_reviews.php?client_id=<?= h($clientId) ?>">Cancel</a>
+                    </td>
+                </tr>
+                <?php else: ?>
                 <tr>
                     <td><?= h($cid) ?></td>
                     <td><?= h($rev['text'] ?? '') ?></td>
                     <td><?= h($rev['author'] ?? '') ?></td>
                     <td><?= (int) ($rev['rating'] ?? 0) ?>/5</td>
                     <td><span class="pc-review-source-pill"><?= h(ucfirst($rev['source'] ?? 'other')) ?></span></td>
-                    <td>
-                        <form method="post" action="pluscities_reviews_save.php" onsubmit="return confirm('Delete this review?');">
+                    <td style="white-space:nowrap;">
+                        <a class="btn-sm-outline" href="pluscities_reviews.php?client_id=<?= h($clientId) ?>&edit=<?= h($rev['id'] ?? '') ?>">Edit</a>
+                        <form method="post" action="pluscities_reviews_save.php" style="display:inline;" onsubmit="return confirm('Delete this review?');">
                             <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
                             <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
                             <input type="hidden" name="action" value="delete_review">
@@ -191,6 +231,7 @@ lpc_admin_open('pluscities_clients', 'Reviews');
                         </form>
                     </td>
                 </tr>
+                <?php endif; ?>
             <?php endforeach; endforeach; ?>
             </tbody>
         </table>
