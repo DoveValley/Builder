@@ -26,6 +26,29 @@
 
 require_once __DIR__ . '/openai_images.php';
 
+/**
+ * The one standard spec for every AI-generated service photo, platform-wide
+ * — added 2026-12-22 after Scott asked to standardize size/resolution/
+ * mobile handling, same request Site Factory's Pic Drop system already
+ * solved once (docs/pic-drop-image-management.md). Borrowed directly from
+ * its proven lessons rather than re-deriving them: declare a fixed ratio up
+ * front (Pic Drop's own post-mortem — 196/218 slots went off-ratio from
+ * inferring "whatever's already there" instead), desktop webp quality 82 /
+ * mobile 80 (its already-tuned numbers, not a new guess), and a REAL
+ * separate smaller file for mobile — not just CSS scaling the same large
+ * file down, which still downloads the full desktop payload on a phone.
+ * Every niche/block/service combo uses these same 3 constants; nothing
+ * about a specific niche should ever override them — that's the point.
+ */
+const PLUSCITIES_SERVICE_PHOTO_GEN_SIZE = '1536x1024'; // 3:2, OpenAI's own landscape option closest to this ratio
+const PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY = 'medium';
+const PLUSCITIES_SERVICE_PHOTO_STYLE_SUFFIX = ' Photorealistic, professional stock photography style, natural '
+    . 'daylight, clean and trustworthy presentation, no visible text, logos, or writing anywhere in the image, '
+    . '3:2 landscape composition.';
+const PLUSCITIES_SERVICE_PHOTO_DESKTOP_QUALITY = 82; // matches Pic Drop's own already-tuned desktop webp quality
+const PLUSCITIES_SERVICE_PHOTO_MOBILE_QUALITY = 80;  // matches Pic Drop's own already-tuned mobile webp quality
+const PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH = 768;   // real separate file, not the desktop file scaled by CSS
+
 /** The client's own real URL for a slot, if they've uploaded one — the
  *  top of the resolution order, checked first. Stored exactly as
  *  save_uploaded_file() returned it: a full site-root-relative URL
@@ -64,17 +87,28 @@ function pluscities_resolve_image_url(array $client, array $niche, string $slot_
  * instead of a niche-wide image_slots[] entry — a completely separate,
  * parallel mechanism (one service's photo has nothing to propagate or stay
  * in sync with; no pairs, no scopes). A client's own upload/branding for
- * this service uses the synthetic slot id "hero__{service_key}" so it never
- * collides with the real niche-wide "hero" slot.
+ * this service uses the synthetic slot id "{block_type}__{service_key}" so
+ * it never collides with a real niche-wide slot of the same name.
  *
- * Returns null — NOT the niche-wide hero — when nothing service-specific is
- * set; the niche-wide fallback is the CALLER's job (see the Hero block's
+ * Generalized 2026-12-22 from a Hero-only mechanism (the slot id used to be
+ * hardcoded "hero__{service_key}") so any future block that wants a per-
+ * service photo reuses this exact same function/storage instead of a new
+ * parallel one being built each time — $block_type defaults to 'hero' so
+ * every existing call site keeps working unchanged. The niche-side default
+ * still reads the ORIGINAL singular services[].photo field for 'hero'
+ * specifically (real data already exists there for foundation-repair's 10
+ * services) — a new block type's default would live under
+ * services[].photos[block_type] instead, checked first, so existing hero
+ * data is never silently orphaned by this change.
+ *
+ * Returns null — NOT the niche-wide default — when nothing service-specific
+ * is set; the niche-wide fallback is the CALLER's job (see the Hero block's
  * render case), so this function's contract stays a clean, single-purpose
- * "does this exact service have its own photo" lookup.
+ * "does this exact service have its own photo for this block" lookup.
  */
-function pluscities_resolve_service_image_url(array $client, array $niche, string $service_key): ?string
+function pluscities_resolve_service_image_url(array $client, array $niche, string $service_key, string $block_type = 'hero'): ?string
 {
-    $slotId = 'hero__' . $service_key;
+    $slotId = $block_type . '__' . $service_key;
     $uploaded = pluscities_client_image_url($client, $slotId);
     if ($uploaded) return $uploaded;
 
@@ -85,11 +119,31 @@ function pluscities_resolve_service_image_url(array $client, array $niche, strin
 
     foreach ($niche['services'] ?? [] as $svc) {
         if (($svc['slug'] ?? '') === $service_key) {
-            $p = $svc['photo']['default_image_path'] ?? '';
+            $p = $svc['photos'][$block_type]['default_image_path'] ?? '';
+            if ($p === '' && $block_type === 'hero') $p = $svc['photo']['default_image_path'] ?? '';
             return $p ? '/' . ltrim($p, '/') : null;
         }
     }
     return null;
+}
+
+/**
+ * The real default photo PATH for one service's block (no client/upload/
+ * branding layered on top) — the plain niche-authored default, same backward-
+ * compatible lookup pluscities_resolve_service_image_url() uses internally.
+ * Factored out so the Photos tab and pluscities_generate_branded_image() both
+ * ask "what's the niche's own default for this service+block" the same way,
+ * without duplicating the legacy-fallback rule in two places.
+ */
+function pluscities_service_default_image_path(array $niche, string $service_key, string $block_type = 'hero'): string
+{
+    foreach ($niche['services'] ?? [] as $svc) {
+        if (($svc['slug'] ?? '') !== $service_key) continue;
+        $p = $svc['photos'][$block_type]['default_image_path'] ?? '';
+        if ($p === '' && $block_type === 'hero') $p = $svc['photo']['default_image_path'] ?? '';
+        return $p;
+    }
+    return '';
 }
 
 /**
@@ -107,11 +161,24 @@ function pluscities_generate_branded_image(string $client_id, array $niche, stri
     $client = json_decode((string) @file_get_contents($clientFile), true);
     if (!$client) return ['ok' => false, 'msg' => 'Client not found.'];
 
-    $slot = null;
-    foreach ($niche['image_slots'] ?? [] as $s) if ($s['slot_id'] === $slot_id) { $slot = $s; break; }
-    if (!$slot || !$slot['default_image_path']) return ['ok' => false, 'msg' => 'This niche has no default image for that slot.'];
+    // A per-service slot id ("{block_type}__{service_key}", see
+    // pluscities_resolve_service_image_url()'s own doc comment) reads its
+    // default a different way than a plain niche-wide image_slots entry —
+    // same two sources pluscities_service_default_image_path() already
+    // reconciles for the render path, reused here so branding never drifts
+    // from what actually renders.
+    if (str_contains($slot_id, '__')) {
+        [$blockType, $serviceKey] = explode('__', $slot_id, 2);
+        $defaultRelPath = pluscities_service_default_image_path($niche, $serviceKey, $blockType);
+        if ($defaultRelPath === '') return ['ok' => false, 'msg' => 'This service has no default image for that block yet.'];
+    } else {
+        $slot = null;
+        foreach ($niche['image_slots'] ?? [] as $s) if ($s['slot_id'] === $slot_id) { $slot = $s; break; }
+        if (!$slot || !$slot['default_image_path']) return ['ok' => false, 'msg' => 'This niche has no default image for that slot.'];
+        $defaultRelPath = $slot['default_image_path'];
+    }
 
-    $defaultPath = BASE_DIR . '/' . ltrim($slot['default_image_path'], '/');
+    $defaultPath = BASE_DIR . '/' . ltrim($defaultRelPath, '/');
     if (!file_exists($defaultPath)) return ['ok' => false, 'msg' => 'Niche default image file is missing.'];
 
     $brandColor = trim((string) ($client['branding']['brand_color'] ?? ''));
@@ -211,4 +278,121 @@ function pluscities_composite_logo_badge(string $photoPath, string $logoPath): ?
     imagedestroy($photo);
     imagedestroy($logo);
     return $tmp;
+}
+
+/**
+ * Writes a real, separate, smaller sibling file next to an already-saved
+ * photo — same purpose as Pic Drop's img_write_mobile_variant(), reused
+ * here rather than re-invented: a phone should download a genuinely
+ * smaller file, not the same desktop-sized image merely scaled down by
+ * CSS. Naming convention: "{name}.webp" -> "{name}-mobile.webp", sitting
+ * right next to the original so pluscities_service_photo_srcset() below
+ * can find it with a plain string check, no extra lookup/registry needed.
+ * Skips writing (returns false) if the source is already narrower than the
+ * target — never upscale, same rule Pic Drop's own version follows.
+ */
+function pluscities_write_mobile_photo_variant(string $absPath): bool
+{
+    $img = pluscities_load_image_any($absPath);
+    if (!$img) return false;
+    $w = imagesx($img); $h = imagesy($img);
+    if ($w <= PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH) { imagedestroy($img); return false; }
+
+    $mobileW = PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH;
+    $mobileH = (int) round($h * ($mobileW / $w));
+    $resized = imagescale($img, $mobileW, $mobileH);
+    imagedestroy($img);
+    if (!$resized) return false;
+
+    $mobilePath = preg_replace('/\.webp$/i', '-mobile.webp', $absPath);
+    $ok = imagewebp($resized, $mobilePath, PLUSCITIES_SERVICE_PHOTO_MOBILE_QUALITY);
+    imagedestroy($resized);
+    return (bool) $ok;
+}
+
+/**
+ * Builds the srcset/sizes attribute pair for an already-resolved photo URL,
+ * if a mobile variant sibling exists on disk — same auto-detect-by-sibling
+ * approach as Pic Drop's img_srcset() (zero migration cost: a photo with no
+ * mobile sibling yet just renders as a plain src, no error). $relPath is
+ * the SITE-RELATIVE path (e.g. "niche_default_images/x/y.webp") so the
+ * disk check and the URL stay in sync without a second resolve step.
+ *
+ * @return array{srcset:string, sizes:string} both '' when no sibling exists
+ */
+function pluscities_service_photo_srcset(string $relPath): array
+{
+    $absPath = BASE_DIR . '/' . ltrim($relPath, '/');
+    $mobileAbs = preg_replace('/\.webp$/i', '-mobile.webp', $absPath);
+    if (!file_exists($mobileAbs)) return ['srcset' => '', 'sizes' => ''];
+
+    $mobileRel = preg_replace('/\.webp$/i', '-mobile.webp', $relPath);
+    $desktopUrl = PLUSCITIES_PUBLIC_BASE . '/' . ltrim($relPath, '/');
+    $mobileUrl  = PLUSCITIES_PUBLIC_BASE . '/' . ltrim($mobileRel, '/');
+    return [
+        'srcset' => $mobileUrl . ' ' . PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH . 'w, ' . $desktopUrl . ' 1536w',
+        'sizes'  => '(max-width: 720px) 100vw, 50vw',
+    ];
+}
+
+/**
+ * The one real, standardized way to generate a service's default photo —
+ * consolidates two ad-hoc one-off scripts written earlier the same session
+ * into a single reusable function, so every future niche/block/service
+ * uses the exact same size/quality/style/mobile-variant pipeline instead of
+ * someone hand-typing the same constants again (and inevitably drifting).
+ * Saves the desktop file, writes its mobile sibling, and updates the
+ * niche's own blueprint — the one write path admin/pluscities_niches.php's
+ * upload grid and any future "AI-generate a niche default" admin action
+ * should both call, rather than each re-implementing this.
+ *
+ * For block_type 'hero' specifically, also mirrors the path into the
+ * legacy singular services[].photo field (not just services[].photos.hero)
+ * — the older per-service upload grid on the Niche Library screen still
+ * reads/writes that field directly; keeping both in sync means that screen
+ * stays accurate rather than silently going stale once this function
+ * becomes the normal way new hero photos get set.
+ *
+ * @return array{ok:bool,msg:string,path:string}
+ */
+function pluscities_ensure_service_photo(string $niche_id, string $service_slug, string $block_type, string $scene_prompt): array
+{
+    $niche = pluscities_niche_load($niche_id);
+    if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'path' => ''];
+
+    $found = false;
+    foreach ($niche['services'] as $svc) if (($svc['slug'] ?? '') === $service_slug) { $found = true; break; }
+    if (!$found) return ['ok' => false, 'msg' => 'Service not found in this niche.', 'path' => ''];
+
+    $result = openai_images_generate($scene_prompt . PLUSCITIES_SERVICE_PHOTO_STYLE_SUFFIX, [
+        'size' => PLUSCITIES_SERVICE_PHOTO_GEN_SIZE, 'quality' => PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY,
+    ]);
+    if (!$result['ok']) return ['ok' => false, 'msg' => $result['error'], 'path' => ''];
+
+    $tmp = tempnam(sys_get_temp_dir(), 'pcimg_') . '.' . ($result['format'] ?: 'png');
+    file_put_contents($tmp, $result['bytes']);
+    $img = pluscities_load_image_any($tmp);
+    if (!$img) { unlink($tmp); return ['ok' => false, 'msg' => 'Could not process the generated image.', 'path' => '']; }
+
+    $destDir = BASE_DIR . "/niche_default_images/$niche_id/";
+    if (!is_dir($destDir)) mkdir($destDir, 0775, true);
+    $fname = "{$niche_id}_svc_{$service_slug}_{$block_type}_" . time() . '_' . substr(md5($block_type . $service_slug . microtime()), 0, 6) . '.webp';
+    $absPath = $destDir . $fname;
+    imagewebp($img, $absPath, PLUSCITIES_SERVICE_PHOTO_DESKTOP_QUALITY);
+    imagedestroy($img);
+    unlink($tmp);
+
+    pluscities_write_mobile_photo_variant($absPath);
+
+    $relPath = "niche_default_images/$niche_id/$fname";
+    foreach ($niche['services'] as &$svc) {
+        if ($svc['slug'] === $service_slug) {
+            $svc['photos'][$block_type]['default_image_path'] = $relPath;
+            if ($block_type === 'hero') $svc['photo']['default_image_path'] = $relPath;
+            break;
+        }
+    }
+    unset($svc);
+    pluscities_niche_save($niche_id, $niche);
+    return ['ok' => true, 'msg' => '', 'path' => $relPath];
 }

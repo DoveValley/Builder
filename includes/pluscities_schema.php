@@ -105,7 +105,7 @@ function pluscities_assemble_schema(array $page, array $client, ?array $niche, a
         $content = json_decode($b['content_json'], true) ?: [];
         $mainEntity = [];
         foreach ($content['faqs'] ?? [] as $faq) {
-            $answer = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($faq['answer'] ?? ''));
+            $answer = pluscities_strip_fact_tags((string) ($faq['answer'] ?? ''));
             $mainEntity[] = [
                 '@type' => 'Question',
                 'name'  => (string) ($faq['question'] ?? ''),

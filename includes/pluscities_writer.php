@@ -33,9 +33,19 @@ function pluscities_keyword_focus_instruction(array $context): string
         . "the clear, central subject throughout, not just mentioned once and dropped.";
     $secondary = array_values(array_filter(array_map('trim', (array) ($context['secondary_keywords'] ?? []))));
     if ($secondary) {
-        $instruction .= " You may also naturally work in related terms for secondary search value: "
-            . implode(', ', $secondary) . " — but only where they fit naturally, and never in a way that "
-            . "dilutes or competes with the primary keyword's focus.";
+        // Tightened 2026-12-22 — real pages were independently stuffing the
+        // SAME secondary keyword into multiple unrelated blocks (e.g.
+        // "septic tank pumping cost" appearing in both the Permits and
+        // Maintenance sections of one page), because every block generates
+        // blind to what every other block on the page already wrote and the
+        // old wording ("you may naturally work in") gave no real reason to
+        // hold back. Default is now none, not "whatever fits" — a real
+        // keyword mention should be rare and deliberate, not reflexive.
+        $instruction .= " Related terms that may be relevant ELSEWHERE on this page: "
+            . implode(', ', $secondary) . " — use NONE of them unless one is genuinely the specific "
+            . "subject of THIS section (e.g. only mention a cost-related term in a section actually "
+            . "about cost). Most sections should use zero of these. Never use more than one, and "
+            . "never let it compete with or dilute the primary keyword's focus.";
     }
     return $instruction;
 }
@@ -70,8 +80,33 @@ function pluscities_client_facts_for_writer(array $client): array
 /** Pulls every [[fact_id]] tag that's actually present in a body of text. */
 function pluscities_extract_fact_ids(string $body): array
 {
-    preg_match_all('/\[\[([a-z0-9_\-]+)\]\]/i', $body, $m);
-    return array_values(array_unique($m[1]));
+    // Broadened 2026-12-22 — a well-formed-id-only pattern (letters/digits/
+    // underscore/hyphen) meant a malformed tag the model wrote (e.g.
+    // "[[fact_id: some_topic]]", with a space and colon neither a real fact
+    // id nor the model's own real id format ever has) wasn't recognized as
+    // a citation attempt AT ALL, so pluscities_find_invented_tag() below
+    // never saw it to reject — a real citation-looking string slipped
+    // straight through validation and into rendered content. Matching any
+    // bracket content means a malformed tag is correctly treated as an
+    // invented citation (not in $validIds) instead of invisible to the check.
+    preg_match_all('/\[\[([^\[\]]+)\]\]/u', $body, $m);
+    return array_values(array_unique(array_map('trim', $m[1])));
+}
+
+/**
+ * Strips any [[...]] citation tag from rendered text — the one place this
+ * happens, reused everywhere a block's body is rendered (previously this
+ * exact regex was copy-pasted at 8 separate call sites, the same
+ * duplication risk CLAUDE.md's API-module rule warns about applied to
+ * regex instead of a service client). Deliberately the SAME broad match as
+ * pluscities_extract_fact_ids() above, not the old narrow one — a
+ * malformed tag that somehow still reaches render time must never show up
+ * as literal bracket text on a live page, defense in depth on top of the
+ * validation fix above, not a replacement for it.
+ */
+function pluscities_strip_fact_tags(string $text): string
+{
+    return preg_replace('/\s*\[\[[^\[\]]*\]\]/u', '', $text);
 }
 
 /**
@@ -108,6 +143,37 @@ function pluscities_find_invented_tag(string $body, array $validIds): ?string
  * @param array $context      ['city_label','service_label','business_name']
  * @return array{ok:bool,msg:string,content:?array,fact_ids:array}
  */
+/**
+ * A real, specific topical anchor per block type for the generic editable
+ * writer above — added 2026-12-22 alongside the heading-duplication fix.
+ * Before this, every call passed the block's own slug as its "Section
+ * topic" (e.g. "Section topic: permits"), which gave the model nothing
+ * concrete to write TOWARD, so it kept defaulting back to the one thing it
+ * WAS told to focus on — the primary keyword + city — producing the same
+ * heading as Hero/Overview/every other under-specified block on the same
+ * page. Covers every block_type that currently routes through the generic
+ * writer (see pluscities_regenerate_block()'s dispatch); an unlisted type
+ * falls back to its own slug with spaces, same as before this existed —
+ * never a hard failure, just a softer hint for a new block type.
+ */
+function pluscities_editable_block_topic_hint(string $block_type): string
+{
+    $hints = [
+        'hero'                  => 'a brief, compelling hook introducing the business for this exact service and city',
+        'overview'               => 'a practical, informational explanation of what this specific service actually involves and who typically needs it — NOT a second sales pitch or a repeat of the page\'s opening hook',
+        'hazards'                => 'real risks or problems that develop specifically when this need goes unaddressed in this city',
+        'neighborhoods'          => 'the city\'s notable neighborhoods or areas relevant to where this service is provided',
+        'climate_data'           => 'how this city\'s climate or seasonal weather patterns specifically affect this service',
+        'permits'                => 'local permitting or regulatory requirements that apply to this specific type of work in this city',
+        'hoa_rules'              => 'homeowner-association rules or considerations relevant to this specific service',
+        'utilities'              => 'how this service relates to the city\'s utility providers or infrastructure',
+        'cost_factors'           => 'the specific factors that drive price up or down for this exact service — not a sales pitch, just what affects cost',
+        'cited_expert_guidance'  => 'advice attributed to a real, named, citable expert source — this section must actually reference a real external authority, not generic reassurance',
+        'maintenance'            => 'ongoing upkeep or care the customer can do BETWEEN professional visits for this specific service',
+    ];
+    return $hints[$block_type] ?? str_replace('_', ' ', $block_type);
+}
+
 function pluscities_write_editable_block(string $block_type, string $heading_hint, array $fact_cards, array $client_facts, array $context): array
 {
     if (!$fact_cards && !$client_facts) {
@@ -127,7 +193,10 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
 
     $prompt = "Write one short section (heading + 1-2 short paragraphs) for a local-service landing page. "
         . "Section topic: $heading_hint. City: {$context['city_label']}. Service: {$context['service_label']}. "
-        . "Business performing the work: {$context['business_name']}."
+        . "Business performing the work: {$context['business_name']}. "
+        . "This page's main headline already reads \"" . pluscities_title_case((string) ($context['primary_keyword'] ?? $context['service_label'])) . " in {$context['city_label']}\" — "
+        . "this section's own heading must be genuinely different and specific to ITS OWN topic above, "
+        . "not a restatement of that headline or of what another section on this same page would say."
         . pluscities_keyword_focus_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
         . "\n\n"
@@ -143,7 +212,10 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "isn't in either list, leave it out entirely rather than adding a plausible-sounding fact of "
         . "your own. Only tag ids copied exactly from the list above are ever accepted; a tag naming "
         . "anything else fails this generation outright. General, non-specific sentences (e.g. \"our "
-        . "technicians can help\") need no tag."
+        . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
+        . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
+        . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
+        . "id) for a claim that isn't word-for-word backed by list 1."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         // The [[fact_id]] in this example is a FORMAT illustration, not literal
         // text to copy — confirmed in testing that with an empty fact list the
@@ -152,7 +224,7 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         // placeholder for it to latch onto.
         . ($fact_cards
             ? "Reply as JSON only, no markdown fences: {\"heading\": \"...\", \"body\": \"... [[an id copied from list 1]] ...\"}"
-            : "Reply as JSON only, no markdown fences: {\"heading\": \"...\", \"body\": \"...\"} — no [[ ]] brackets at all, there's nothing to cite.");
+            : "Reply as JSON only, no markdown fences: {\"heading\": \"...\", \"body\": \"...\"} — the body must not contain the characters [[ or ]] anywhere, there's nothing to cite.");
 
     $validIds = array_column($fact_cards, 'id');
     // One retry: a model hallucinating a second, plausible-sounding fact is
@@ -219,11 +291,14 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "isn't in either list, leave it out entirely rather than adding a plausible-sounding fact of "
         . "your own. Only tag ids copied exactly from the list above are ever accepted; a tag naming "
         . "anything else fails this generation outright. General, non-specific sentences (e.g. \"our "
-        . "technicians can help\") need no tag."
+        . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
+        . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
+        . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
+        . "id) for a claim that isn't word-for-word backed by list 1."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         . ($fact_cards
             ? "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"... [[an id copied from list 1]] ...\"}]}"
-            : "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"...\"}]} — no [[ ]] brackets at all, there's nothing to cite.");
+            : "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"...\"}]} — the body must not contain the characters [[ or ]] anywhere, there's nothing to cite.");
 
     $validIds = array_column($fact_cards, 'id');
     for ($attempt = 1; $attempt <= 2; $attempt++) {
@@ -895,7 +970,17 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-' . htmlspecialchars($client['class_prefix']) . '{color:' . htmlspecialchars($darkColor) . ';}'
         . '.lpc-breadcrumbs{font-size:.82rem;color:#52607a;margin:0 0 14px;}'
         . '.lpc-breadcrumbs a{color:#52607a;}'
-        . '.lpc-hero-photo{width:100%;max-width:100%;height:auto;border-radius:10px;display:block;}'
+        // aspect-ratio lives on the WRAPPER, object-fit:cover on the <img>
+        // itself — not the reverse. Borrowed directly from Pic Drop's own
+        // post-mortem (docs/pic-drop-image-management.md): aspect-ratio
+        // on the img element collapsed to 0-height mid-load there; the
+        // wrapper box reserves real space immediately, so there's no
+        // layout jump regardless of how long the image takes to arrive,
+        // and a photo of any actual source ratio (a client's own odd-
+        // shaped upload, not just our own 3:2 generated ones) still
+        // displays at the same standardized box instead of distorting it.
+        . '.lpc-hero-media,.lpc-block-media{aspect-ratio:3/2;overflow:hidden;border-radius:10px;}'
+        . '.lpc-hero-photo,.lpc-block-photo{width:100%;height:100%;object-fit:cover;display:block;}'
         . '.pluscities-page{max-width:1000px;margin:0 auto;}'
         . '.pluscities-page section[class^="lpc-"]{background:#fff;border:1px solid #9ca3af;border-radius:12px;padding:24px 28px;margin:0 0 20px;box-shadow:0 1px 3px rgba(0,0,0,.04);}'
         . '.pluscities-page section.lpc-hero{background:transparent;border:none;box-shadow:none;padding:0 0 8px;}'
@@ -918,9 +1003,44 @@ function pluscities_page_style_css(array $client): string
         // visible from the markup alone).
         . '.pluscities-page section.lpc-hero.lpc-hero-fullbleed h1{color:#fff;}'
         . '.pluscities-page section.lpc-hero.lpc-hero-fullbleed p{color:#e2e8f2;}'
-        . '.lpc-hero-row{display:flex;flex-wrap:wrap;gap:36px;align-items:center;}'
+        // Mobile-first (matches this file's own convention elsewhere — base
+        // rules are the narrow-screen layout, @media(min-width:720px)
+        // overrides to the desktop one) — rebuilt 2026-12-22, Scott's direct
+        // layout spec: Hero's photo stays on the right on desktop (DOM order
+        // already text-then-media, kept for H1-before-image SEO/
+        // accessibility — see that block's own comment) but must show
+        // ABOVE the text on mobile; a plain flex-wrap had no real control
+        // over mobile ordering, just whatever wrapping happened to produce.
+        . '.lpc-hero-row{display:flex;flex-direction:column;gap:24px;}'
         . '.lpc-hero-text{flex:1 1 360px;}'
-        . '.lpc-hero-media{flex:1 1 360px;}'
+        . '.lpc-hero-media{flex:1 1 360px;order:-1;}' // mobile: photo first/top despite being 2nd in the DOM
+        . '@media(min-width:720px){.lpc-hero-row{flex-direction:row;align-items:center;gap:36px;}.lpc-hero-media{order:0;}}' // desktop: back to real DOM order — text left, photo right
+        // Generic two-column text+photo layout, added 2026-12-22 for any
+        // non-Hero block that resolves its own photo (Overview) — same
+        // mobile-first shape as Hero above, under its own class names so
+        // it isn't tied to Hero's CTA-button/full-bleed-style machinery.
+        // Overview's photo is DOM-first (see its own render branch) rather
+        // than using an `order` override like Hero — simpler, and gives
+        // left-on-desktop/top-on-mobile for free from plain DOM order.
+        . '.lpc-block-row{display:flex;flex-direction:column;gap:24px;}'
+        . '.lpc-block-text{flex:1 1 360px;}'
+        . '.lpc-block-media{flex:1 1 360px;}'
+        . '@media(min-width:720px){.lpc-block-row{flex-direction:row;align-items:center;gap:36px;}}'
+        // Process's own layout — revised again 2026-12-22 (Scott: text left,
+        // photo right, photo top-justified, text wraps FULL WIDTH under the
+        // photo once it runs longer) — this specific effect (content flows
+        // normally and only narrows beside the image for as long as the
+        // image is tall, not for the whole column) is a real CSS `float`
+        // case, not a flex/grid one: a flex/grid column reserves its own
+        // track for the full height of the row regardless of content length,
+        // which is exactly the cramped-narrow-column-the-whole-way-down
+        // problem that prompted this change in the first place. Mobile/base
+        // stays plain stacked (float:none, full width) — a reduced-width
+        // floated image with text squeezed beside it reads cramped on a
+        // narrow phone screen; the row layout is a desktop-only enhancement.
+        . '.lpc-process-photo-wrap{overflow:auto;}' // clearfix — keeps the section's own border/background from collapsing past the float
+        . '.lpc-process-float{float:none;width:100%;margin:0 0 16px;}'
+        . '@media(min-width:720px){.lpc-process-float{float:right;width:42%;max-width:420px;margin:0 0 16px 28px;}}'
         . '.lpc-cta-button{display:inline-block;background:' . htmlspecialchars($brandColor) . ';color:#fff;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:8px;margin-top:8px;}'
         . '.pluscities-page h1{font-size:2.1rem;font-weight:800;color:' . htmlspecialchars($darkColor) . ';line-height:1.2;margin:0 0 14px;}'
         // Bleeds edge-to-edge (Scott's call, 2026-11-25 — matches the fleet's
@@ -1025,6 +1145,16 @@ function pluscities_page_style_css(array $client): string
         // Safety Toolkit — same grid shape as why-choose-us, plus an icon
         // badge and an outbound verification-link button per card (matching
         // the reference sites' own treatment, not a bare text grid).
+        // Real bug found 2026-12-22: this section is `lpc-fullbleed` (padding:0
+        // !important on the outer <section>, by design — see that rule's own
+        // comment) but, unlike every OTHER fullbleed section (trust_bar,
+        // cta_band), never had its OWN .lpc-band-inner padding rule — it was
+        // never assigned the alt-0/alt-1 class that's what actually supplies
+        // padding to a normal content block, so this section had rendered
+        // with ZERO top/bottom padding this entire time, on every niche, not
+        // just Septic. Matches cta_band's own generous spacing since this is
+        // the page's closing section.
+        . '.lpc-safety-toolkit .lpc-band-inner{padding:36px 28px;}'
         . '.pluscities-page section.lpc-safety-toolkit .lpc-eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:' . htmlspecialchars($brandColor) . ';margin:0 0 6px;}'
         . '.lpc-safety-toolkit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin-top:4px;}'
         . '.lpc-safety-toolkit-icon{width:40px;height:40px;border-radius:10px;background:' . htmlspecialchars($brandColor) . ';display:flex;align-items:center;justify-content:center;margin-bottom:10px;}'
@@ -1072,6 +1202,8 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-climate-chart-grid{display:grid;grid-template-columns:1fr;gap:20px;margin-top:4px;}'
         . '@media(min-width:900px){.lpc-climate-chart-grid{grid-template-columns:repeat(auto-fit,minmax(380px,1fr));}}'
         . '.lpc-climate-chart-img{width:100%;max-width:100%;height:auto;border-radius:12px;display:block;}'
+        . '.lpc-climate-chart-fig{margin:0;}'
+        . '.lpc-climate-chart-caption{font-size:.86rem;line-height:1.55;color:#52607a;margin:10px 0 0;}'
         // City Info — photo left, narrative right on wider screens (same
         // 2-column split Area Map already uses), stacks on mobile.
         . '.lpc-city-info-grid{display:grid;grid-template-columns:1fr;gap:24px;margin-top:4px;align-items:start;}'
@@ -1103,6 +1235,41 @@ function pluscities_page_style_css(array $client): string
         . '.pluscities-page table th{background:#f8fafc;font-weight:700;color:' . htmlspecialchars($darkColor) . ';}'
         . '.pluscities-page table tbody tr:nth-child(even){background:#fafbfc;}'
         . '</style>';
+}
+
+/**
+ * Resolves this block's own photo (if one exists for this block_type +
+ * service) into a ready-to-use <div> — same priority chain Hero uses
+ * (client upload > client's AI-branded version > niche's per-service
+ * default), generalized to any block type via the "{block_type}__
+ * {service_key}" slot convention (includes/pluscities_images.php). Added
+ * 2026-12-22 alongside Overview/Process photos — before this, only Hero
+ * ever rendered a photo at all. Returns '' when nothing resolves (or when
+ * $client/$niche/$service_key aren't available, e.g. a demo/preview caller)
+ * so every caller degrades to its photo-less layout exactly as it already
+ * did before this existed.
+ */
+function pluscities_render_block_photo_html(?array $client, ?array $niche, string $block_type, ?string $service_key, string $extra_media_class = ''): string
+{
+    if (!$client || !$niche || !$service_key) return '';
+    $url = pluscities_resolve_service_image_url($client, $niche, $service_key, $block_type);
+    if (!$url) return '';
+    $mediaClass = 'lpc-block-media' . ($extra_media_class !== '' ? ' ' . $extra_media_class : '');
+    // Absolute, same reason Hero's own render does this (see its own
+    // comment above): every path pluscities_resolve_service_image_url()/
+    // pluscities_resolve_image_url() return is root-relative to THIS
+    // platform (confirmed — PLUSCITIES_UPLOADS_URL and a niche's own
+    // default_image_path are both site-root paths, never a full domain),
+    // but this HTML renders on the client's own WordPress domain, a
+    // different origin — a bare relative path 404s there. Missed on the
+    // first pass (2026-12-22), caught live: the image slot rendered but
+    // the photo itself came up broken on the real site.
+    // Real, separate smaller file for mobile where one exists
+    // (pluscities_write_mobile_photo_variant()) — a phone gets genuinely
+    // less data downloaded, not the same desktop image just shown smaller.
+    $srcset = pluscities_service_photo_srcset($url);
+    $srcsetAttr = $srcset['srcset'] ? ' srcset="' . htmlspecialchars($srcset['srcset']) . '" sizes="' . htmlspecialchars($srcset['sizes']) . '"' : '';
+    return '<div class="' . htmlspecialchars($mediaClass) . '"><img class="lpc-block-photo" src="' . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $url) . '"' . $srcsetAttr . ' alt=""></div>';
 }
 
 /**
@@ -1197,7 +1364,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $html = '<section class="lpc-faq"><h2>Frequently Asked Questions</h2><div class="lpc-faq-grid">';
         $i = 0;
         foreach ($content['faqs'] ?? [] as $faq) {
-            $answer = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($faq['answer'] ?? ''));
+            $answer = pluscities_strip_fact_tags((string) ($faq['answer'] ?? ''));
             $open = $i === 0 ? ' open' : '';
             $html .= '<details class="lpc-faq-item"' . $open . '><summary>' . htmlspecialchars((string) ($faq['question'] ?? '')) . '</summary>'
                 . '<p>' . htmlspecialchars($answer) . '</p></details>';
@@ -1263,7 +1430,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // accessibility/SEO) with CSS putting it visually on the left.
     if ($block_row['block_type'] === 'hero') {
         $heading = htmlspecialchars((string) ($content['heading'] ?? ''));
-        $body    = htmlspecialchars(preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($content['body'] ?? '')));
+        $body    = htmlspecialchars(pluscities_strip_fact_tags((string) ($content['body'] ?? '')));
         $phone   = $client['identity']['hubs'][0]['phone'] ?? '';
         $ctaHtml = '';
         if ($phone) {
@@ -1311,8 +1478,10 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $html = '<section class="lpc-hero"><div class="lpc-hero-row"><div class="lpc-hero-text">'
             . '<h1>' . $heading . '</h1><p>' . $body . '</p>' . $ctaHtml . '</div>';
         if ($heroImg) {
+            $heroSrcset = pluscities_service_photo_srcset($heroImg);
+            $heroSrcsetAttr = $heroSrcset['srcset'] ? ' srcset="' . htmlspecialchars($heroSrcset['srcset']) . '" sizes="' . htmlspecialchars($heroSrcset['sizes']) . '"' : '';
             $html .= '<div class="lpc-hero-media"><img class="lpc-hero-photo" src="'
-                . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $heroImg) . '" alt="' . $heading . '"></div>';
+                . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $heroImg) . '"' . $heroSrcsetAttr . ' alt="' . $heading . '"></div>';
         }
         return $html . '</div></section>';
     }
@@ -1327,7 +1496,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     if ($block_row['block_type'] === 'why_choose_us' && !empty($content['items'])) {
         $html = '<section class="lpc-why-choose-us' . $altClass . '"><div class="lpc-band-inner"><h3>Why Choose Us</h3><div class="lpc-why-choose-us-grid">';
         foreach ($content['items'] as $item) {
-            $itemBody = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($item['body'] ?? ''));
+            $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
@@ -1339,14 +1508,27 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // describing steps a reader can't visually follow. Same not-yet-
     // regenerated-block fallback as why_choose_us above.
     if ($block_row['block_type'] === 'process' && !empty($content['items'])) {
-        $html = '<section class="lpc-process' . $altClass . '"><div class="lpc-band-inner"><h3>Our Process</h3><ol class="lpc-process-list">';
+        // Photo floats top-right on desktop, text (heading + numbered list)
+        // flows normally beside it and wraps to full width once it runs
+        // longer than the photo (Scott, 2026-12-22, revised from the
+        // earlier always-stacked version) — real CSS float, not a flex/grid
+        // column, specifically because a flex/grid track stays the row's
+        // full height regardless of content length; float is what makes
+        // text continue past the image's bottom edge instead of trailing
+        // on in a narrow lane the whole way down. Mobile stays plain
+        // stacked (see .lpc-process-float's own CSS comment).
+        $photoHtml = pluscities_render_block_photo_html($client, $niche, 'process', $service_key, 'lpc-process-float');
+        $html = '<section class="lpc-process' . $altClass . '"><div class="lpc-band-inner"><div class="lpc-process-photo-wrap">';
+        $html .= $photoHtml;
+        $html .= '<h3>Our Process</h3><ol class="lpc-process-list">';
         foreach ($content['items'] as $i => $item) {
-            $itemBody = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($item['body'] ?? ''));
+            $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<li><span class="lpc-process-num">' . ($i + 1) . '</span><div><h4>'
                 . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div></li>';
         }
-        return $html . '</ol></div></section>';
+        $html .= '</ol></div>';
+        return $html . '</div></section>';
     }
 
     // Common problems — an icon grid (Tier 2, 2026-11-26), same card pattern
@@ -1355,7 +1537,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     if ($block_row['block_type'] === 'common_problems' && !empty($content['items'])) {
         $html = '<section class="lpc-common-problems' . $altClass . '"><div class="lpc-band-inner"><h3>Common Problems</h3><div class="lpc-common-problems-grid">';
         foreach ($content['items'] as $item) {
-            $itemBody = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($item['body'] ?? ''));
+            $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<div><div class="lpc-common-problems-icon">'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/></svg>'
                 . '</div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
@@ -1373,7 +1555,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     if ($block_row['block_type'] === 'seasonal_guide' && !empty($content['items'])) {
         $html = '<section class="lpc-seasonal-guide' . $altClass . '"><div class="lpc-band-inner"><h3>Seasonal Guide</h3><div class="lpc-seasonal-guide-grid">';
         foreach ($content['items'] as $i => $item) {
-            $itemBody = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($item['body'] ?? ''));
+            $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<div><span class="lpc-seasonal-guide-num">' . ($i + 1) . '</span><h4>'
                 . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
@@ -1381,9 +1563,31 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         return $html . '</div></div></section>';
     }
 
+    // Overview — pulled into its own branch 2026-12-22 (same reason the
+    // Tier 2 blocks above were) purely to add its own photo (a friendly
+    // technician/customer rapport shot, distinct from Hero's general
+    // service-in-action photo) — everything else about it stays the exact
+    // plain heading+paragraph shape the generic branch below already used.
+    if ($block_row['block_type'] === 'overview') {
+        // Photo DOM-first, not text-first like Hero (Scott, 2026-12-22):
+        // Overview has no H1 to keep structurally ahead of the image, so
+        // the simplest route to "left on desktop, top on mobile" is just
+        // putting the photo div first in the markup — plain flexbox gives
+        // both for free, no `order` override needed (unlike Hero, which
+        // keeps its H1 first in the DOM for SEO and uses `order` instead).
+        $photoHtml = pluscities_render_block_photo_html($client, $niche, 'overview', $service_key);
+        $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
+        $html = '<section class="lpc-overview' . $altClass . '"><div class="lpc-band-inner">';
+        if ($photoHtml) $html .= '<div class="lpc-block-row">' . $photoHtml . '<div class="lpc-block-text">';
+        $html .= '<h3>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h3>'
+            . '<p>' . htmlspecialchars($body) . '</p>';
+        if ($photoHtml) $html .= '</div></div>';
+        return $html . '</div></section>';
+    }
+
     // Editable blocks: strip [[fact_id]] tags, build the source line from the
     // cards actually cited.
-    $body = preg_replace('/\s*\[\[[a-z0-9_\-]+\]\]/i', '', (string) ($content['body'] ?? ''));
+    $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
     $html = '<section class="lpc-' . htmlspecialchars($block_row['block_type']) . $altClass . '"><div class="lpc-band-inner">';
     $html .= '<h3>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h3>'
         . '<p>' . htmlspecialchars($body) . '</p>';

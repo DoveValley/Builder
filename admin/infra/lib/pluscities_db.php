@@ -94,6 +94,17 @@ function pluscities_db(): PDO
     if (!in_array('seo_description', $pagesCols, true)) {
         $db->exec('ALTER TABLE pages ADD COLUMN seo_description TEXT DEFAULT ""');
     }
+    // built_rev — added 2026-12-22 (client health dashboard): stamped with
+    // the niche's niche_rev (includes/pluscities_niche_library.php) at
+    // creation time, and whenever a bulk "catch this page up" pass touches
+    // it. A page whose built_rev is behind its niche's CURRENT niche_rev is
+    // "stale" — the niche's blueprint changed (a block was added, research
+    // landed, a table was authored) since this page was last brought
+    // current. Same comparison idea as client.site_rev/the delivery
+    // plugin's since_rev, one level down.
+    if (!in_array('built_rev', $pagesCols, true)) {
+        $db->exec('ALTER TABLE pages ADD COLUMN built_rev INTEGER DEFAULT 0');
+    }
 
     $db->exec('CREATE TABLE IF NOT EXISTS blocks (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,

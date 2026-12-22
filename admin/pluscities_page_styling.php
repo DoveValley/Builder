@@ -107,6 +107,14 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
         }
         $label = $slugLabels[$row['block_type']] ?? ucwords(str_replace('_', ' ', $row['block_type']));
         $sections[] = ['id' => 'blk-' . $i++, 'label' => $label, 'html' => pluscities_render_block($row, $client, $niche, $i, $serviceKey)];
+        // Safety Toolkit sits right after FAQ (Scott, 2026-12-22 — moved up
+        // from the very end of the page to directly under the FAQ instead).
+        if ($row['block_type'] === 'faq') {
+            $safetyToolkitHtml = pluscities_render_safety_toolkit($niche ?? [], $client['domain'] ?? '');
+            if ($safetyToolkitHtml !== '') {
+                $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Safety Toolkit', 'html' => $safetyToolkitHtml];
+            }
+        }
         if ($row['block_type'] === 'hero' && !empty($niche['trust_bar_items'])) {
             $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Trust bar', 'html' => pluscities_render_trust_bar($niche['trust_bar_items'])];
         }
@@ -140,10 +148,6 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
                 $sections[] = ['id' => 'blk-' . $i++, 'label' => $visualLabels[$row['block_type']] ?? 'Visual', 'html' => $visualHtml];
             }
         }
-    }
-    $safetyToolkitHtml = pluscities_render_safety_toolkit($niche ?? [], $client['domain'] ?? '');
-    if ($safetyToolkitHtml !== '') {
-        $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Safety Toolkit', 'html' => $safetyToolkitHtml];
     }
     return $sections;
 }

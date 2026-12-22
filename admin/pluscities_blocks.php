@@ -299,11 +299,13 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
 <div class="pc-card">
     <h3 style="margin-top:0;">Niche Overrides</h3>
     <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">
-        Pick a family below to see the niches inside it, one column per niche. A niche can only
-        <strong>narrow</strong> its family's pool (uncheck to deny a block for this niche only) — it can
-        never add a block the family doesn't already carry, so anything outside the family's pool shows
-        disabled. <strong>Always</strong>-on blocks aren't shown as checkboxes here either — they render
-        on every page regardless of any niche's denylist, so there's nothing to toggle.
+        Pick a family below to see the niches inside it, one column per niche. Each niche picks
+        <strong>Off / Optional / Default</strong> for every block in its family's pool — same control as
+        the family-level tables above, one level deeper. A niche can never add a block the family doesn't
+        already carry (anything outside the family's pool shows disabled), and can't touch an
+        <strong>Always</strong>-on block either — those render on every page regardless of any niche's
+        settings, so there's nothing to pick. Leaving every niche's dropdowns untouched keeps it
+        inheriting its family's own Default list exactly as before.
     </p>
 
     <div class="pcb-pill-bar">
@@ -354,7 +356,9 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                                 <?php endif; ?>
                             </td>
                             <?php foreach ($niches as $n):
+                                $nicheHappySource = $n['happy_path_city_blocks'] ?? ($f['happy_path_city_blocks'] ?? []);
                                 $isOff = $inPool && in_array($r['slug'], $n['blocks_off'] ?? [], true);
+                                $nicheIsHappy = $inPool && !$isOff && in_array($r['slug'], $nicheHappySource, true);
                                 $pcbChecked = $isAlways || ($inPool && !$isOff);
                             ?>
                                 <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
@@ -363,11 +367,15 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                                     <span class="pcb-badge pcb-badge-always">Always</span>
                                 <?php elseif (!$inPool): ?>
                                     <input type="checkbox" disabled title="Not in <?= h(pcb_family_label($f)) ?>'s pool">
-                                <?php else: ?>
-                                    <input type="checkbox" class="pcb-niche-cb" disabled
-                                        name="niche_city[<?= h($n['niche_id']) ?>][]" value="<?= h($r['slug']) ?>"
-                                        <?= $isOff ? '' : 'checked' ?>>
-                                    <?php if ($isHappy): ?><span class="pcb-badge pcb-badge-default">Default</span><?php endif; ?>
+                                <?php else:
+                                    $nicheStatus = $isOff ? 'off' : ($nicheIsHappy ? 'default' : 'optional');
+                                ?>
+                                    <select class="pcb-niche-cb pcb-status-select" disabled
+                                        name="niche_city_status[<?= h($n['niche_id']) ?>][<?= h($r['slug']) ?>]">
+                                        <?php foreach (['off' => 'Off', 'optional' => 'Optional', 'default' => 'Default'] as $val => $lbl): ?>
+                                            <option value="<?= $val ?>" <?= $nicheStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 <?php endif; ?>
                                 </td>
                             <?php endforeach; ?>
@@ -404,7 +412,9 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                                 <?php endif; ?>
                             </td>
                             <?php foreach ($niches as $n):
+                                $nicheHappySource = $n['happy_path_service_blocks'] ?? ($f['happy_path_service_blocks'] ?? []);
                                 $isOff = $inPool && in_array($r['slug'], $n['service_blocks_off'] ?? [], true);
+                                $nicheIsHappy = $inPool && !$isOff && in_array($r['slug'], $nicheHappySource, true);
                                 $pcbChecked = $isAlways || ($inPool && !$isOff);
                             ?>
                                 <td class="pcb-fam<?= $pcbChecked ? ' pcb-checked' : '' ?>">
@@ -413,11 +423,15 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
                                     <span class="pcb-badge pcb-badge-always">Always</span>
                                 <?php elseif (!$inPool): ?>
                                     <input type="checkbox" disabled title="Not in <?= h(pcb_family_label($f)) ?>'s pool">
-                                <?php else: ?>
-                                    <input type="checkbox" class="pcb-niche-cb" disabled
-                                        name="niche_service[<?= h($n['niche_id']) ?>][]" value="<?= h($r['slug']) ?>"
-                                        <?= $isOff ? '' : 'checked' ?>>
-                                    <?php if ($isHappy): ?><span class="pcb-badge pcb-badge-default">Default</span><?php endif; ?>
+                                <?php else:
+                                    $nicheStatus = $isOff ? 'off' : ($nicheIsHappy ? 'default' : 'optional');
+                                ?>
+                                    <select class="pcb-niche-cb pcb-status-select" disabled
+                                        name="niche_service_status[<?= h($n['niche_id']) ?>][<?= h($r['slug']) ?>]">
+                                        <?php foreach (['off' => 'Off', 'optional' => 'Optional', 'default' => 'Default'] as $val => $lbl): ?>
+                                            <option value="<?= $val ?>" <?= $nicheStatus === $val ? 'selected' : '' ?>><?= $lbl ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
                                 <?php endif; ?>
                                 </td>
                             <?php endforeach; ?>
@@ -448,11 +462,14 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     var unlockBtn = document.getElementById('pcb-niche-unlock-btn');
     var status = document.getElementById('pcb-niche-lock-status');
     var saveBtn = document.getElementById('pcb-niche-save-btn');
-    var boxes = form.querySelectorAll('input.pcb-niche-cb');
+    var boxes = form.querySelectorAll('.pcb-niche-cb');
     var unlocked = false;
 
     boxes.forEach(function (b) {
-        b.addEventListener('change', function () { b.closest('td').classList.toggle('pcb-checked', b.checked); });
+        b.addEventListener('change', function () {
+            var isOn = b.tagName === 'SELECT' ? b.value !== 'off' : b.checked;
+            b.closest('td').classList.toggle('pcb-checked', isOn);
+        });
     });
 
     function setLocked(locked) {
@@ -475,7 +492,7 @@ table.pcb-table td.pcb-fam.pcb-checked{background:#dcfce7;border-radius:6px;}
     });
 
     saveBtn.addEventListener('click', function (e) {
-        if (!confirm('Save these niche overrides? This updates every niche\'s denylist at once.')) {
+        if (!confirm('Save these niche overrides? This updates every niche\'s block status at once.')) {
             e.preventDefault();
         }
     });

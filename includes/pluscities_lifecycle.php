@@ -419,8 +419,8 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
         return ['ok' => false, 'msg' => "Another page already has the slug \"$slug\" — check the client's Slug Pattern.", 'page_id' => null];
     }
 
-    $db->prepare('INSERT INTO pages (page_id, client_id, city_id, service_key, slug, status, approval_stage) VALUES (?,?,?,?,?,?,?)')
-       ->execute([$pageId, $client_id, $city_id, $service_key, $slug, 'draft', 'none']);
+    $db->prepare('INSERT INTO pages (page_id, client_id, city_id, service_key, slug, status, approval_stage, built_rev) VALUES (?,?,?,?,?,?,?,?)')
+       ->execute([$pageId, $client_id, $city_id, $service_key, $slug, 'draft', 'none', (int) ($niche['niche_rev'] ?? 0)]);
 
     $ins = $db->prepare('INSERT INTO blocks (page_id, block_type, position, pool, classification, content_json, fact_ids, dataset_refs, locked, origin) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $position  = 0;
@@ -869,7 +869,7 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
         // block's own type name (e.g. hoa_rules -> "hoa").
         $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
             ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
-        $result = pluscities_write_editable_block($block['block_type'], $block['block_type'], $facts, $clientFacts, $context);
+        $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the
         // AI writes a fine BODY paragraph, but left to its own phrasing it's
@@ -942,6 +942,283 @@ function pluscities_swap_block(int $block_id, string $new_block_type, string $ac
     $db->prepare('UPDATE blocks SET block_type = ? WHERE id = ?')->execute([$new_block_type, $block_id]);
     pluscities_log_event($actor, 'swap_block', 'block:' . $block_id, 'to ' . $new_block_type);
     return pluscities_regenerate_block($block_id, $actor);
+}
+
+/**
+ * Adds a block type the page's niche/service pool carries but the page
+ * itself was never built with — the missing counterpart to pluscities_swap_
+ * block() above (which only replaces a block already on the page) and
+ * pluscities_create_page() (which only ever builds whatever happy-path set
+ * was in effect at creation time). Added 2026-12-22 to backfill septic's
+ * already-live pages after permits/niche_data_table/maintenance were
+ * promoted into septic's own happy-path override — existing pages don't
+ * pick up a niche's happy-path change retroactively, same as every other
+ * furniture/content piece in this engine (see docs/pluscities-niche-to-
+ * page-architecture.md's backfill discipline).
+ *
+ * Idempotent — returns ok=false (not an error) if the page already has this
+ * block type. Inserts at the END of its own pool section (right before
+ * whatever already comes next in that section), not at a specific planned
+ * position — a safer default than reordering a live, already-approved
+ * page's existing blocks to match some ideal sequence exactly.
+ *
+ * Not wired for housing_stock/soils_geology — those need their dataset_refs
+ * prefetched the same way pluscities_create_page() does separately after
+ * insertion; out of scope until this path is actually used for either.
+ *
+ * @return array{ok:bool,msg:string,block_id:?int}
+ */
+function pluscities_add_missing_block(string $page_id, string $block_type, string $actor): array
+{
+    $db = pluscities_db();
+    $pageStmt = $db->prepare('SELECT * FROM pages WHERE page_id = ?');
+    $pageStmt->execute([$page_id]);
+    $page = $pageStmt->fetch(PDO::FETCH_ASSOC);
+    if (!$page) return ['ok' => false, 'msg' => 'Page not found.', 'block_id' => null];
+
+    $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $page['client_id'] . '.json'), true);
+    if (!$client) return ['ok' => false, 'msg' => 'Client not found.', 'block_id' => null];
+    $niche = pluscities_niche_resolved_for_service($client['niche_id'] ?? '', $page['service_key']);
+    if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'block_id' => null];
+
+    $existing = $db->prepare('SELECT id FROM blocks WHERE page_id = ? AND block_type = ?');
+    $existing->execute([$page_id, $block_type]);
+    if ($existing->fetchColumn()) return ['ok' => false, 'msg' => 'This page already has that block.', 'block_id' => null];
+
+    $isCity          = in_array($block_type, $niche['city_blocks'] ?? [], true);
+    $isService       = in_array($block_type, $niche['service_blocks'] ?? [], true);
+    $isAlwaysCity    = in_array($block_type, $niche['always_city_blocks'] ?? [], true);
+    $isAlwaysService = in_array($block_type, $niche['always_service_blocks'] ?? [], true);
+    if (!$isCity && !$isService && !$isAlwaysCity && !$isAlwaysService) {
+        return ['ok' => false, 'msg' => '"' . $block_type . '" is not in this niche\'s resolved pool.', 'block_id' => null];
+    }
+    $pool = ($isCity || $isAlwaysCity) ? 'city' : 'service';
+
+    $rowsStmt = $db->prepare('SELECT id, block_type, position, pool FROM blocks WHERE page_id = ? ORDER BY position');
+    $rowsStmt->execute([$page_id]);
+    $blocks = $rowsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // Insert right after the last existing row of the SAME pool section; if
+    // this page has none yet, right after 'overview' (city) or right after
+    // the last city-pool row (service) — mirrors pluscities_create_page()'s
+    // own front-to-back ordering: spine-front, city, service, spine-back.
+    $insertAfter = -1;
+    foreach ($blocks as $b) {
+        if ($b['pool'] === $pool) $insertAfter = (int) $b['position'];
+    }
+    if ($insertAfter === -1) {
+        foreach ($blocks as $b) {
+            if ($pool === 'city' && $b['block_type'] === 'overview') $insertAfter = (int) $b['position'];
+            if ($pool === 'service' && $b['pool'] === 'city') $insertAfter = max($insertAfter, (int) $b['position']);
+        }
+    }
+    $insertPosition = $insertAfter + 1;
+
+    $db->prepare('UPDATE blocks SET position = position + 1 WHERE page_id = ? AND position >= ?')
+       ->execute([$page_id, $insertPosition]);
+
+    if ($block_type === 'reviews_from_city') {
+        $content = ['reviews' => $client['reviews_by_city'][$page['city_id']] ?? []];
+        $ins = $db->prepare('INSERT INTO blocks (page_id, block_type, position, pool, classification, content_json, fact_ids, dataset_refs, locked, origin) VALUES (?,?,?,?,?,?,?,?,?,?)');
+        $ins->execute([$page_id, $block_type, $insertPosition, $pool, 'client-supplied', json_encode($content), '[]', '[]', 0, 'client']);
+        $blockId = (int) $db->lastInsertId();
+        pluscities_touch_page($page_id);
+        pluscities_log_event($actor, 'add_missing_block', 'block:' . $blockId, 'page:' . $page_id . ' type:' . $block_type);
+        return ['ok' => true, 'msg' => '', 'block_id' => $blockId];
+    }
+
+    $classification = in_array($block_type, ['housing_stock', 'soils_geology', 'niche_data_table'], true) ? 'automatic' : 'editable';
+    $ins = $db->prepare('INSERT INTO blocks (page_id, block_type, position, pool, classification, content_json, fact_ids, dataset_refs, locked, origin) VALUES (?,?,?,?,?,?,?,?,?,?)');
+    $ins->execute([$page_id, $block_type, $insertPosition, $pool, $classification, '{}', '[]', '[]', 0, 'generated']);
+    $blockId = (int) $db->lastInsertId();
+
+    $result = pluscities_regenerate_block($blockId, $actor);
+    if (!$result['ok']) {
+        // Leave the block in place with empty content rather than silently
+        // removing it — same "surfaces as an informational note, not a
+        // skip" discipline pluscities_create_page() already follows; an
+        // operator can see and retry it from the page editor same as any
+        // other failed regeneration.
+        return ['ok' => true, 'msg' => 'Block added, but content generation failed: ' . $result['msg'], 'block_id' => $blockId];
+    }
+
+    pluscities_touch_page($page_id);
+    pluscities_log_event($actor, 'add_missing_block', 'block:' . $blockId, 'page:' . $page_id . ' type:' . $block_type);
+    return ['ok' => true, 'msg' => '', 'block_id' => $blockId];
+}
+
+/**
+ * Which block types this page's niche/service pool currently expects
+ * (always-on + happy-path, both pools) that this specific page doesn't
+ * already have — the same comparison pluscities_add_missing_block() exists
+ * to act on, factored out so the client health summary and the backfill
+ * batch below can both ask "is this page behind" without duplicating the
+ * expected-set logic. Returns [] for a page/client/niche that can't be
+ * resolved, same graceful-empty convention as this file's other read helpers.
+ *
+ * @return string[] block_type slugs this page is missing
+ */
+function pluscities_page_missing_blocks(string $page_id): array
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT client_id, service_key FROM pages WHERE page_id = ?');
+    $st->execute([$page_id]);
+    $page = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$page) return [];
+
+    $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $page['client_id'] . '.json'), true);
+    if (!$client) return [];
+    $niche = pluscities_niche_resolved_for_service($client['niche_id'] ?? '', $page['service_key']);
+    if (!$niche) return [];
+
+    $expected = array_values(array_unique(array_merge(
+        $niche['happy_path_city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
+        $niche['happy_path_service_blocks'] ?? [], $niche['always_service_blocks'] ?? []
+    )));
+
+    $haveStmt = $db->prepare('SELECT block_type FROM blocks WHERE page_id = ?');
+    $haveStmt->execute([$page_id]);
+    $have = $haveStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    return array_values(array_diff($expected, $have));
+}
+
+/** True only when the page has at least one block AND every one of them is
+ *  locked — the plain-English "this whole page is locked" state the
+ *  existing "Lock All" page action (admin/pluscities_page_save.php's
+ *  lock_all, 2026-11-24) already produces by looping pluscities_set_block_
+ *  lock() over every block. A page with zero blocks is never considered
+ *  locked (nothing to protect yet). */
+function pluscities_page_is_fully_locked(string $page_id): bool
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT COUNT(*) AS total, SUM(locked) AS locked_count FROM blocks WHERE page_id = ?');
+    $st->execute([$page_id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    $total = (int) ($row['total'] ?? 0);
+    return $total > 0 && (int) ($row['locked_count'] ?? 0) === $total;
+}
+
+/**
+ * Catches every one of a client's pages up to its niche's CURRENT state —
+ * the generalized, repeatable version of the by-hand backfill run for
+ * Septic's 23 pages (2026-12-22): adds whatever blocks pluscities_page_
+ * missing_blocks() finds missing, then stamps built_rev so the page stops
+ * showing as stale. A fully-locked page (pluscities_page_is_fully_locked())
+ * is skipped entirely — not touched, not re-stamped — since "locked" means
+ * "don't touch this page," full stop, not "touch it except for new blocks."
+ *
+ * One site_rev bump for the whole pass, not per-page — same discipline
+ * pluscities_bulk_create_pages_launch() already follows for a batch of new
+ * pages, applied here to a batch of updates instead.
+ *
+ * @return array{ok:bool,pages_touched:int,pages_skipped_locked:int,blocks_added:int,errors:string[]}
+ */
+function pluscities_backfill_client_missing_blocks(string $client_id, string $actor): array
+{
+    $clientFile = PLUSCITIES_CLIENTS_DIR . $client_id . '.json';
+    $client = json_decode((string) @file_get_contents($clientFile), true);
+    if (!$client) return ['ok' => false, 'pages_touched' => 0, 'pages_skipped_locked' => 0, 'blocks_added' => 0, 'errors' => ['Client not found.']];
+
+    $niche = pluscities_niche_resolved($client['niche_id'] ?? '');
+    $currentRev = (int) ($niche['niche_rev'] ?? 0);
+
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT page_id FROM pages WHERE client_id = ?');
+    $st->execute([$client_id]);
+    $pageIds = $st->fetchAll(PDO::FETCH_COLUMN);
+
+    $added = 0; $pagesTouched = 0; $pagesSkippedLocked = 0; $errors = [];
+    foreach ($pageIds as $pid) {
+        if (pluscities_page_is_fully_locked($pid)) { $pagesSkippedLocked++; continue; }
+
+        $missing = pluscities_page_missing_blocks($pid);
+        if ($missing) {
+            $pagesTouched++;
+            foreach ($missing as $bt) {
+                $r = pluscities_add_missing_block($pid, $bt, $actor);
+                if ($r['ok']) $added++;
+                else $errors[] = "$pid / $bt: " . $r['msg'];
+            }
+        }
+        // Stamped even when nothing was missing — a page already current
+        // against an OLDER niche_rev (e.g. built before this mechanism
+        // existed) should stop showing as stale once it's been checked and
+        // confirmed to genuinely have everything expected.
+        $db->prepare('UPDATE pages SET built_rev = ? WHERE page_id = ?')->execute([$currentRev, $pid]);
+    }
+
+    if ($added > 0) {
+        $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
+        pluscities_atomic_write_json($clientFile, $client);
+    }
+    pluscities_log_event($actor, 'backfill_missing_blocks', 'client:' . $client_id,
+        "$added block(s) added across $pagesTouched page(s), $pagesSkippedLocked skipped (locked)");
+    return ['ok' => true, 'pages_touched' => $pagesTouched, 'pages_skipped_locked' => $pagesSkippedLocked, 'blocks_added' => $added, 'errors' => $errors];
+}
+
+/**
+ * The client-scoped "how's this client doing" rollup behind the Overview
+ * tab's health card (2026-12-22) — purely read-only, no logic of its own:
+ * every number here is a plain count or comparison against data that already
+ * exists elsewhere (fact_cards, pages.built_rev vs. the niche's niche_rev).
+ * Deliberately NOT a judgment of content quality — just mechanical status
+ * (researched / current / live), same distinction drawn when this was
+ * designed: this tells you WHERE to look, a human still decides if the
+ * content itself is actually good.
+ *
+ * @return array{ok:bool, target_city_count:int, researched_city_count:int,
+ *   unresearched_city_ids:string[], page_count:int, live_count:int,
+ *   draft_count:int, stale_page_ids:string[], locked_page_count:int}
+ */
+function pluscities_client_health_summary(string $client_id): array
+{
+    $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $client_id . '.json'), true);
+    if (!$client) return ['ok' => false];
+    $niche = pluscities_niche_resolved($client['niche_id'] ?? '');
+    $currentRev = (int) ($niche['niche_rev'] ?? 0);
+
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT page_id, status, built_rev FROM pages WHERE client_id = ?');
+    $st->execute([$client_id]);
+    $pages = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    // Research coverage is scoped to cities this client actually has pages
+    // in — the same set admin/pluscities_research_save.php's own validation
+    // already requires a city to belong to before it'll launch research for
+    // it, so "research the rest" always lines up with what that handler can
+    // actually accept.
+    $cityStmt = $db->prepare('SELECT DISTINCT city_id FROM pages WHERE client_id = ?');
+    $cityStmt->execute([$client_id]);
+    $cityIds = $cityStmt->fetchAll(PDO::FETCH_COLUMN);
+
+    $researchedCityIds = [];
+    if ($cityIds) {
+        $placeholders = implode(',', array_fill(0, count($cityIds), '?'));
+        $factStmt = $db->prepare("SELECT DISTINCT scope_key FROM fact_cards WHERE scope = 'city' AND status = 'active' AND scope_key IN ($placeholders)");
+        $factStmt->execute($cityIds);
+        $researchedCityIds = $factStmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+    $unresearchedCityIds = array_values(array_diff($cityIds, $researchedCityIds));
+
+    $liveCount = 0; $stalePageIds = []; $lockedPageCount = 0;
+    foreach ($pages as $p) {
+        if ($p['status'] === 'live') $liveCount++;
+        if ((int) ($p['built_rev'] ?? 0) < $currentRev) $stalePageIds[] = $p['page_id'];
+        if (pluscities_page_is_fully_locked($p['page_id'])) $lockedPageCount++;
+    }
+
+    return [
+        'ok' => true,
+        'target_city_count'     => count($cityIds),
+        'researched_city_count' => count($researchedCityIds),
+        'unresearched_city_ids' => $unresearchedCityIds,
+        'page_count'            => count($pages),
+        'live_count'            => $liveCount,
+        'draft_count'           => count($pages) - $liveCount,
+        'stale_page_ids'        => $stalePageIds,
+        'locked_page_count'     => $lockedPageCount,
+    ];
 }
 
 /** Lock / unlock — independent of edit, since the UI exposes this as its own

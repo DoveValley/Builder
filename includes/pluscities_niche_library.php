@@ -278,6 +278,24 @@ function pluscities_niche_defaults(): array
 
         'blocks_off'             => [],   // denylist against the family's default_city_blocks
         'service_blocks_off'     => [],   // denylist against the family's default_service_blocks
+
+        // Per-niche override of the family's happy-path (Default) picks.
+        // null = not configured yet, inherit the family's happy_path_*_blocks
+        // unchanged (today's behavior for every existing niche until this is
+        // explicitly set — zero behavior change on upgrade). When set (even
+        // to an empty array), REPLACES the family's happy-path list for this
+        // niche's resolution — lets a niche both promote a family-Optional
+        // block to Default-for-this-niche and demote a family-Default block
+        // back to Optional-for-this-niche. Same Off/Optional/Default control
+        // Block Library's family-level table already offers, one level
+        // deeper (Scott, 2026-12-22: "simple and maintainable via the
+        // panel" — closes the gap where 4 niches shared one home-trades
+        // happy-path list with no way for one of them, e.g. septic, to
+        // diverge without changing it for the other 3). Always-on blocks
+        // are untouched either way — forced family-wide, never part of
+        // this list, never shown as an editable option.
+        'happy_path_city_blocks'    => null,
+        'happy_path_service_blocks' => null,
         'approved_sources_extra' => [],   // on top of the family baseline
         'research_topics'        => [],   // subset of the family's relevant topics this niche actually uses
         'custom_research_fields' => [],   // [{key, ask}] — same shape generate.py's niche_research_fields() already reads
@@ -318,6 +336,22 @@ function pluscities_niche_defaults(): array
         // safety_toolkit_items.
         'climate_chart_ids' => [],
 
+        // A short, hand-authored line per (chart_id, service) explaining what
+        // the chart's data actually means for THAT service specifically —
+        // added 2026-12-22 (Scott: "a few brief comments on how that data
+        // within the image affects the service"). Separate from a chart
+        // definition's own `captions` array (JSON files under plugins/
+        // image-data-chart/niches/{folder}/) — those are baked into the
+        // generated image itself, rotated per CLIENT, and say something
+        // generically true of the whole niche; this is live HTML text
+        // rendered under the image, written once per SERVICE and reused
+        // across every city — same chart image, different real angle on it
+        // depending which service page it's showing on. Shape:
+        // {chart_id: {service_slug: caption_text}}. Missing/empty means no
+        // caption shows for that chart+service — same graceful-empty
+        // convention as every other optional niche field.
+        'climate_chart_service_captions' => [],
+
         // Whether this niche shows the Soil & Foundation Snapshot furniture
         // (includes/pluscities_soil_snapshot.php) — a real USDA Soil Data
         // Access lookup per city (shrink-swell risk classification), same
@@ -336,6 +370,17 @@ function pluscities_niche_defaults(): array
         'city_tier_large_min'       => null, // population AT OR ABOVE this = Large; between the two = Medium
         'city_tier_small_services'  => [],   // service slugs pre-checked for a Small-tier city
         'city_tier_medium_services' => [],   // service slugs pre-checked for a Medium-tier city
+
+        // Bumped on every save (includes/pluscities_niche_library.php's
+        // pluscities_niche_save()) — a plain counter, same idea as
+        // client.site_rev, one level up. Deliberately coarse: ANY change to
+        // this niche bumps it, even one that doesn't affect every page (e.g.
+        // editing one service's keyword). A page whose own built_rev falls
+        // behind this number is flagged "may need a refresh" — a false
+        // "maybe check this" is a far safer failure mode than a page
+        // silently going stale and nobody noticing, which is exactly what
+        // happened to Septic before this existed (2026-12-22).
+        'niche_rev' => 0,
 
         'created_at' => '',
         'updated_at' => '',
@@ -569,9 +614,13 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         'detail' => $missingKeys ? 'Missing from the resolved result: ' . implode(', ', $missingKeys) . '.' : 'Every blueprint field survives resolution.'];
 
     $clientIds = [];
+    $nicheClients = [];
     foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') ?: [] as $f) {
         $c = json_decode((string) @file_get_contents($f), true);
-        if (is_array($c) && ($c['niche_id'] ?? '') === $n['niche_id']) $clientIds[] = $c['client_id'] ?? basename($f, '.json');
+        if (is_array($c) && ($c['niche_id'] ?? '') === $n['niche_id']) {
+            $clientIds[] = $c['client_id'] ?? basename($f, '.json');
+            $nicheClients[] = $c;
+        }
     }
     if (!$clientIds) {
         $items[] = ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'fail', 'detail' => 'No clients exist in this niche yet.'];
@@ -583,6 +632,45 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         $items[] = $liveCount > 0
             ? ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'pass', 'detail' => "$liveCount of " . count($clientIds) . ' client(s) in this niche have 1+ live page.']
             : ['id' => 'real_client', 'label' => 'Real client built', 'status' => 'warn', 'detail' => count($clientIds) . ' client(s) exist but none have a live page yet.'];
+    }
+
+    // City research run — added 2026-12-22 after a real, silent gap: Septic
+    // had 23 live pages across 2 real clients, every permits/hazards/
+    // neighborhoods/seasonal block writing with ZERO real local grounding,
+    // because the research step (pluscities_research_city_all_topics()) was
+    // simply never run for this niche's cities — nothing else in this
+    // checklist would have caught it, since 'real_client' above only checks
+    // a page exists, not whether it's grounded in real research. 'fail' only
+    // when NONE of this niche's real target cities have any fact card at
+    // all (the exact Septic case) — a mixed bag (some cities researched,
+    // some not) is 'warn', not 'fail', since partial coverage is normal and
+    // expected (not every city has a clean official source for every
+    // topic — see that function's own real hit-rate), not a sign the step
+    // was skipped entirely.
+    $targetCityIds = [];
+    foreach ($nicheClients as $c) {
+        foreach ($c['target_cities'] ?? [] as $tc) {
+            if (!empty($tc['city_id'])) $targetCityIds[$tc['city_id']] = true;
+        }
+    }
+    $targetCityIds = array_keys($targetCityIds);
+    if (!$targetCityIds) {
+        $items[] = ['id' => 'research_coverage', 'label' => 'City research run', 'status' => 'warn',
+            'detail' => 'No target cities on record for this niche\'s clients yet.'];
+    } else {
+        $db = pluscities_db();
+        $placeholders = implode(',', array_fill(0, count($targetCityIds), '?'));
+        $st = $db->prepare("SELECT COUNT(DISTINCT scope_key) FROM fact_cards WHERE scope = 'city' AND scope_key IN ($placeholders)");
+        $st->execute($targetCityIds);
+        $researchedCount = (int) $st->fetchColumn();
+        if ($researchedCount === 0) {
+            $items[] = ['id' => 'research_coverage', 'label' => 'City research run', 'status' => 'fail',
+                'detail' => 'None of ' . count($targetCityIds) . ' target cities have ANY real researched fact card — every permits/hazards/neighborhoods/seasonal block is writing with zero local grounding. Run research for these cities before trusting this niche\'s content quality.'];
+        } else {
+            $items[] = ['id' => 'research_coverage', 'label' => 'City research run',
+                'status' => $researchedCount < count($targetCityIds) ? 'warn' : 'pass',
+                'detail' => "$researchedCount of " . count($targetCityIds) . ' target cities have at least one real researched fact card.'];
+        }
     }
 
     // Opt-in, not required — a niche with no real deployed clients yet
@@ -608,10 +696,15 @@ function pluscities_niche_save(string $niche_id, array $data): bool
     if ($file === null) return false;
     $data['niche_id']   = $niche_id;
     $data['updated_at'] = gmdate('c');
+    $existing = pluscities_niche_load($niche_id);
     if (empty($data['created_at'])) {
-        $existing = pluscities_niche_load($niche_id);
         $data['created_at'] = $existing['created_at'] ?? gmdate('c');
     }
+    // Always derived from what's actually on disk, never trusted from the
+    // caller — every save bumps it by exactly one, regardless of which
+    // screen/field triggered the save. See pluscities_niche_defaults()'s own
+    // comment on niche_rev for why this is deliberately coarse.
+    $data['niche_rev'] = (int) ($existing['niche_rev'] ?? 0) + 1;
     return pluscities_atomic_write_json($file, pluscities_deep_merge_defaults($data, pluscities_niche_defaults()));
 }
 
@@ -700,13 +793,17 @@ function pluscities_niche_resolved(string $niche_id): ?array
     $alwaysServiceBlocks = $family['always_service_blocks'];
     $serviceBlocks = array_values(array_diff($family['default_service_blocks'], $niche['service_blocks_off'] ?? [], $alwaysServiceBlocks));
 
-    // Happy-path picks: clipped against the REAL resolved pool, not just
-    // copied from the family — if this niche's own blocks_off/
-    // service_blocks_off denylist removed one of the family's happy-path
-    // picks, it should simply disappear from the recommended list too, not
-    // dangle as a pick that was never actually in this niche's pool.
-    $happyPathCityBlocks = array_values(array_intersect($family['happy_path_city_blocks'] ?? [], $cityBlocks));
-    $happyPathServiceBlocks = array_values(array_intersect($family['happy_path_service_blocks'] ?? [], $serviceBlocks));
+    // Happy-path picks: this niche's own override if it's set one (not
+    // null), otherwise the family's list unchanged — then, either way,
+    // clipped against the REAL resolved pool, not just copied through. If
+    // this niche's own blocks_off/service_blocks_off denylist (or a stale
+    // override saved before a block left the family's pool) removed one of
+    // these picks, it should simply disappear from the recommended list
+    // too, not dangle as a pick that was never actually in this niche's pool.
+    $happyPathCitySource = $niche['happy_path_city_blocks'] ?? $family['happy_path_city_blocks'] ?? [];
+    $happyPathServiceSource = $niche['happy_path_service_blocks'] ?? $family['happy_path_service_blocks'] ?? [];
+    $happyPathCityBlocks = array_values(array_intersect($happyPathCitySource, $cityBlocks));
+    $happyPathServiceBlocks = array_values(array_intersect($happyPathServiceSource, $serviceBlocks));
 
     // Spread the raw (already defaults-merged) blueprint through first, THEN
     // layer the derived/computed fields on top with the exact same keys this

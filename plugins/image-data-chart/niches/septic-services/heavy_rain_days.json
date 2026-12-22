@@ -1,0 +1,37 @@
+{
+  "id": "heavy_rain_days",
+  "name": "Days with an inch or more of rain",
+  "type": "bars",
+  "data_key": "heavy_rain_days_monthly",
+  "source_key": "heavy_rain_days_source",
+  "labels": [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec"
+  ],
+  "unit": "days",
+  "title": "Days with an inch or more of rain in {city}, {SS}",
+  "alt": "Chart of days per month with at least one inch of rainfall in {city}, {SS}. {summary}",
+  "captions": [
+    "{city} averages about {total} a year with an inch or more of rain, most often in {peak}. Heavy rain saturates the soil around a septic system, raising groundwater and slowing how well a drain field can absorb wastewater.",
+    "Roughly {total} of heavy rain fall on {city}, {SS} each year, peaking in {peak}. Saturated ground is exactly when a septic system is most likely to back up.",
+    "Heavy-rain days in {city} cluster around {peak}. A drain field that's already waterlogged from an inch-plus rain event has nowhere to send new wastewater, which is when backups happen."
+  ],
+  "groups": [
+    "septic",
+    "flood"
+  ],
+  "fetch": {
+    "provider": "noaa_normals_monthly",
+    "data_type": "MLY-PRCP-AVGNDS-GE100HI"
+  }
+}

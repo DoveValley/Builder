@@ -186,5 +186,61 @@ lpc_admin_open($client ? 'pluscities_clients' : 'pluscities_photos', 'Photos');
     </div>
     <?php endif; ?>
 </div>
+
+<div class="pc-card">
+    <h3 style="margin-top:0;">Service Photos</h3>
+    <p style="color:var(--pc-muted,#52607a);font-size:.84rem;margin-top:-6px;">
+        One photo per service, used on that service's own pages instead of the shared default above.
+        The photo itself is the status — a real thumbnail, missing means nothing's set yet.
+    </p>
+    <?php $services = $niche['services'] ?? []; ?>
+    <?php if (!$services): ?>
+        <p style="color:var(--pc-muted,#52607a);font-size:.84rem;">No services are set up for this business type yet.</p>
+    <?php else: ?>
+    <div class="pc-photo-grid">
+        <?php foreach ($services as $svc):
+            $svcSlotId = 'hero__' . $svc['slug'];
+            $svcUrl = pluscities_resolve_service_image_url($client, $niche, $svc['slug'], 'hero');
+            $hasOwn = !empty($client['images'][$svcSlotId]['uploaded_path']);
+            $hasNicheDefault = pluscities_service_default_image_path($niche, $svc['slug'], 'hero') !== '';
+            $caption = $hasOwn ? 'your photo' : ($hasNicheDefault ? 'niche default' : 'missing — showing a placeholder');
+        ?>
+        <div class="pc-photo-tile">
+            <?php if ($svcUrl): ?><img src="<?= h($svcUrl) ?>" alt="<?= h($svc['label']) ?>"><?php else: ?>
+                <div style="aspect-ratio:3/2;border-radius:10px;border:1px dashed var(--pc-line,#e2e8f2);background:var(--pc-mist,#f4f7fb);display:flex;align-items:center;justify-content:center;color:var(--pc-muted,#52607a);font-size:.78rem;">No photo yet</div>
+            <?php endif; ?>
+            <div class="caption"><strong><?= h($svc['label']) ?></strong> — <?= h($caption) ?></div>
+            <div class="actions">
+                <form method="post" action="pluscities_photos_save.php" enctype="multipart/form-data" style="display:flex;gap:6px;">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+                    <input type="hidden" name="action" value="upload_photo">
+                    <input type="hidden" name="slot_id" value="<?= h($svcSlotId) ?>">
+                    <input type="file" name="photo_file" accept="image/png,image/jpeg,image/webp" required style="font-size:.76rem;max-width:140px;">
+                    <button type="submit" class="btn-sm-outline">Upload</button>
+                </form>
+                <?php if ($hasOwn): ?>
+                    <form method="post" action="pluscities_photos_save.php" onsubmit="return confirm('Switch back to this service\'s default photo?');">
+                        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                        <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+                        <input type="hidden" name="action" value="revert_photo">
+                        <input type="hidden" name="slot_id" value="<?= h($svcSlotId) ?>">
+                        <button type="submit" class="btn-sm-outline">Use default instead</button>
+                    </form>
+                <?php elseif ($hasNicheDefault): ?>
+                    <form method="post" action="pluscities_photos_save.php" onsubmit="return confirm('Generate a branded variation of this service\'s default photo — your accent color on the uniform, your logo badge added?');">
+                        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                        <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+                        <input type="hidden" name="action" value="brand_service_photo">
+                        <input type="hidden" name="slot_id" value="<?= h($svcSlotId) ?>">
+                        <button type="submit" class="btn-sm-outline">Make it mine (AI)</button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+</div>
 <?php endif; ?>
 <?php lpc_admin_close(); ?>

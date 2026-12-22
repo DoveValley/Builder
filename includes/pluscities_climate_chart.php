@@ -523,7 +523,7 @@ function pluscities_ensure_climate_chart(string $city_id, string $niche_id, bool
  * passes PLUSCITIES_HOUSING_ANCHORED_CHART_IDS) restricts to just those —
  * same cache, same images, just placed at a different anchor on the page.
  */
-function pluscities_render_climate_chart(string $city_id, string $niche_id, string $domain = '', ?array $onlyIds = null, string $eyebrow = 'Local Climate Data'): string
+function pluscities_render_climate_chart(string $city_id, string $niche_id, string $domain = '', ?array $onlyIds = null, string $eyebrow = 'Local Climate Data', string $service_key = ''): string
 {
     $oldSlug = pluscities_climate_chart_folder($niche_id);
     $niche = pluscities_niche_resolved($niche_id);
@@ -532,6 +532,14 @@ function pluscities_render_climate_chart(string $city_id, string $niche_id, stri
         ? array_diff($chartIds, PLUSCITIES_HOUSING_ANCHORED_CHART_IDS)
         : array_intersect($chartIds, $onlyIds);
     if (!$chartIds) return '';
+
+    // Per-service caption (2026-12-22) — a short, hand-authored line under
+    // the image explaining what THIS chart's data means for THIS specific
+    // service, distinct from the chart's own baked-in-the-image `captions`
+    // (those are per-CLIENT rotated, generically true of the whole niche;
+    // this is per-SERVICE, same image reused across every city but a
+    // different real angle depending which service page it's on).
+    $serviceCaptions = $niche['climate_chart_service_captions'] ?? [];
 
     $images = '';
     foreach ($chartIds as $chartId) {
@@ -542,8 +550,13 @@ function pluscities_render_climate_chart(string $city_id, string $niche_id, stri
         $meta = json_decode((string) @file_get_contents($p['json']), true);
         if (!is_array($meta)) continue;
         $imgUrl = PLUSCITIES_PUBLIC_BASE . $p['url'] . '.webp?v=' . filemtime($p['webp']);
-        $images .= '<img class="lpc-climate-chart-img" src="' . htmlspecialchars($imgUrl) . '" alt="'
+        $images .= '<figure class="lpc-climate-chart-fig"><img class="lpc-climate-chart-img" src="' . htmlspecialchars($imgUrl) . '" alt="'
             . htmlspecialchars((string) ($meta['alt'] ?? '')) . '" loading="lazy">';
+        $caption = $service_key !== '' ? trim((string) ($serviceCaptions[$chartId][$service_key] ?? '')) : '';
+        if ($caption !== '') {
+            $images .= '<figcaption class="lpc-climate-chart-caption">' . htmlspecialchars($caption) . '</figcaption>';
+        }
+        $images .= '</figure>';
     }
     if ($images === '') return '';
 
@@ -570,7 +583,7 @@ require_once __DIR__ . '/pluscities_visual_registry.php';
 pluscities_register_visual('climate_chart', [
     'anchor' => 'climate_data',
     'render' => fn(string $city_id, string $niche_id, string $service_key, array $client): string =>
-        pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? ''),
+        pluscities_render_climate_chart($city_id, $niche_id, $client['domain'] ?? '', null, 'Local Climate Data', $service_key),
 ]);
 pluscities_register_visual('housing_chart', [
     'anchor' => 'housing_stock',

@@ -48,9 +48,17 @@ if ($action === 'save_branding') {
 
     // Refresh every slot's default photo right away — the person on this
     // screen never sees "regenerate" as its own step, just their saved color.
+    // Covers both niche-wide slots and each service's own "hero" photo
+    // (2026-12-22) — same automatic-refresh promise now applies to both,
+    // not just the niche-wide layer.
     $niche = pluscities_niche_resolved($client['niche_id']);
     foreach (($niche['image_slots'] ?? []) as $slot) {
         pluscities_generate_branded_image($clientId, $niche, $slot['slot_id']);
+    }
+    foreach (($niche['services'] ?? []) as $svc) {
+        if (pluscities_service_default_image_path($niche, $svc['slug'], 'hero') !== '') {
+            pluscities_generate_branded_image($clientId, $niche, 'hero__' . $svc['slug']);
+        }
     }
     header('Location: ' . $back . '&msg=success:Saved'); exit;
 }
@@ -95,6 +103,16 @@ if ($action === 'upload_photo') {
     pluscities_atomic_write_json($clientFile, $client);
     pluscities_log_event($actor, 'upload_photo', 'client:' . $clientId . ' / ' . $slotId, '');
     header('Location: ' . $back . '&msg=success:Photo+saved'); exit;
+}
+
+if ($action === 'brand_service_photo') {
+    // On-demand version of the automatic refresh save_branding already does
+    // for every slot — lets someone regenerate ONE service's branded photo
+    // without having to re-save their color/logo to trigger it.
+    $slotId = (string) ($_POST['slot_id'] ?? '');
+    $niche = pluscities_niche_resolved($client['niche_id']);
+    $result = pluscities_generate_branded_image($clientId, $niche, $slotId);
+    header('Location: ' . $back . '&msg=' . ($result['ok'] ? 'success:Photo+generated' : 'error:' . urlencode($result['msg']))); exit;
 }
 
 if ($action === 'revert_photo') {

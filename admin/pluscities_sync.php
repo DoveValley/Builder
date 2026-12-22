@@ -160,6 +160,12 @@ if ($action === 'page') {
             $html .= pluscities_render_cta_band($client);
         }
         $html .= pluscities_render_block($b, $client, $niche, $i, $page['service_key']);
+        // Safety Toolkit sits right after FAQ (Scott, 2026-12-22 — moved up
+        // from the very end of the page, after Service Area/City Info/Area
+        // Map, to directly under the FAQ instead).
+        if ($b['block_type'] === 'faq') {
+            $html .= pluscities_render_safety_toolkit($niche, $client['domain'] ?? '');
+        }
         // Trust bar sits right under the hero, same position as the fleet's
         // own reference sites (Bailey/Wren/Gann) — niche-level content
         // (generically true for any real client in the niche), not a page
@@ -186,10 +192,6 @@ if ($action === 'page') {
         // function's own doc comment for the legacy-vs-driver-equipped split.
         $html .= pluscities_render_page_visuals($b['block_type'], $client['niche_id'] ?? '', $page['service_key'], $page['city_id'], $client);
     }
-    // Safety Toolkit sits after everything else, right before the page ends —
-    // same position as the fleet's own reference sites (Bailey/Wren/Gann).
-    // Niche-level furniture like trust_bar/cta_band above, not a page block.
-    $html .= pluscities_render_safety_toolkit($niche, $client['domain'] ?? '');
 
     $businessName = $client['identity']['business_name'] ?? '';
     $serviceLabel = $page['service_key'];

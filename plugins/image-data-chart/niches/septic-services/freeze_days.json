@@ -1,0 +1,38 @@
+{
+  "id": "freeze_days",
+  "name": "Freezing days per month",
+  "type": "bars",
+  "data_key": "freeze_days_monthly",
+  "source_key": "freeze_source",
+  "labels": [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec"
+  ],
+  "unit": "days",
+  "title": "Days below freezing each month in {city}, {SS}",
+  "alt": "Chart of days below freezing per month in {city}, {SS}. {summary}",
+  "captions": [
+    "{city} records about {total} below freezing in a typical year, concentrated in {peak}. Septic tanks and lines need to be pumped and serviced before the ground freezes solid and access becomes difficult.",
+    "Winter in {city}, {SS} brings roughly {total} at or below freezing, peaking in {peak}. Once the ground freezes, reaching a septic tank for pumping or repair becomes far more difficult.",
+    "With around {total} of freezing temperatures a year, {peak} is the month to have your septic system serviced in {city} — before frozen ground makes access difficult."
+  ],
+  "groups": [
+    "septic",
+    "cold",
+    "seasonal"
+  ],
+  "fetch": {
+    "provider": "noaa_normals_monthly",
+    "data_type": "MLY-TMIN-AVGNDS-LSTH032"
+  }
+}

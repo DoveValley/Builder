@@ -165,6 +165,58 @@ lpc_admin_open('pluscities_clients', 'Overview');
     <?php endif; ?>
 </div>
 
+<?php
+// Health — a plain mechanical rollup (2026-12-22), not a quality judgment.
+// Every number here reads off data that already exists elsewhere
+// (pluscities_client_health_summary(), includes/pluscities_lifecycle.php);
+// this card is just the one place to see it all at a glance, with a direct
+// action next to each gap instead of a report you still have to act on by
+// hand. Built after Septic's own pages sat with zero real research for
+// weeks with nothing anywhere surfacing it.
+$health = pluscities_client_health_summary($clientId);
+?>
+<?php if ($health['ok']): ?>
+<div class="pc-card">
+    <h3 style="margin-top:0;">Health</h3>
+    <ul style="margin:0 0 12px;padding-left:20px;font-size:.86rem;line-height:1.9;">
+        <li>
+            <?= (int) $health['researched_city_count'] ?> of <?= (int) $health['target_city_count'] ?> cit(y/ies) researched
+            <?php if ($health['unresearched_city_ids']): ?>
+                <form method="post" action="pluscities_research_save.php" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+                    <input type="hidden" name="mode" value="auto">
+                    <?php foreach ($health['unresearched_city_ids'] as $cid): ?>
+                        <input type="hidden" name="city_ids[]" value="<?= h($cid) ?>">
+                    <?php endforeach; ?>
+                    <button type="submit" class="btn-sm-outline">Research the other <?= count($health['unresearched_city_ids']) ?></button>
+                </form>
+            <?php endif; ?>
+        </li>
+        <li>
+            <?= (int) $health['page_count'] ?> page(s) &mdash; <?= (int) $health['live_count'] ?> live, <?= (int) $health['draft_count'] ?> draft
+        </li>
+        <li>
+            <?= (int) $health['page_count'] - count($health['stale_page_ids']) ?> of <?= (int) $health['page_count'] ?> page(s) have every current block
+            <?php if ($health['stale_page_ids']): ?>
+                <form method="post" action="pluscities_client_backfill_save.php" style="display:inline;" onsubmit="return confirm('Backfill <?= count($health['stale_page_ids']) ?> page(s) with whatever blocks this niche currently expects? Locked pages are skipped automatically.');">
+                    <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                    <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+                    <button type="submit" class="btn-sm-outline">Backfill <?= count($health['stale_page_ids']) ?> page(s)</button>
+                </form>
+            <?php endif; ?>
+        </li>
+        <?php if ($health['locked_page_count'] > 0): ?>
+        <li><?= (int) $health['locked_page_count'] ?> page(s) fully locked &mdash; never touched by backfill</li>
+        <?php endif; ?>
+    </ul>
+    <p style="margin:0;font-size:.78rem;color:var(--pc-muted,#52607a);">
+        This is mechanical status only (researched / current / live) — it doesn't judge whether the content is
+        actually good. See the Pages tab for per-page detail.
+    </p>
+</div>
+<?php endif; ?>
+
 <div class="pc-card">
     <h3 style="margin-top:0;">Actions</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
