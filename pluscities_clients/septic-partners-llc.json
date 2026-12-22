@@ -3,7 +3,7 @@
     "agency_id": "scotts-agency",
     "niche_id": "septic-services",
     "domain": "septicpartners.com",
-    "site_rev": 48,
+    "site_rev": 54,
     "plugin_rev": 0,
     "plugin_version": "0.3.2",
     "last_seen_at": "2026-12-22T21:31:11+00:00",
@@ -260,5 +260,41 @@
         "hub_city_format_custom": ""
     },
     "theme": "Astra",
-    "seo_plugin": "none"
+    "seo_plugin": "none",
+    "company_photos_by_service": {
+        "septic-tank-pumping": [
+            {
+                "id": "photo_807f6187c25b",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_septic-tank-pumping_scene_1797977464_3bfcae.webp",
+                "caption": "Pumping service in progress at a residential property"
+            },
+            {
+                "id": "photo_3fe86fad832a",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_septic-tank-pumping_scene_1797977500_148ab9.webp",
+                "caption": "Technician accessing a septic tank lid"
+            },
+            {
+                "id": "photo_a83ceafc6e53",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_septic-tank-pumping_scene_1797977539_9174fa.webp",
+                "caption": "Pump truck equipment close-up"
+            },
+            {
+                "id": "photo_8bc89ddf66c4",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_septic-tank-pumping_scene_1797977613_dcb1d9.webp",
+                "caption": "Reviewing system condition with a homeowner"
+            },
+            {
+                "id": "photo_d8217843a776",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_septic-tank-pumping_scene_1797977646_2c47f6.webp",
+                "caption": "Service van on a rural property"
+            }
+        ],
+        "grease-trap-pumping": [
+            {
+                "id": "photo_bee9514faaa9",
+                "url": "/pluscities_uploads/photos/septic-partners-llc_gallery_grease-trap-pumping_scene_1797977678_dff344.webp",
+                "caption": "Grease trap service at a commercial kitchen"
+            }
+        ]
+    }
 }
