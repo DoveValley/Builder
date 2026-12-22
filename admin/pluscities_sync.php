@@ -159,7 +159,7 @@ if ($action === 'page') {
         if ($b['block_type'] === 'faq') {
             $html .= pluscities_render_cta_band($client);
         }
-        $html .= pluscities_render_block($b, $client, $niche, $i, $page['service_key']);
+        $html .= pluscities_render_block($b, $client, $niche, $i, $page['service_key'], $page['city_id']);
         // Safety Toolkit sits right after FAQ (Scott, 2026-12-22 — moved up
         // from the very end of the page, after Service Area/City Info/Area
         // Map, to directly under the FAQ instead).

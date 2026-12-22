@@ -1381,6 +1381,13 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-city-info-img{width:100%;height:auto;border-radius:10px;display:block;}'
         . '.lpc-city-info-credit{font-size:.78rem;color:#6b7280;margin-top:6px;}'
         . '.pluscities-page section.lpc-city-info .lpc-city-info-text p{font-size:.95rem;line-height:1.65;color:#334155;margin:0 0 12px;}'
+        . '.lpc-reviews-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:8px;}'
+        . '@media(min-width:720px){.lpc-reviews-grid{grid-template-columns:repeat(3,1fr);}}'
+        . '.lpc-review-card{background:#fff;border:1px solid #e2e8f2;border-radius:12px;padding:20px 22px;margin:0;position:relative;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
+        . '.lpc-review-card p{font-size:.94rem;line-height:1.6;color:#334155;margin:0 0 12px;}'
+        . '.lpc-review-card cite{font-size:.84rem;font-weight:600;color:' . htmlspecialchars($darkColor) . ';font-style:normal;}'
+        . '.lpc-review-source-logo{position:absolute;top:16px;right:16px;display:inline-flex;width:20px;height:20px;}'
+        . '.lpc-review-source-logo svg{width:100%;height:100%;}'
         . '.lpc-faq-grid{display:grid;grid-template-columns:1fr;gap:12px;}'
         . '@media(min-width:720px){.lpc-faq-grid{grid-template-columns:1fr 1fr;}}'
         . '.pluscities-page .lpc-faq-item{background:#f1f5f9;border-radius:10px;padding:16px 18px;margin:0;}'
@@ -1442,12 +1449,54 @@ function pluscities_render_block_photo_html(?array $client, ?array $niche, strin
 }
 
 /**
+ * Small, standard, unaltered brand marks used purely as source attribution
+ * ("this review came from Google/Facebook") — not an affiliation or
+ * endorsement claim, same nominative-fair-use category as any review-widget
+ * plugin's "via Google" badge. Read from the static SVG files (one source of
+ * truth, not duplicated inline here) and cached per-request since a sync
+ * fetch renders many pages/blocks in one call. 'other' gets no logo at all —
+ * deliberately not trying to source/maintain a logo for every possible
+ * review platform (Yelp, Angi, Nextdoor, a direct testimonial...); three
+ * source types only, two with real logos, one plain.
+ */
+function pluscities_review_source_logo_svg(string $source): string
+{
+    static $cache = [];
+    if (!in_array($source, ['google', 'facebook'], true)) return '';
+    if (isset($cache[$source])) return $cache[$source];
+    $file = __DIR__ . '/../assets/img/review-logos/' . $source . '.svg';
+    return $cache[$source] = is_file($file) ? (string) file_get_contents($file) : '';
+}
+
+/**
+ * Stable, ID-based selection — NOT a position-based window like landmarks/
+ * neighborhoods use (Scott, 2026-12-22: reviews get added/deleted through a
+ * live table, so a position-based window would reshuffle unrelated pages
+ * every time someone edits a review elsewhere in the list). Each review's
+ * rank for THIS page depends only on its own id + this city + this service —
+ * never on its position in the array or how many other reviews exist — so
+ * deleting review A never changes review B's or C's rank on any page.
+ * Pool at or under $max is returned whole (nothing to rank away); legacy
+ * reviews with no 'id' (shouldn't exist going forward) fall back to a hash
+ * of their own text+author so they still rank stably rather than crash.
+ */
+function pluscities_select_top_reviews(array $reviews, string $city_id, string $service_key, int $max): array
+{
+    if (count($reviews) <= $max) return $reviews;
+    usort($reviews, function ($a, $b) use ($city_id, $service_key) {
+        $scoreOf = fn($r) => crc32((($r['id'] ?? '') ?: ($r['text'] ?? '') . '|' . ($r['author'] ?? '')) . '|' . $city_id . '|' . $service_key);
+        return $scoreOf($b) <=> $scoreOf($a);
+    });
+    return array_slice($reviews, 0, $max);
+}
+
+/**
  * Renders one stored block row to display HTML — fact-id tags stripped, a
  * source line built from the cards actually cited. The ONE function both
  * publish and any preview screen call (spec Section 4's "fact references are
  * removed at render" rule, kept in one place).
  */
-function pluscities_render_block(array $block_row, ?array $client = null, ?array $niche = null, int $altIndex = 0, ?string $service_key = null): string
+function pluscities_render_block(array $block_row, ?array $client = null, ?array $niche = null, int $altIndex = 0, ?string $service_key = null, ?string $city_id = null): string
 {
     // Which of 2 background bands this block gets (see pluscities_page_
     // style_css()'s ".lpc-alt-0"/".lpc-alt-1" rules) — a caller rendering a
@@ -1459,12 +1508,29 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     $factIds = json_decode($block_row['fact_ids'], true) ?: [];
 
     if ($block_row['block_type'] === 'reviews_from_city') {
-        $html = '<section class="lpc-reviews' . $altClass . '"><div class="lpc-band-inner"><h3>What Clients Are Saying</h3>';
-        foreach ($content['reviews'] ?? [] as $rev) {
-            $html .= '<blockquote>"' . htmlspecialchars($rev['text']) . '" &mdash; '
-                . htmlspecialchars($rev['author']) . ' (' . (int) $rev['rating'] . '/5)</blockquote>';
+        // Live-read from the client record, NOT $content/content_json —
+        // added 2026-12-22 alongside the Reviews tab. Reviews get added and
+        // deleted through a live table, so storing a snapshot at page-build
+        // time meant edits never reached already-built pages without an
+        // explicit backfill. Reading live here means there's nothing to ever
+        // go stale, and nothing an AI could ever fabricate (no AI step
+        // touches this at all) — the whole 'invented_reviews' validator
+        // failure mode this block used to guard against is now structurally
+        // impossible, not just checked for.
+        $reviews = ($client && $city_id) ? ($client['reviews_by_city'][$city_id] ?? []) : [];
+        if (!$reviews) return ''; // no real reviews for this city — no empty shell block
+        $shown = pluscities_select_top_reviews($reviews, (string) $city_id, (string) $service_key, 3);
+
+        $html = '<section class="lpc-reviews' . $altClass . '"><div class="lpc-band-inner"><h3>What Clients Are Saying</h3><div class="lpc-reviews-grid">';
+        foreach ($shown as $rev) {
+            $logo = pluscities_review_source_logo_svg((string) ($rev['source'] ?? 'other'));
+            $html .= '<blockquote class="lpc-review-card">'
+                . ($logo !== '' ? '<span class="lpc-review-source-logo">' . $logo . '</span>' : '')
+                . '<p>&ldquo;' . htmlspecialchars($rev['text'] ?? '') . '&rdquo;</p>'
+                . '<cite>&mdash; ' . htmlspecialchars($rev['author'] ?? '') . ' &middot; ' . (int) ($rev['rating'] ?? 0) . '/5</cite>'
+                . '</blockquote>';
         }
-        return $html . '</div></section>';
+        return $html . '</div></div></section>';
     }
 
     if ($block_row['block_type'] === 'niche_data_table') {

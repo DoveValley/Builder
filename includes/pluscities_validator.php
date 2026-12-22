@@ -250,27 +250,6 @@ function pluscities_check_invented_prices(array $blocks, array $client): array
     return ['check' => 'invented_prices', 'result' => 'pass', 'detail' => ''];
 }
 
-/** Invented reviews: the reviews_from_city block's content must exactly
- *  match the client's own supplied reviews for that city — never anything
- *  the writer generated, and no OTHER block may contain review-like
- *  testimonial content the client didn't supply. */
-function pluscities_check_invented_reviews(array $blocks, array $client, string $city_id): array
-{
-    $realReviews = $client['reviews_by_city'][$city_id] ?? [];
-    $realTexts   = array_map(fn($r) => $r['text'] ?? '', $realReviews);
-
-    foreach ($blocks as $b) {
-        if ($b['block_type'] !== 'reviews_from_city') continue;
-        $content = json_decode($b['content_json'], true) ?: [];
-        foreach ($content['reviews'] ?? [] as $rev) {
-            if (!in_array($rev['text'] ?? '', $realTexts, true)) {
-                return ['check' => 'invented_reviews', 'result' => 'fail',
-                    'detail' => 'The reviews block contains a review the client never actually supplied.'];
-            }
-        }
-    }
-    return ['check' => 'invented_reviews', 'result' => 'pass', 'detail' => ''];
-}
 
 /**
  * Quotes: a verbatim quote from a fact card's own `quote` field, if it
@@ -417,7 +396,7 @@ function pluscities_check_word_count(array $page, array $blocks, array $client):
  * doesn't say otherwise.
  */
 const PLUSCITIES_VALIDATOR_HARD_EXCEPTIONS = [
-    'unsupported_claim', 'invented_prices', 'invented_reviews',
+    'unsupported_claim', 'invented_prices',
     'wrong_city', 'client_facts', 'quotes',
 ];
 
@@ -444,7 +423,6 @@ function pluscities_run_validator(string $page_id): array
         pluscities_check_client_facts($blocks, $client),
         pluscities_check_banned_phrases($blocks, $client, $niche),
         pluscities_check_invented_prices($blocks, $client),
-        pluscities_check_invented_reviews($blocks, $client, $page['city_id']),
         pluscities_check_quotes($blocks, $db),
         pluscities_check_stale_facts($blocks, $db),
         pluscities_check_cannibalization($page, $db),

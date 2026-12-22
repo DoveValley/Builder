@@ -335,6 +335,7 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
         'overview'    => ['pluscities_client_overview.php', 'Overview'],
         'business_info' => ['pluscities_business_info.php', 'Business Info'],
         'photos'      => ['pluscities_photos.php', 'Photos'],
+        'reviews'     => ['pluscities_reviews.php', 'Reviews'],
         'pages'       => ['pluscities_pages.php', 'Pages'],
         'page_add'    => ['pluscities_page_add.php', '+ Add Page'],
         'hub_edit'    => ['pluscities_hub_edit.php', 'Service Area Page'],

@@ -55,26 +55,8 @@ $client['banned_phrases'] = pluscities_split_csv_field((string) ($_POST['banned_
 // line" convention below.
 $client['price_ranges'] = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['price_ranges_lines'] ?? ''))), fn($v) => $v !== ''));
 
-// Reviews by city: one "reviews_{city_id}" textarea per target city, each
-// line "text|author|rating". Only touches cities this client actually has a
-// field for — never wipes a city that isn't in target_cities (e.g. one just
-// removed from the form between page loads).
-$reviewsByCity = $client['reviews_by_city'] ?? [];
-foreach (($client['target_cities'] ?? []) as $tc) {
-    $cid = $tc['city_id'];
-    $field = 'reviews_' . $cid;
-    if (!array_key_exists($field, $_POST)) continue;
-    $reviews = [];
-    foreach (explode("\n", (string) $_POST[$field]) as $line) {
-        $line = trim($line);
-        if ($line === '') continue;
-        $parts = array_map('trim', explode('|', $line, 3));
-        if (($parts[0] ?? '') === '') continue;
-        $reviews[] = ['text' => $parts[0], 'author' => $parts[1] ?? '', 'rating' => (int) ($parts[2] ?? 5)];
-    }
-    $reviewsByCity[$cid] = $reviews;
-}
-$client['reviews_by_city'] = $reviewsByCity;
+// Reviews moved to their own tab/save handler, 2026-12-22 — see
+// admin/pluscities_reviews.php / admin/pluscities_reviews_save.php.
 
 // These facts feed directly into every regenerated block's content (client
 // profile grounding) and the invented_prices/banned_phrases validator checks

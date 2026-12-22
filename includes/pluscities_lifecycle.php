@@ -408,6 +408,26 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     $city_block_picks = array_values(array_unique(array_merge($city_block_picks, $niche['always_city_blocks'] ?? [])));
     $service_block_picks = array_values(array_unique(array_merge($service_block_picks, $niche['always_service_blocks'] ?? [])));
 
+    // Per-CLIENT block denylist (added 2026-12-22, alongside the Reviews
+    // tab's on/off switch) — same shape and same name as the niche-level
+    // $niche['blocks_off'] array, just one scope narrower, so this is
+    // reusable for any future block a specific client needs to turn off,
+    // not a one-off boolean built just for 'reviews_from_city'. Whether a
+    // SPECIFIC client wants a block shown has nothing to do with what the
+    // niche recommends, so this sits on top of (never replaces) the niche's
+    // own resolution. Defaults to empty (inherits the niche's normal pool
+    // membership) so an untouched client behaves exactly as before this
+    // existed. Enforced here, centrally, since every page-creation caller
+    // already funnels through this one function (same reasoning as the
+    // service-level narrowing above) — pluscities_page_missing_blocks()/
+    // pluscities_page_extra_blocks() apply the same check for already-built
+    // pages.
+    $clientBlocksOff = $client['blocks_off'] ?? [];
+    if ($clientBlocksOff) {
+        $city_block_picks = array_values(array_diff($city_block_picks, $clientBlocksOff));
+        $service_block_picks = array_values(array_diff($service_block_picks, $clientBlocksOff));
+    }
+
     $pageId = 'pg_' . str_replace('-', '', $client_id) . '_' . $city_id . '_' . $service_key;
     $slug   = pluscities_resolve_slug($client, $niche, $city_id, $service_key);
 
@@ -438,10 +458,14 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     }
     foreach ($city_block_picks as $bt) {
         if ($bt === 'reviews_from_city') {
-            // Client-supplied — content is the client's own reviews for this
-            // city, never through the AI writer at all.
-            $content = ['reviews' => $client['reviews_by_city'][$city_id] ?? []];
-            $ins->execute([$pageId, $bt, $position++, 'city', 'client-supplied', json_encode($content), '[]', '[]', 0, 'client']);
+            // Client-supplied, and — as of the Reviews tab, 2026-12-22 —
+            // live-read at render time straight off $client['reviews_by_
+            // city'], never through the AI writer, never a stored snapshot
+            // here (content_json stays empty; nothing ever reads it for
+            // this block type anymore, same convention 'automatic' blocks
+            // like service_area already follow for content that's rebuilt
+            // from the current record rather than cached).
+            $ins->execute([$pageId, $bt, $position++, 'city', 'client-supplied', '{}', '[]', '[]', 0, 'client']);
             continue;
         }
         $classification = in_array($bt, ['housing_stock', 'soils_geology'], true) ? 'automatic' : 'editable';
@@ -1037,9 +1061,10 @@ function pluscities_add_missing_block(string $page_id, string $block_type, strin
        ->execute([$page_id, $insertPosition]);
 
     if ($block_type === 'reviews_from_city') {
-        $content = ['reviews' => $client['reviews_by_city'][$page['city_id']] ?? []];
+        // Live-read at render time (see pluscities_create_page()'s own
+        // comment) — nothing to snapshot here either.
         $ins = $db->prepare('INSERT INTO blocks (page_id, block_type, position, pool, classification, content_json, fact_ids, dataset_refs, locked, origin) VALUES (?,?,?,?,?,?,?,?,?,?)');
-        $ins->execute([$page_id, $block_type, $insertPosition, $pool, 'client-supplied', json_encode($content), '[]', '[]', 0, 'client']);
+        $ins->execute([$page_id, $block_type, $insertPosition, $pool, 'client-supplied', '{}', '[]', '[]', 0, 'client']);
         $blockId = (int) $db->lastInsertId();
         pluscities_touch_page($page_id);
         pluscities_log_event($actor, 'add_missing_block', 'block:' . $blockId, 'page:' . $page_id . ' type:' . $block_type);
@@ -1094,6 +1119,12 @@ function pluscities_page_missing_blocks(string $page_id): array
         $niche['happy_path_city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
         $niche['happy_path_service_blocks'] ?? [], $niche['always_service_blocks'] ?? []
     )));
+    // Per-client denylist (see pluscities_create_page()'s own comment on
+    // $client['blocks_off']) narrows the niche's expected set the same way
+    // at backfill time as it does at creation time — otherwise a client who
+    // turned a block off would just get it silently re-added the next time
+    // someone clicks Backfill.
+    if (!empty($client['blocks_off'])) $expected = array_values(array_diff($expected, $client['blocks_off']));
 
     $haveStmt = $db->prepare('SELECT block_type FROM blocks WHERE page_id = ?');
     $haveStmt->execute([$page_id]);
@@ -1133,6 +1164,10 @@ function pluscities_page_extra_blocks(string $page_id): array
         $niche['happy_path_city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
         $niche['happy_path_service_blocks'] ?? [], $niche['always_service_blocks'] ?? []
     )));
+    // Per-client denylist — see pluscities_create_page()'s comment on
+    // $client['blocks_off']. A block the client turned off is "extra" here
+    // the same way a niche-level cut already is, not left alone.
+    if (!empty($client['blocks_off'])) $expected = array_values(array_diff($expected, $client['blocks_off']));
 
     $rowsStmt = $db->prepare("SELECT block_type, locked FROM blocks WHERE page_id = ? AND pool IN ('city','service')");
     $rowsStmt->execute([$page_id]);

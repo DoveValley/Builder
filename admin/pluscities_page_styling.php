@@ -106,7 +106,7 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
             $sections[] = ['id' => 'blk-' . $i++, 'label' => 'CTA band', 'html' => pluscities_render_cta_band($client)];
         }
         $label = $slugLabels[$row['block_type']] ?? ucwords(str_replace('_', ' ', $row['block_type']));
-        $sections[] = ['id' => 'blk-' . $i++, 'label' => $label, 'html' => pluscities_render_block($row, $client, $niche, $i, $serviceKey)];
+        $sections[] = ['id' => 'blk-' . $i++, 'label' => $label, 'html' => pluscities_render_block($row, $client, $niche, $i, $serviceKey, $cityId)];
         // Safety Toolkit sits right after FAQ (Scott, 2026-12-22 — moved up
         // from the very end of the page to directly under the FAQ instead).
         if ($row['block_type'] === 'faq') {

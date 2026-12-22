@@ -156,26 +156,10 @@ lpc_admin_open('pluscities_clients', 'Business Info');
     </div>
 </div>
 
-<div class="pc-card">
-    <h3 style="margin-top:0;">Reviews by City</h3>
-    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
-        Real reviews this client has actually received for a specific city — never written by the AI,
-        copied straight through to the <code>reviews_from_city</code> block and this page's
-        AggregateRating schema. One per line per city: <code>text|author|rating (1-5)</code>.
-    </p>
-    <?php if (empty($client['target_cities'])): ?>
-        <p style="font-size:.84rem;color:var(--pc-muted,#52607a);">No target cities yet — add one from the
-            <a href="pluscities_page_add.php?client_id=<?= h($clientId) ?>">+ Add Page</a> tab first.</p>
-    <?php else: foreach ($client['target_cities'] as $tc): $cid = $tc['city_id']; ?>
-        <div class="fg" style="margin-bottom:12px;"><label><?= h($cid) ?></label>
-            <textarea name="reviews_<?= h($cid) ?>" placeholder="Fast, professional service.|Jane D.|5"><?php
-                foreach (($client['reviews_by_city'][$cid] ?? []) as $rev) {
-                    echo h(($rev['text'] ?? '') . '|' . ($rev['author'] ?? '') . '|' . ($rev['rating'] ?? '')) . "\n";
-                }
-            ?></textarea>
-        </div>
-    <?php endforeach; endif; ?>
-</div>
+<p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:-6px 0 14px;">
+    Reviews moved to their own <a href="pluscities_reviews.php?client_id=<?= h($clientId) ?>">Reviews</a> tab, 2026-12-22 —
+    real table view, add/delete, CSV import/export, and the on/off switch for the <code>reviews_from_city</code> block.
+</p>
 
 <button type="submit" class="btn-open">Save Business Info</button>
 </form>
