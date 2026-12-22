@@ -436,7 +436,7 @@ function pluscities_pick_rotating_subset(array $pool, int $max, string $seed_key
  * numbers and license numbers all session, reused here rather than building
  * a second, separate "state this verbatim" mechanism.
  */
-function pluscities_local_area_client_facts(string $city_id, string $service_key): array
+function pluscities_local_area_client_facts(string $city_id, string $service_key, string $city_label = ''): array
 {
     $ds = pluscities_dataset_get($city_id, 'city_landmarks');
     $values = $ds['values'] ?? [];
@@ -448,7 +448,24 @@ function pluscities_local_area_client_facts(string $city_id, string $service_key
     $neighborhoods = pluscities_pick_rotating_subset($values['neighborhoods'] ?? [], 3, $seed . '|neighborhoods');
 
     $facts = [];
-    if ($zips) $facts['ZIP code(s) in this service area'] = implode(', ', $zips);
+    if ($zips) {
+        // A small town's full ZIP list (Septic's 12 cities top out at 8, for
+        // Akron) reads fine stated directly. A real big city (Dallas: 40+)
+        // would not — spelling out every one is unreadable, and it's also
+        // not even the honest claim: a service business covering "all of
+        // Dallas" doesn't mean every single one of 40+ ZIPs is equally
+        // relevant to this page. Past this threshold, state the honest
+        // summary claim ("all ZIP codes in Dallas") plus a real, rotating
+        // sample — never a fabricated or truncated-looking list.
+        $maxZipsListed = 8;
+        if (count($zips) <= $maxZipsListed) {
+            $facts['ZIP code(s) in this service area'] = implode(', ', $zips);
+        } else {
+            $sample = pluscities_pick_rotating_subset($zips, 4, $seed . '|zips');
+            $cityPhrase = $city_label !== '' ? $city_label : 'this city';
+            $facts['ZIP code(s) in this service area'] = "all ZIP codes in $cityPhrase, including " . implode(', ', $sample);
+        }
+    }
     if ($landmarks) $facts['Real local landmarks in this area'] = implode(', ', $landmarks);
     if ($neighborhoods) $facts['Real named neighborhoods in this area'] = implode(', ', $neighborhoods);
     return $facts;

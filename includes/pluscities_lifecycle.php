@@ -883,7 +883,7 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
             // strings (a ZIP code, a proper noun) that must render verbatim,
             // same trust tier client_facts already gives a phone number.
             $facts = [];
-            $editableClientFacts = array_merge($clientFacts, pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key']));
+            $editableClientFacts = array_merge($clientFacts, pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key'], $context['city_label']));
         } else {
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
