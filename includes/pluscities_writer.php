@@ -162,7 +162,9 @@ function pluscities_editable_block_topic_hint(string $block_type): string
         'hero'                  => 'a brief, compelling hook introducing the business for this exact service and city',
         'overview'               => 'a practical, informational explanation of what this specific service actually involves and who typically needs it — NOT a second sales pitch or a repeat of the page\'s opening hook',
         'hazards'                => 'real risks or problems that develop specifically when this need goes unaddressed in this city',
-        'neighborhoods'          => 'the city\'s notable neighborhoods or areas relevant to where this service is provided',
+        'neighborhoods'          => 'this specific service, genuinely tied to the real ZIP code(s), landmarks, and/or '
+            . 'named neighborhoods provided below as client facts — mention them specifically and explain why THIS '
+            . 'service matters for homes/businesses in that real area, rather than describing the city in general terms',
         'climate_data'           => 'how this city\'s climate or seasonal weather patterns specifically affect this service',
         'permits'                => 'local permitting or regulatory requirements that apply to this specific type of work in this city',
         'hoa_rules'              => 'homeowner-association rules or considerations relevant to this specific service',
@@ -398,6 +400,58 @@ function pluscities_expert_guidance_fact_cards(string $niche_id, array $niche, s
         ?? '';
     if ($topic === '') return [];
     return pluscities_fact_card_get_active('niche', $niche_id, $topic);
+}
+
+/**
+ * Deterministic subset picker — same real pool, different pages draw a
+ * different slice of it, with no randomness (a regenerate of the SAME page
+ * must pick the SAME subset, only a different city/service combination
+ * picks differently). Returns the whole pool unchanged whenever it's at or
+ * under $max — most of these small Ohio towns only have 2-3 real landmarks
+ * total, and there's nothing to rotate; forcing a smaller subset there would
+ * just be hiding real facts for no reason.
+ */
+function pluscities_pick_rotating_subset(array $pool, int $max, string $seed_key): array
+{
+    if (count($pool) <= $max) return $pool;
+    $start = crc32($seed_key) % count($pool);
+    $picked = [];
+    for ($i = 0; $i < $max; $i++) $picked[] = $pool[($start + $i) % count($pool)];
+    return $picked;
+}
+
+/**
+ * Real per-city ZIP/landmark/neighborhood facts for the 'neighborhoods'
+ * block — added 2026-12-22 alongside cited_expert_guidance's fix, same
+ * underlying problem (a block with no real driver-library-backed source, so
+ * it always rendered as generic filler: "whether you're in an established
+ * residential area or a newer development..."). Unlike cited_expert_
+ * guidance, this data is a property of the CITY, not the niche — Aurora's
+ * real ZIP/landmarks are the same no matter which niche's client serves it
+ * — so it's a plain dataset (pluscities_dataset_get(), same table as Census/
+ * NOAA), not a niche-scoped fact card. Returned as client_facts-shaped
+ * label=>value pairs: these are PRECISE strings (a ZIP code, a proper noun)
+ * that must render exactly as researched, not be paraphrased by the writer
+ * — the client_facts channel already carries that exact guarantee for phone
+ * numbers and license numbers all session, reused here rather than building
+ * a second, separate "state this verbatim" mechanism.
+ */
+function pluscities_local_area_client_facts(string $city_id, string $service_key): array
+{
+    $ds = pluscities_dataset_get($city_id, 'city_landmarks');
+    $values = $ds['values'] ?? [];
+    if (!$values) return [];
+
+    $seed = $city_id . '|' . $service_key;
+    $zips = $values['zip_codes'] ?? [];
+    $landmarks = pluscities_pick_rotating_subset($values['landmarks'] ?? [], 3, $seed . '|landmarks');
+    $neighborhoods = pluscities_pick_rotating_subset($values['neighborhoods'] ?? [], 3, $seed . '|neighborhoods');
+
+    $facts = [];
+    if ($zips) $facts['ZIP code(s) in this service area'] = implode(', ', $zips);
+    if ($landmarks) $facts['Real local landmarks in this area'] = implode(', ', $landmarks);
+    if ($neighborhoods) $facts['Real named neighborhoods in this area'] = implode(', ', $neighborhoods);
+    return $facts;
 }
 
 /**

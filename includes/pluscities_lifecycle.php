@@ -872,13 +872,23 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
         // library entry (national-agency guidance isn't a per-city research
         // topic), so it's grounded in a niche-wide fact instead, picked by
         // this page's service via pluscities_expert_guidance_fact_cards().
+        $editableClientFacts = $clientFacts;
         if ($block['block_type'] === 'cited_expert_guidance') {
             $facts = pluscities_expert_guidance_fact_cards((string) ($client['niche_id'] ?? ''), $niche, (string) $block['service_key']);
+        } elseif ($block['block_type'] === 'neighborhoods') {
+            // A plain city dataset, not a fact-card topic — real ZIP/landmark/
+            // neighborhood names are a property of the CITY, not researched
+            // per niche, so there's nothing to look up by $factTopic here.
+            // Merged into client_facts (not $facts) because these are precise
+            // strings (a ZIP code, a proper noun) that must render verbatim,
+            // same trust tier client_facts already gives a phone number.
+            $facts = [];
+            $editableClientFacts = array_merge($clientFacts, pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key']));
         } else {
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
-        $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $clientFacts, $context);
+        $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the
         // AI writes a fine BODY paragraph, but left to its own phrasing it's
