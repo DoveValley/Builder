@@ -5,7 +5,9 @@
     "service_noun": "septic technician",
     "local_angle": "Rural and semi-rural homes on private septic systems need regular pumping, inspection, and repair to avoid backups and costly drain-field failures",
     "seasonal_calendar": "Spring thaw and heavy spring rain raise groundwater and trigger backups; fall is the busy pre-winter pumping season before the ground freezes",
-    "blocks_off": [],
+    "blocks_off": [
+        "seasonal_guide"
+    ],
     "service_blocks_off": [],
     "services": [
         {
@@ -413,7 +415,7 @@
         "freeze_days"
     ],
     "niche_id": "septic-services",
-    "updated_at": "2026-12-22T19:29:44+00:00",
+    "updated_at": "2026-12-22T19:44:09+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 9999,
@@ -430,7 +432,6 @@
     "happy_path_city_blocks": [
         "reviews_from_city",
         "hazards",
-        "seasonal_guide",
         "permits"
     ],
     "happy_path_service_blocks": [
@@ -440,7 +441,7 @@
         "niche_data_table",
         "maintenance"
     ],
-    "niche_rev": 6,
+    "niche_rev": 7,
     "climate_chart_service_captions": {
         "heavy_rain_days": {
             "septic-tank-pumping": "Heavy rain raises the water table around your tank, which can trigger a backup if it is already due for pumping — getting ahead of pumping before the rainy season gives a saturated system the room it needs.",

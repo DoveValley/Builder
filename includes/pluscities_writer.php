@@ -325,13 +325,54 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
 }
 
 /**
+ * Real, already-fetched city-level data a FAQ answer can state directly, no
+ * [[fact_id]] tag needed (same trust level the housing_stock/climate_data
+ * blocks already use to state this same data plainly) — added 2026-12-22 to
+ * replace FAQ's old hardcoded "must cite a permits fact" requirement, which
+ * almost never matched what people actually ask and only ever worked for
+ * cities with real permits research (hit-or-miss). Census housing data and
+ * NOAA climate charts exist reliably for virtually every US city, which is
+ * what makes a question genuinely specific to THIS city rather than generic
+ * text with the city name swapped in.
+ *
+ * @return string[] plain-text real facts; empty array if neither source has
+ *   anything cached yet for this city (FAQ still generates fine without it —
+ *   same graceful-degrade convention as every other optional input here)
+ */
+function pluscities_faq_real_data_facts(string $city_id, string $niche_id): array
+{
+    $facts = [];
+
+    $housing = pluscities_dataset_get($city_id, 'census_acs')['values'] ?? null;
+    if ($housing) {
+        $parts = [];
+        if (!empty($housing['home_value_median'])) $parts[] = 'median home value $' . number_format((float) $housing['home_value_median']);
+        if (!empty($housing['year_built_median'])) $parts[] = 'median year built ' . (int) $housing['year_built_median'];
+        if (!empty($housing['homeownership_pct'])) $parts[] = 'homeownership rate ' . number_format((float) $housing['homeownership_pct'], 1) . '%';
+        if ($parts) $facts[] = 'Real Census housing data for this city: ' . implode(', ', $parts) . '.';
+    }
+
+    $niche = pluscities_niche_resolved($niche_id);
+    foreach (($niche['climate_chart_ids'] ?? []) as $chartId) {
+        $p = pluscities_climate_chart_paths($city_id, (string) $chartId);
+        if (!is_file($p['json'])) continue;
+        $meta = json_decode((string) @file_get_contents($p['json']), true);
+        if (!empty($meta['alt'])) $facts[] = 'Real NOAA climate data: ' . $meta['alt'];
+    }
+
+    return $facts;
+}
+
+/**
  * Writes the FAQ spine block — a list of {question, answer, fact_ids}, not
  * heading+body, since its schema (FAQPage JSON-LD) needs discrete Q&A pairs.
- * Spec's own spine description: answers in HTML, match schema, at least half
- * city-specific — so at least one question must be grounded in a real,
- * city-scoped fact card, not just generic service questions.
+ * Grounded in whatever real data is available: Census/NOAA facts
+ * ($real_data_facts, reliable for nearly every city) first, externally-
+ * sourced research fact cards second (only when genuinely relevant — no
+ * longer a forced requirement, see pluscities_faq_real_data_facts()'s own
+ * comment for why that forcing was removed).
  */
-function pluscities_write_faq_block(array $fact_cards, array $client_facts, array $context): array
+function pluscities_write_faq_block(array $fact_cards, array $client_facts, array $context, array $real_data_facts = []): array
 {
     $factList = '';
     foreach ($fact_cards as $fc) $factList .= '- [[' . $fc['id'] . ']]: ' . $fc['claim'] . "\n";
@@ -341,22 +382,43 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
         $clientFactList .= "- $label: $value\n";
     }
     $bannedList = $client_facts['_banned_phrases'] ?? [];
+    // Real Census/NOAA data already on this page (housing_stock, the climate
+    // charts) — added 2026-12-22 to replace the old hardcoded "must cite a
+    // permits fact" requirement, which almost never matched what people
+    // actually ask (pumping frequency, cost, warning signs have nothing to
+    // do with permits) and left every real FAQ ungrounded regardless of
+    // research coverage. These numbers exist reliably for virtually every
+    // US city (unlike SERP-researched permits facts, which only succeed for
+    // some), so leaning on them is what makes a question genuinely specific
+    // to THIS city instead of generic text with the city name swapped in.
+    $realDataList = $real_data_facts ? "- " . implode("\n- ", $real_data_facts) . "\n" : '';
 
     $prompt = "Write 3 short FAQ question/answer pairs for a local-service landing page. "
         . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
         . pluscities_keyword_focus_instruction($context) . "\n\n"
-        . "At least one question must be answered using one of these city-specific facts (tag the claim "
-        . "with its [[fact_id]], copied exactly):\n$factList\n"
+        . "These questions must read as genuinely specific to THIS city and THIS service — not generic "
+        . "text that could apply to any city or any service with just the name swapped in. This page "
+        . "already has dedicated sections covering cost factors, the step-by-step process, and common "
+        . "warning signs in depth — do NOT re-answer those same topics here; ask about things only an "
+        . "FAQ naturally covers well instead (licensing/credentials, service area or response time, "
+        . "permits when real data supports it, guarantees, scheduling/payment).\n\n"
+        . "Real city-specific data already on this page — state this directly in plain text, NEVER "
+        . "inside [[ ]] brackets, and use at least one of these where it genuinely fits a question "
+        . "(e.g. how local rainfall/freeze patterns or housing age affect this service):\n$realDataList\n"
+        . "Externally-sourced facts you may ALSO cite if one is genuinely relevant — tag the claim with "
+        . "its [[fact_id]], copied exactly:\n$factList\n"
         . "The client's own facts, stated directly in plain text, NEVER inside [[ ]] brackets (that "
         . "bracket syntax is reserved only for the externally-sourced fact_ids in the list above, nothing "
         . "else — do not bracket a license number, a phone number, a client fact's label, or any other "
         . "client fact):\n$clientFactList\n"
-        . "The rest may be general service questions needing no specific fact at all. Never state a "
-        . "specific fact that isn't in one of the two lists above — if nothing relevant is available, leave "
-        . "it out rather than adding a plausible-sounding fact of your own. Only tag ids copied exactly "
-        . "from the list above are ever accepted; any other tag fails this generation outright."
+        . "Never state a specific fact that isn't in one of these lists — if nothing relevant is "
+        . "available, leave it out rather than adding a plausible-sounding fact of your own. Only tag "
+        . "ids copied exactly from the externally-sourced list are ever accepted; any other tag, or a "
+        . "tag on a real-data or client fact, fails this generation outright."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
-        . "Reply as JSON only, no markdown fences: {\"faqs\": [{\"question\": \"...\", \"answer\": \"... [[fact_id]] ...\"}]}";
+        . "Reply as JSON only, no markdown fences: {\"faqs\": [{\"question\": \"...\", \"answer\": \"...\"}]} — "
+        . "only include a [[fact_id]] tag in an answer that actually cites one of the externally-sourced "
+        . "facts above, never in an answer using real data or client facts.";
 
     $validIds = array_column($fact_cards, 'id');
     for ($attempt = 1; $attempt <= 2; $attempt++) {

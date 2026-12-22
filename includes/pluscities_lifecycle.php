@@ -803,8 +803,9 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     }
 
     if ($block['block_type'] === 'faq') {
-        $facts  = pluscities_fact_card_get_active('city', $block['city_id'], 'permits');
-        $result = pluscities_write_faq_block($facts, $clientFacts, $context);
+        $facts    = pluscities_fact_card_get_active('city', $block['city_id'], 'permits');
+        $realData = pluscities_faq_real_data_facts($block['city_id'], $client['niche_id'] ?? '');
+        $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
            ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $block_id]);
@@ -1083,6 +1084,75 @@ function pluscities_page_missing_blocks(string $page_id): array
     return array_values(array_diff($expected, $have));
 }
 
+/**
+ * The reverse of pluscities_page_missing_blocks() — city/service-pool
+ * blocks a page currently HAS that the niche no longer expects (e.g. a
+ * block demoted out of the happy-path, or denylisted outright), added
+ * 2026-12-22 when Septic's `seasonal_guide` was cut after being found
+ * structurally ungroundable and redundant with the real NOAA charts.
+ * Never touches spine blocks (hero/overview/faq/service_area always stay)
+ * and never touches a LOCKED block — a lock is a deliberate human decision
+ * that this mechanism must not silently override, same discipline
+ * pluscities_backfill_client_missing_blocks() already applies at the whole-
+ * page level, just extended to the individual-block level here.
+ *
+ * @return string[] block_type slugs this page has that should be removed
+ */
+function pluscities_page_extra_blocks(string $page_id): array
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT client_id, service_key FROM pages WHERE page_id = ?');
+    $st->execute([$page_id]);
+    $page = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$page) return [];
+
+    $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $page['client_id'] . '.json'), true);
+    if (!$client) return [];
+    $niche = pluscities_niche_resolved_for_service($client['niche_id'] ?? '', $page['service_key']);
+    if (!$niche) return [];
+
+    $expected = array_values(array_unique(array_merge(
+        $niche['happy_path_city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
+        $niche['happy_path_service_blocks'] ?? [], $niche['always_service_blocks'] ?? []
+    )));
+
+    $rowsStmt = $db->prepare("SELECT block_type, locked FROM blocks WHERE page_id = ? AND pool IN ('city','service')");
+    $rowsStmt->execute([$page_id]);
+    $extra = [];
+    foreach ($rowsStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if ((int) $row['locked'] === 1) continue;
+        if (!in_array($row['block_type'], $expected, true)) $extra[] = $row['block_type'];
+    }
+    return $extra;
+}
+
+/**
+ * Removes one block from one page outright — the missing counterpart to
+ * pluscities_add_missing_block() (added 2026-12-22, same day, for the exact
+ * same reason: a niche-level block decision needs a real way to reach
+ * already-built pages, not just new ones). Re-numbers the remaining
+ * positions so no gap is left behind, same discipline the add path already
+ * follows in reverse.
+ *
+ * @return array{ok:bool,msg:string}
+ */
+function pluscities_remove_block_from_page(string $page_id, string $block_type, string $actor): array
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT id, position FROM blocks WHERE page_id = ? AND block_type = ?');
+    $st->execute([$page_id, $block_type]);
+    $block = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$block) return ['ok' => false, 'msg' => 'This page does not have that block.'];
+
+    $db->prepare('DELETE FROM blocks WHERE id = ?')->execute([(int) $block['id']]);
+    $db->prepare('UPDATE blocks SET position = position - 1 WHERE page_id = ? AND position > ?')
+       ->execute([$page_id, (int) $block['position']]);
+
+    pluscities_touch_page($page_id);
+    pluscities_log_event($actor, 'remove_block', 'block:' . $block['id'], 'page:' . $page_id . ' type:' . $block_type);
+    return ['ok' => true, 'msg' => ''];
+}
+
 /** True only when the page has at least one block AND every one of them is
  *  locked — the plain-English "this whole page is locked" state the
  *  existing "Lock All" page action (admin/pluscities_page_save.php's
@@ -1103,22 +1173,26 @@ function pluscities_page_is_fully_locked(string $page_id): bool
  * Catches every one of a client's pages up to its niche's CURRENT state —
  * the generalized, repeatable version of the by-hand backfill run for
  * Septic's 23 pages (2026-12-22): adds whatever blocks pluscities_page_
- * missing_blocks() finds missing, then stamps built_rev so the page stops
- * showing as stale. A fully-locked page (pluscities_page_is_fully_locked())
- * is skipped entirely — not touched, not re-stamped — since "locked" means
- * "don't touch this page," full stop, not "touch it except for new blocks."
+ * missing_blocks() finds missing, removes whatever pluscities_page_extra_
+ * blocks() finds no longer wanted (added same day, when Septic's
+ * `seasonal_guide` was cut — "catch this page up with the niche" always
+ * meant both directions, not just adding), then stamps built_rev so the
+ * page stops showing as stale. A fully-locked page
+ * (pluscities_page_is_fully_locked()) is skipped entirely — not touched,
+ * not re-stamped — since "locked" means "don't touch this page," full
+ * stop, not "touch it except for new/removed blocks."
  *
  * One site_rev bump for the whole pass, not per-page — same discipline
  * pluscities_bulk_create_pages_launch() already follows for a batch of new
  * pages, applied here to a batch of updates instead.
  *
- * @return array{ok:bool,pages_touched:int,pages_skipped_locked:int,blocks_added:int,errors:string[]}
+ * @return array{ok:bool,pages_touched:int,pages_skipped_locked:int,blocks_added:int,blocks_removed:int,errors:string[]}
  */
 function pluscities_backfill_client_missing_blocks(string $client_id, string $actor): array
 {
     $clientFile = PLUSCITIES_CLIENTS_DIR . $client_id . '.json';
     $client = json_decode((string) @file_get_contents($clientFile), true);
-    if (!$client) return ['ok' => false, 'pages_touched' => 0, 'pages_skipped_locked' => 0, 'blocks_added' => 0, 'errors' => ['Client not found.']];
+    if (!$client) return ['ok' => false, 'pages_touched' => 0, 'pages_skipped_locked' => 0, 'blocks_added' => 0, 'blocks_removed' => 0, 'errors' => ['Client not found.']];
 
     $niche = pluscities_niche_resolved($client['niche_id'] ?? '');
     $currentRev = (int) ($niche['niche_rev'] ?? 0);
@@ -1128,33 +1202,38 @@ function pluscities_backfill_client_missing_blocks(string $client_id, string $ac
     $st->execute([$client_id]);
     $pageIds = $st->fetchAll(PDO::FETCH_COLUMN);
 
-    $added = 0; $pagesTouched = 0; $pagesSkippedLocked = 0; $errors = [];
+    $added = 0; $removed = 0; $pagesTouched = 0; $pagesSkippedLocked = 0; $errors = [];
     foreach ($pageIds as $pid) {
         if (pluscities_page_is_fully_locked($pid)) { $pagesSkippedLocked++; continue; }
 
+        $touched = false;
         $missing = pluscities_page_missing_blocks($pid);
-        if ($missing) {
-            $pagesTouched++;
-            foreach ($missing as $bt) {
-                $r = pluscities_add_missing_block($pid, $bt, $actor);
-                if ($r['ok']) $added++;
-                else $errors[] = "$pid / $bt: " . $r['msg'];
-            }
+        foreach ($missing as $bt) {
+            $r = pluscities_add_missing_block($pid, $bt, $actor);
+            if ($r['ok']) { $added++; $touched = true; }
+            else $errors[] = "$pid / $bt: " . $r['msg'];
         }
-        // Stamped even when nothing was missing — a page already current
+        $extra = pluscities_page_extra_blocks($pid);
+        foreach ($extra as $bt) {
+            $r = pluscities_remove_block_from_page($pid, $bt, $actor);
+            if ($r['ok']) { $removed++; $touched = true; }
+            else $errors[] = "$pid / $bt: " . $r['msg'];
+        }
+        if ($touched) $pagesTouched++;
+        // Stamped even when nothing changed — a page already current
         // against an OLDER niche_rev (e.g. built before this mechanism
         // existed) should stop showing as stale once it's been checked and
-        // confirmed to genuinely have everything expected.
+        // confirmed to genuinely match what's expected.
         $db->prepare('UPDATE pages SET built_rev = ? WHERE page_id = ?')->execute([$currentRev, $pid]);
     }
 
-    if ($added > 0) {
+    if ($added > 0 || $removed > 0) {
         $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
         pluscities_atomic_write_json($clientFile, $client);
     }
     pluscities_log_event($actor, 'backfill_missing_blocks', 'client:' . $client_id,
-        "$added block(s) added across $pagesTouched page(s), $pagesSkippedLocked skipped (locked)");
-    return ['ok' => true, 'pages_touched' => $pagesTouched, 'pages_skipped_locked' => $pagesSkippedLocked, 'blocks_added' => $added, 'errors' => $errors];
+        "$added block(s) added, $removed removed, across $pagesTouched page(s), $pagesSkippedLocked skipped (locked)");
+    return ['ok' => true, 'pages_touched' => $pagesTouched, 'pages_skipped_locked' => $pagesSkippedLocked, 'blocks_added' => $added, 'blocks_removed' => $removed, 'errors' => $errors];
 }
 
 /**

@@ -197,9 +197,9 @@ $health = pluscities_client_health_summary($clientId);
             <?= (int) $health['page_count'] ?> page(s) &mdash; <?= (int) $health['live_count'] ?> live, <?= (int) $health['draft_count'] ?> draft
         </li>
         <li>
-            <?= (int) $health['page_count'] - count($health['stale_page_ids']) ?> of <?= (int) $health['page_count'] ?> page(s) have every current block
+            <?= (int) $health['page_count'] - count($health['stale_page_ids']) ?> of <?= (int) $health['page_count'] ?> page(s) match what the niche currently expects
             <?php if ($health['stale_page_ids']): ?>
-                <form method="post" action="pluscities_client_backfill_save.php" style="display:inline;" onsubmit="return confirm('Backfill <?= count($health['stale_page_ids']) ?> page(s) with whatever blocks this niche currently expects? Locked pages are skipped automatically.');">
+                <form method="post" action="pluscities_client_backfill_save.php" style="display:inline;" onsubmit="return confirm('Backfill <?= count($health['stale_page_ids']) ?> page(s) to match the niche\'s current block set — adds whatever\'s missing and removes whatever\'s no longer wanted? Locked pages are skipped automatically.');">
                     <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
                     <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
                     <button type="submit" class="btn-sm-outline">Backfill <?= count($health['stale_page_ids']) ?> page(s)</button>
