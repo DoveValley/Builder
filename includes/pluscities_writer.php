@@ -1383,11 +1383,16 @@ function pluscities_page_style_css(array $client): string
         . '.pluscities-page section.lpc-city-info .lpc-city-info-text p{font-size:.95rem;line-height:1.65;color:#334155;margin:0 0 12px;}'
         . '.lpc-reviews-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:8px;}'
         . '@media(min-width:720px){.lpc-reviews-grid{grid-template-columns:repeat(3,1fr);}}'
-        . '.lpc-review-card{background:#fff;border:1px solid #e2e8f2;border-radius:12px;padding:20px 22px;margin:0;position:relative;box-shadow:0 1px 3px rgba(15,23,42,.06);}'
-        . '.lpc-review-card p{font-size:.94rem;line-height:1.6;color:#334155;margin:0 0 12px;}'
-        . '.lpc-review-card cite{font-size:.84rem;font-weight:600;color:' . htmlspecialchars($darkColor) . ';font-style:normal;}'
-        . '.lpc-review-source-logo{position:absolute;top:16px;right:16px;display:inline-flex;width:20px;height:20px;}'
+        . '.lpc-review-card{background:#fff;border:1px solid #e2e8f2;border-radius:12px;padding:20px 22px;margin:0;box-shadow:0 1px 3px rgba(15,23,42,.06);text-align:center;}'
+        . '.lpc-review-head{display:flex;align-items:center;gap:10px;text-align:left;margin-bottom:12px;}'
+        . '.lpc-review-avatar{flex:0 0 auto;width:36px;height:36px;border-radius:50%;color:#fff;font-weight:700;font-size:.9rem;display:flex;align-items:center;justify-content:center;}'
+        . '.lpc-review-name{flex:1;font-size:.9rem;font-weight:700;color:' . htmlspecialchars($darkColor) . ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+        . '.lpc-review-source-logo{flex:0 0 auto;display:inline-flex;width:22px;height:22px;}'
         . '.lpc-review-source-logo svg{width:100%;height:100%;}'
+        . '.lpc-review-stars{margin:0 0 12px;}'
+        . '.lpc-review-star{color:#dbe2ea;font-size:1.1rem;letter-spacing:1px;}'
+        . '.lpc-review-star.is-filled{color:#fbbc05;}'
+        . '.lpc-review-card p{font-size:.92rem;line-height:1.6;color:#334155;margin:0;}'
         . '.lpc-faq-grid{display:grid;grid-template-columns:1fr;gap:12px;}'
         . '@media(min-width:720px){.lpc-faq-grid{grid-template-columns:1fr 1fr;}}'
         . '.pluscities-page .lpc-faq-item{background:#f1f5f9;border-radius:10px;padding:16px 18px;margin:0;}'
@@ -1524,10 +1529,26 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $html = '<section class="lpc-reviews' . $altClass . '"><div class="lpc-band-inner"><h3>What Clients Are Saying</h3><div class="lpc-reviews-grid">';
         foreach ($shown as $rev) {
             $logo = pluscities_review_source_logo_svg((string) ($rev['source'] ?? 'other'));
+            $author = (string) ($rev['author'] ?? '');
+            $rating = max(0, min(5, (int) ($rev['rating'] ?? 0)));
+            // Google-style fallback avatar — a colored initial circle, same
+            // thing Google itself shows for a reviewer with no profile photo
+            // (not a fabricated headshot standing in for a real one).
+            $initial = $author !== '' ? strtoupper(mb_substr($author, 0, 1)) : '?';
+            $palette = ['#4285F4', '#EA4335', '#34A853', '#FBBC05', '#8E44AD', '#16A085'];
+            $avatarColor = $palette[crc32($author) % count($palette)];
+
+            $stars = '';
+            for ($i = 1; $i <= 5; $i++) $stars .= '<span class="lpc-review-star' . ($i <= $rating ? ' is-filled' : '') . '">&#9733;</span>';
+
             $html .= '<blockquote class="lpc-review-card">'
+                . '<div class="lpc-review-head">'
+                . '<span class="lpc-review-avatar" style="background:' . htmlspecialchars($avatarColor) . ';">' . htmlspecialchars($initial) . '</span>'
+                . '<span class="lpc-review-name">' . htmlspecialchars($author) . '</span>'
                 . ($logo !== '' ? '<span class="lpc-review-source-logo">' . $logo . '</span>' : '')
-                . '<p>&ldquo;' . htmlspecialchars($rev['text'] ?? '') . '&rdquo;</p>'
-                . '<cite>&mdash; ' . htmlspecialchars($rev['author'] ?? '') . ' &middot; ' . (int) ($rev['rating'] ?? 0) . '/5</cite>'
+                . '</div>'
+                . '<div class="lpc-review-stars">' . $stars . '</div>'
+                . '<p>' . htmlspecialchars($rev['text'] ?? '') . '</p>'
                 . '</blockquote>';
         }
         return $html . '</div></div></section>';
