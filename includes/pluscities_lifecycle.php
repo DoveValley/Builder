@@ -656,6 +656,72 @@ function pluscities_active_bulk_run(string $client_id): ?array
 }
 
 /**
+ * Launches a detached "validate"/"regenerate unlocked blocks" job — same
+ * background-job mechanism as pluscities_bulk_create_pages_launch()/
+ * pluscities_research_launch() above, reused as-is. Added 2026-12-23 after
+ * the previous synchronous version of these two actions got killed mid-batch
+ * by a Cloudflare timeout on a real client's page set, silently leaving the
+ * rest of the pages unprocessed with no record of what had run — see
+ * includes/pluscities_bulk_action_cli.php's own doc comment for the full
+ * incident. $page_ids is whatever the caller already resolved (a checkbox
+ * selection, or every page matching the current city/service filter) —
+ * this function doesn't re-derive or re-authorize that list, same contract
+ * admin/pluscities_pages_save.php's synchronous version already had.
+ *
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function pluscities_bulk_action_launch(string $client_id, array $page_ids, string $action, bool $force, string $actor): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/bulk_action';
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $client_id, $page_ids, $action, $force, $actor) {
+        // One bulk-action job at a time per client — same "is one already
+        // running" guard every other detached job in this codebase uses.
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A validate/regenerate job is already running for this client.'];
+        }
+        $runId = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/pluscities_bulk_action_cli.php';
+        $args = [
+            $client_id,
+            '--run-id=' . $runId,
+            '--page-ids=' . implode(',', $page_ids),
+            '--action=' . $action,
+            '--actor=' . $actor,
+        ];
+        if ($force) $args[] = '--force';
+        ms_launch_job_now($dir, '__PC_BULK_ACTION_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/** Same liveness-corrected status read as pluscities_bulk_job_status()/
+ *  pluscities_research_job_status(), for a bulk-action (validate/regenerate)
+ *  run. */
+function pluscities_bulk_action_job_status(string $client_id, string $run_id): ?array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    if (!preg_match('/^[A-Za-z0-9._-]{1,64}$/', $run_id)) return null;
+    $file = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/bulk_action/runs/' . $run_id . '.json';
+    return ms_read_run($file);
+}
+
+/** The client's own currently-running bulk-action job, if any — same shape
+ *  as pluscities_active_bulk_run()/pluscities_active_research_run(). */
+function pluscities_active_bulk_action_run(string $client_id): ?array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    $runsDir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/bulk_action/runs';
+    return ms_active_run($runsDir);
+}
+
+/**
  * Every currently-active bulk job across one agency's clients — more than
  * one really can be running at once (nothing serializes different clients'
  * jobs against each other, only same-client runs are locked one-at-a-time),
@@ -756,6 +822,83 @@ function pluscities_edit_block(int $block_id, array $content, string $actor): bo
     return true;
 }
 
+/**
+ * What a block's input hash WOULD be if regenerated right now — the exact
+ * same facts/clientFacts/context pluscities_regenerate_block() itself
+ * computes per block type, extracted here so there is exactly ONE place
+ * that answers "would a regenerate actually change anything," reused by
+ * both the real regenerate skip-check and pluscities_page_research_status()
+ * below. Added 2026-12-23: that status check used to ask a DIFFERENT
+ * question — "does the rendered prose happen to cite every active fact" —
+ * which depends on the AI's phrasing choice on a given generation, not on
+ * whether the content actually reflects current research. A block
+ * regenerated with up-to-date facts that simply chose not to mention one of
+ * them showed as "stale" (red) even though nothing was actually wrong,
+ * confirmed live on 3 of Septic Partners LLC's pages. Comparing hashes
+ * instead is deterministic: either this block's content was produced from
+ * today's research, or it wasn't — no dependence on what the model wrote.
+ *
+ * Mirrors pluscities_regenerate_block()'s own per-branch fact-sourcing
+ * exactly (faq/items-shaped/editable, including cited_expert_guidance's
+ * niche-wide lookup and neighborhoods' client-facts-merged dataset) — a
+ * second hand-written copy of that branching would drift the moment either
+ * one changed, the same anti-pattern already fixed once for driver-topic
+ * resolution.
+ *
+ * @return array{hash:?string,has_facts:bool} hash is null for a block type
+ *   with no research dimension at all (hero/overview/service_area/
+ *   client-supplied/automatic/niche_data_table) — nothing to compare for
+ *   those. has_facts is false when a real topic/lookup exists but nothing
+ *   is currently active for it (a city/niche that's simply never been
+ *   researched) — the caller's signal to report 'none', not 'stale'.
+ */
+function pluscities_block_current_input_hash(array $block, array $client, array $niche, array $context, array $clientFacts): array
+{
+    $factTopic = pluscities_block_research_topic($block['block_type']) ?? $block['block_type'];
+
+    if ($block['block_type'] === 'faq') {
+        $facts    = pluscities_fact_card_get_active('city', $block['city_id'], pluscities_block_research_topic('faq'));
+        $realData = pluscities_faq_real_data_facts($block['city_id'], $client['niche_id'] ?? '');
+        return ['hash' => pluscities_block_input_hash($facts, $clientFacts, $context, ['real_data' => $realData]), 'has_facts' => (bool) $facts];
+    }
+
+    $itemsShapedTypes = ['why_choose_us', 'process', 'common_problems', 'seasonal_guide', 'how_it_works'];
+    if (in_array($block['block_type'], $itemsShapedTypes, true)) {
+        $facts = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
+        return ['hash' => pluscities_block_input_hash($facts, $clientFacts, $context), 'has_facts' => (bool) $facts];
+    }
+
+    if ($block['classification'] === 'editable') {
+        $editableClientFacts = $clientFacts;
+        if ($block['block_type'] === 'cited_expert_guidance') {
+            $facts = pluscities_expert_guidance_fact_cards((string) ($client['niche_id'] ?? ''), $niche, (string) $block['service_key']);
+            $hasFacts = (bool) $facts;
+        } elseif ($block['block_type'] === 'neighborhoods') {
+            require_once __DIR__ . '/../admin/infra/lib/zippopotam.php';
+            require_once __DIR__ . '/../admin/infra/lib/cities.php';
+            $facts = [];
+            $localAreaFacts = pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key'], $context['city_label']);
+            $editableClientFacts = array_merge($clientFacts, $localAreaFacts);
+            $hasFacts = (bool) $localAreaFacts;
+        } elseif (in_array($block['block_type'], ['hero', 'overview'], true)) {
+            // No external research dimension at all — grounded entirely in
+            // client facts, same as pluscities_regenerate_block()'s own
+            // ternary. Still returns a real hash (so Regenerate's own skip-
+            // cache keeps working for these), but has_facts is always false:
+            // there is no RESEARCH freshness question to ask about a hero or
+            // overview block, so the status check must never count it.
+            $facts = [];
+            $hasFacts = false;
+        } else {
+            $facts = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
+            $hasFacts = (bool) $facts;
+        }
+        return ['hash' => pluscities_block_input_hash($facts, $editableClientFacts, $context), 'has_facts' => $hasFacts];
+    }
+
+    return ['hash' => null, 'has_facts' => false]; // client-supplied, service_area, automatic, niche_data_table
+}
+
 /** Regenerate: unlocked blocks only, re-runs the writer against the block's
  *  current fact cards/dataset. */
 function pluscities_regenerate_block(int $block_id, string $actor, bool $force = false): array
@@ -830,7 +973,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     if ($block['block_type'] === 'faq') {
         $facts    = pluscities_fact_card_get_active('city', $block['city_id'], pluscities_block_research_topic('faq'));
         $realData = pluscities_faq_real_data_facts($block['city_id'], $client['niche_id'] ?? '');
-        $inputHash = pluscities_block_input_hash($facts, $clientFacts, $context, ['real_data' => $realData]);
+        $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];
         if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
@@ -897,7 +1040,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     $factTopic = pluscities_block_research_topic($block['block_type']) ?? $block['block_type'];
     if (isset($itemsInstructions[$block['block_type']])) {
         $facts  = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
-        $inputHash = pluscities_block_input_hash($facts, $clientFacts, $context);
+        $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];
         if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
@@ -943,7 +1086,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
-        $inputHash = pluscities_block_input_hash($facts, $editableClientFacts, $context);
+        $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];
         if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
@@ -1652,8 +1795,11 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         // Full block rows, not just a count — the same read now also drives
         // the Researched dot's real per-page status (pluscities_page_
         // research_status()), so this is one query doing both jobs instead
-        // of two separate reads of the same table.
-        $blocksStmt = $db->prepare('SELECT block_type, locked, fact_ids FROM blocks WHERE page_id = ?');
+        // of two separate reads of the same table. classification/input_hash
+        // added 2026-12-23 alongside that check's redefinition to a hash
+        // comparison — a column this function reads but the original
+        // fact_ids-based version never needed, so the query predated it.
+        $blocksStmt = $db->prepare('SELECT block_type, classification, locked, fact_ids, input_hash FROM blocks WHERE page_id = ?');
         $blocksStmt->execute([$page['page_id']]);
         $pageBlocks = $blocksStmt->fetchAll(PDO::FETCH_ASSOC);
         $written = count($pageBlocks) > 0;
@@ -1757,7 +1903,7 @@ function pluscities_active_jobs_for_client(string $client_id): array
     if ($bulkRun) {
         $jobs[] = [
             'type' => 'bulk', 'run_id' => $bulkRun['run_id'], 'label' => 'Building pages',
-            'progress_url' => 'pluscities_bulk_progress.php?client_id=' . urlencode($client_id) . '&run_id=' . urlencode($bulkRun['run_id']),
+            'progress_url' => 'pluscities_job_progress.php?type=bulk&client_id=' . urlencode($client_id) . '&run_id=' . urlencode($bulkRun['run_id']),
         ];
     }
 
@@ -1765,7 +1911,19 @@ function pluscities_active_jobs_for_client(string $client_id): array
     if ($researchRun) {
         $jobs[] = [
             'type' => 'research', 'run_id' => $researchRun['run_id'], 'label' => 'Researching cities',
-            'progress_url' => 'pluscities_research_progress.php?client_id=' . urlencode($client_id) . '&run_id=' . urlencode($researchRun['run_id']),
+            'progress_url' => 'pluscities_job_progress.php?type=research&client_id=' . urlencode($client_id) . '&run_id=' . urlencode($researchRun['run_id']),
+        ];
+    }
+
+    // Same modular job-progress screen as the other two (2026-12-23) — see
+    // pluscities_bulk_action_launch()'s own doc comment for why this job
+    // type exists at all (a real Cloudflare-timeout production incident).
+    $bulkActionRun = ms_active_run(rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/bulk_action/runs');
+    if ($bulkActionRun) {
+        $label = ($bulkActionRun['action'] ?? '') === 'validate' ? 'Validating pages' : 'Regenerating blocks';
+        $jobs[] = [
+            'type' => 'bulk_action', 'run_id' => $bulkActionRun['run_id'], 'label' => $label,
+            'progress_url' => 'pluscities_job_progress.php?type=bulk_action&client_id=' . urlencode($client_id) . '&run_id=' . urlencode($bulkActionRun['run_id']),
         ];
     }
 
@@ -1854,45 +2012,91 @@ function pluscities_block_input_hash(array $facts, array $clientFacts, array $co
  * block pool a while back) showed as "Researched" even though nothing on
  * the page actually benefited.
  *
- * Checks only this page's own UNLOCKED blocks (a locked block was
- * deliberately hand-edited — not this check's business) against each
- * block's real research topic (pluscities_block_research_topic()) and
- * compares what it actually cited ($fact_ids, already stored) to what's
- * currently active for that topic+city. A fact that's since expired simply
- * falls out of the active set, so an expired citation is caught by the same
- * comparison — no separate expiry check needed.
+ * Redefined the same day, hours later: the original version compared what a
+ * block actually CITED ($fact_ids) against what's currently active for its
+ * topic — which meant the dot's answer depended on the AI's phrasing choice
+ * on a given generation (whether it happened to work a fact into the
+ * sentence), not on whether the content was actually produced from current
+ * research. A block regenerated with up-to-date facts that simply chose not
+ * to mention one of them showed as "stale" (red) even though nothing was
+ * wrong — confirmed live on 3 of Septic Partners LLC's pages, and flagged
+ * directly: "red means bad" to anyone looking at it, so a check that goes
+ * red over a legitimate editorial choice is actively misleading, not just
+ * imprecise. Now compares pluscities_block_current_input_hash() (the SAME
+ * computation pluscities_regenerate_block() uses to decide whether to skip)
+ * against the block's stored input_hash — deterministic: either this
+ * block's content was generated knowing about today's research, or it
+ * wasn't, independent of what the model chose to write.
  *
- * - 'none'    — no block on this page has ever had a usable research topic
- *               citation (nothing to act on; may just mean no source was
- *               ever findable for this city).
- * - 'stale'   — at least one unlocked block's topic has an active fact card
- *               right now that isn't among what that block actually cited —
- *               real, actionable: Regenerate would pick it up.
- * - 'current' — every unlocked block that uses research is already citing
- *               everything currently active for its topic.
+ * Checks only this page's own UNLOCKED blocks (a locked block was
+ * deliberately hand-edited — not this check's business).
+ *
+ * - 'none'    — no block on this page has a research dimension with
+ *               anything currently active for it (nothing to act on; may
+ *               just mean no source was ever findable for this city/niche).
+ * - 'stale'   — at least one unlocked block's current hash no longer
+ *               matches what's stored — real, actionable: Regenerate would
+ *               pick it up.
+ * - 'current' — every unlocked block with a research dimension was already
+ *               generated from exactly today's research.
  *
  * @return array{status:string, stale_topics:array<string>}
  */
 function pluscities_page_research_status(array $page, array $blocks): array
 {
+    static $clientCache = [];
+    $clientId = $page['client_id'];
+    if (!isset($clientCache[$clientId])) {
+        $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $clientId . '.json'), true) ?: [];
+        $clientCache[$clientId] = [
+            'client' => $client,
+            'niche'  => pluscities_niche_resolved($client['niche_id'] ?? '') ?: [],
+        ];
+    }
+    $client = $clientCache[$clientId]['client'];
+    $niche  = $clientCache[$clientId]['niche'];
+
+    // Exactly pluscities_regenerate_block()'s own context-building, field for
+    // field — $context feeds a hash comparison, so even a well-intentioned
+    // approximation here (e.g. reusing $serviceLabel for primary_keyword)
+    // silently never matches the real stored hash and reads every block as
+    // stale. Confirmed live: that exact mistake briefly made every page on
+    // the fleet show red.
+    $serviceLabel = $page['service_key'];
+    $primaryKeyword = $page['service_key'];
+    $secondaryKeywords = [];
+    foreach ($niche['services'] ?? [] as $svc) {
+        if (($svc['slug'] ?? '') === $page['service_key']) {
+            $serviceLabel = $svc['label'];
+            $primaryKeyword = trim((string) ($svc['primary_keyword'] ?? '')) ?: $svc['slug'];
+            $secondaryKeywords = $svc['secondary_keywords'] ?? [];
+            break;
+        }
+    }
+    $context = [
+        'city_label' => pluscities_city_label($page['city_id']),
+        'service_label' => $serviceLabel,
+        'business_name' => $client['identity']['business_name'] ?? '',
+        'primary_keyword' => $primaryKeyword,
+        'secondary_keywords' => $secondaryKeywords,
+    ];
+    $clientFacts = pluscities_client_facts_for_writer($client);
+
     $everHadTopic = false;
     $staleTopics = [];
 
     foreach ($blocks as $block) {
         if (!empty($block['locked'])) continue;
-        $topic = pluscities_block_research_topic((string) $block['block_type']);
-        if ($topic === null) continue;
+        $block['city_id'] = $page['city_id'];
+        $block['service_key'] = $page['service_key'];
+        $current = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts);
+        if ($current['hash'] === null || !$current['has_facts']) continue; // no research dimension, or nothing researched yet — not this check's concern
 
-        $active = pluscities_fact_card_get_active('city', $page['city_id'], $topic);
-        if (!$active) continue; // nothing usable for this topic at all — not this check's concern
         $everHadTopic = true;
-
-        $cited = array_flip((array) (json_decode($block['fact_ids'] ?? '[]', true) ?: []));
-        $hasUncited = false;
-        foreach ($active as $fact) {
-            if (!isset($cited[$fact['id']])) { $hasUncited = true; break; }
+        if ($current['hash'] !== ($block['input_hash'] ?? '')) {
+            $topic = pluscities_block_research_topic((string) $block['block_type']) ?? (string) $block['block_type'];
+            if (!in_array($topic, $staleTopics, true)) $staleTopics[] = $topic;
         }
-        if ($hasUncited && !in_array($topic, $staleTopics, true)) $staleTopics[] = $topic;
     }
 
     if ($staleTopics) return ['status' => 'stale', 'stale_topics' => $staleTopics];
