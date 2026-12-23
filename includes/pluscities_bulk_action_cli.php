@@ -70,8 +70,9 @@ $writeStatus = function (string $state, array $results) use ($statusFile, $runId
         'total'       => $total,
         'done'        => $done,
         'ok'          => $ok,
+        'partial'     => count(array_filter($results, fn($r) => $r['status'] === 'partial')),
         'failed'      => count(array_filter($results, fn($r) => $r['status'] === 'failed')),
-        'results'     => $results,   // [{page_id, status: ok|failed, msg}]
+        'results'     => $results,   // [{page_id, status: ok|partial|failed, msg}]
     ];
     $tmp = $statusFile . '.tmp.' . getmypid();
     if (file_put_contents($tmp, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false) {
@@ -111,7 +112,17 @@ foreach ($pageIds as $pageId) {
         $msg = $okBlocks . ' block(s) regenerated';
         if ($skippedBlocks) $msg .= ', ' . $skippedBlocks . ' unchanged (skipped)';
         if ($failedBlocks) $msg .= ', ' . count($failedBlocks) . ' failed';
-        $results[] = ['page_id' => $pageId, 'status' => $failedBlocks ? 'failed' : 'ok', 'msg' => $msg . '.'];
+        // 'partial', not a blanket 'failed' — added 2026-12-23 after a real
+        // run showed every single page in a 12-page job marked red because
+        // ONE block out of 16-18 had an issue (first the client-supplied
+        // false-positive, now visible as genuine occasional transient
+        // errors like a SQLite lock collision). 'failed' is reserved for
+        // "nothing on this page worked at all" — the actual signal worth
+        // alarming on; a handful of blocks out of many is the real content
+        // state to look at per-block, not a reason to paint the whole page
+        // red.
+        $pageStatus = !$failedBlocks ? 'ok' : (($okBlocks || $skippedBlocks) ? 'partial' : 'failed');
+        $results[] = ['page_id' => $pageId, 'status' => $pageStatus, 'msg' => $msg . '.'];
     }
   } catch (\Throwable $e) {
       // Same reasoning as pluscities_bulk_pages_cli.php's matching catch,

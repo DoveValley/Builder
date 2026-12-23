@@ -92,6 +92,7 @@ lpc_admin_open('pluscities_pages', $title);
 .pc-bulk-row:last-child{border-bottom:none;}
 .pc-bulk-pill{font-size:.68rem;font-weight:700;text-transform:uppercase;padding:2px 8px;border-radius:10px;}
 .pc-bulk-pill-ok{background:#dcfce7;color:#166534;}
+.pc-bulk-pill-partial{background:#fef3c7;color:#92400e;}
 .pc-bulk-pill-failed{background:#fee2e2;color:#991b1b;}
 </style>
 
@@ -154,14 +155,14 @@ lpc_admin_open('pluscities_pages', $title);
         var label = {
             queued: 'Queued…',
             running: verbIng + ' ' + s.done + ' of ' + s.total + ' ' + cfg.noun + '…',
-            done: 'Done — ' + s.ok + ' of ' + s.total + ' ' + cfg.noun + ' ' + doneWord + '.',
-            failed: 'Finished with errors — ' + s.ok + ' of ' + s.total + ' ' + cfg.noun + ' fully ' + doneWord + ', ' + s.failed + ' had issues.',
+            done: 'Done — ' + s.ok + ' of ' + s.total + ' ' + cfg.noun + ' fully ' + doneWord + (s.partial ? ', ' + s.partial + ' partially (a block or two needs another look)' : '') + '.',
+            failed: 'Finished with errors — ' + s.ok + ' of ' + s.total + ' ' + cfg.noun + ' fully ' + doneWord + (s.partial ? ', ' + s.partial + ' partially' : '') + ', ' + s.failed + ' had a real problem.',
             stale: 'The background job stopped unexpectedly (' + s.done + ' of ' + s.total + ' completed before it died). ' + cfg.staleHint,
             pending: 'Starting…'
         }[s.state] || s.state;
         stateEl.textContent = label;
         resultsEl.innerHTML = (s.results || []).map(function(r) {
-            var pillClass = r.status === 'ok' ? 'pc-bulk-pill-ok' : 'pc-bulk-pill-failed';
+            var pillClass = r.status === 'ok' ? 'pc-bulk-pill-ok' : (r.status === 'partial' ? 'pc-bulk-pill-partial' : 'pc-bulk-pill-failed');
             var text = cfg.rowText(r);
             return '<div class="pc-bulk-row"><span>' + text.replace(/</g, '&lt;') + '</span>'
                  + '<span class="pc-bulk-pill ' + pillClass + '">' + r.status + '</span></div>';
