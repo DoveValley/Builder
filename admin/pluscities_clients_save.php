@@ -70,6 +70,28 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
 $actor  = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
 $action = $_POST['action'] ?? '';
 
+/**
+ * Shared "Agency Admin+ making a business decision about one of their own
+ * clients" guard — role check, ownership check, load — identical across
+ * toggle_client_approval/cancel/reactivate below. Factored out 2026-12-23
+ * (found during a review of this file); never returns on failure, same
+ * redirect+message every other check here uses.
+ */
+function pc_require_agency_admin_client(string $clientId): array
+{
+    if (!in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)) {
+        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
+    }
+    if (!pluscities_actor_can_access_client($clientId)) {
+        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
+    }
+    $client = pluscities_client_load($clientId);
+    if (!$client) {
+        header('Location: pluscities_clients.php?msg=error:Client+not+found'); exit;
+    }
+    return $client;
+}
+
 if ($action === 'create') {
     // Stashed so the wizard can repopulate Step 1/2's plain fields if any
     // check below rejects the submission — cleared the moment the client
@@ -321,17 +343,8 @@ if ($action === 'toggle_client_approval') {
     // agency-level settings (editor_can_publish) living one role up from
     // Editor. pluscities_actor_can_access_client() still applies underneath,
     // so an Agency Admin can only flip this for their own agency's clients.
-    if (!in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)) {
-        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
-    }
     $clientId = trim((string) ($_POST['client_id'] ?? ''));
-    if (!pluscities_actor_can_access_client($clientId)) {
-        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
-    }
-    $client = pluscities_client_load($clientId);
-    if (!$client) {
-        header('Location: pluscities_clients.php?msg=error:Client+not+found'); exit;
-    }
+    $client = pc_require_agency_admin_client($clientId);
     $client['requires_client_approval'] = empty($client['requires_client_approval']);
     pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
     pluscities_log_event($actor, 'toggle_client_approval', 'client:' . $clientId, $client['requires_client_approval'] ? 'on' : 'off');
@@ -344,17 +357,8 @@ if ($action === 'cancel' || $action === 'reactivate') {
     // Agency Admin territory, same as toggle_client_approval — a real
     // business decision about an agency's own client relationship, not
     // something an Agency Editor should be able to trigger.
-    if (!in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)) {
-        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
-    }
     $clientId = trim((string) ($_POST['client_id'] ?? ''));
-    if (!pluscities_actor_can_access_client($clientId)) {
-        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
-    }
-    $client = pluscities_client_load($clientId);
-    if (!$client) {
-        header('Location: pluscities_clients.php?msg=error:Client+not+found'); exit;
-    }
+    $client = pc_require_agency_admin_client($clientId);
     if ($action === 'cancel') {
         $client['status'] = 'canceled';
         $client['canceled_at'] = gmdate('c');

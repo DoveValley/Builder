@@ -140,6 +140,14 @@ function infra_http_multi(array $jobs, int $concurrency): array
             $body = is_string($opts['body']) ? $opts['body'] : json_encode($opts['body']);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         }
+        // Optional — same 'host:port:ip' shape CURLOPT_RESOLVE itself takes.
+        // Added 2026-12-23 for infra_sites_check_concurrent(), which pins DNS
+        // to a fixed external resolver the exact same way infra_site_check()
+        // already does for a single domain (see that function's own
+        // infra_dns_resolve_external() comment for the real incident this
+        // guards against) — silently skipping it here would have quietly
+        // reintroduced that bug for every caller that needs it.
+        if (!empty($opts['resolve'])) curl_setopt($ch, CURLOPT_RESOLVE, $opts['resolve']);
         return $ch;
     };
 

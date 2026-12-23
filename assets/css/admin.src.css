@@ -712,3 +712,63 @@ summary.block-card-header::-webkit-details-marker { display: none; }
 .fa-warn       { color:#b45309; }
 .fa-row-dim    { color:#cbd5e1; }
 .fa-sum        { cursor:pointer; font-size:.8rem; color:#64748b; }
+
+/* ── PlusCities: Clients screen (admin/pluscities_clients.php) ───────────────
+ * Moved out of that file's own inline <style> 2026-12-23 — same cached-
+ * stylesheet reasoning as the fleet-audit block above. NOTE: .pc-card,
+ * .pc-row, .pc-form-row, .pc-section-label, .pc-client-name, and
+ * .pc-site-badge below are a shared "PlusCities admin" design-system vocab
+ * copy-pasted inline into ~16 other admin/pluscities_*.php screens too (not
+ * just this one) — found during this review but left alone here, since
+ * reconciling 16 files' copies into one real shared definition is a bigger,
+ * separate pass, not something to fold into fixing this one page. */
+.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
+.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+.pc-form-row .fg{flex:1;min-width:180px;}
+.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
+.pc-form-row input,.pc-form-row select{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
+.pc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--pc-line,#e2e8f2);}
+.pc-row:last-child{border-bottom:none;}
+.pc-section-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--pc-muted,#52607a);margin:18px 0 2px;}
+.pc-site-badge{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;}
+.pc-site-badge-live{background:#dcfce7;color:#166534;}
+.pc-site-badge-warn{background:#fef3c7;color:#92400e;}
+.pc-site-badge-down{background:#fee2e2;color:#991b1b;}
+.pc-client-name{font-weight:700;color:var(--pc-ink,#1c2b45);text-decoration:none;font-size:.95rem;}
+.pc-client-name:hover{color:var(--pc-lime-ink,#3d6b0e);text-decoration:underline;}
+.pc-steps{display:flex;gap:4px;margin-bottom:18px;flex-wrap:wrap;}
+.pc-step-pill{flex:1;min-width:120px;text-align:center;padding:8px 6px;border-radius:8px;font-size:.76rem;font-weight:700;color:var(--pc-muted,#52607a);background:var(--pc-mist,#f4f7fb);border:1px solid var(--pc-line,#e2e8f2);}
+.pc-step-pill.is-active{background:var(--pc-lime,#c8f55a);color:var(--pc-navy,#0b1b33);border-color:var(--pc-lime,#c8f55a);}
+.pc-step-pill.is-done{background:#fff;border-color:var(--pc-lime-ink,#3d6b0e);color:var(--pc-lime-ink,#3d6b0e);}
+.pc-step-panel{display:none;}
+.pc-step-panel.is-active{display:block;}
+.pc-step-nav{display:flex;justify-content:space-between;margin-top:18px;flex-basis:100%;}
+.pc-review-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--pc-line,#e2e8f2);font-size:.85rem;}
+.pc-review-row:last-child{border-bottom:none;}
+.pc-review-row span:first-child{color:var(--pc-muted,#52607a);}
+.pc-review-row span:last-child{font-weight:600;text-align:right;}
+.pc-review-expandable{padding:0;display:block;}
+.pc-review-expandable summary{display:flex;justify-content:space-between;padding:8px 0;cursor:pointer;list-style:none;}
+.pc-review-expandable summary::-webkit-details-marker{display:none;}
+.pc-review-expandable summary span:first-child{color:var(--pc-muted,#52607a);}
+.pc-review-expandable summary span:last-child{font-weight:600;}
+.pc-review-expandable[open] summary span:last-child{color:var(--pc-lime-ink,#3d6b0e);}
+.pc-review-expand-list{padding:2px 0 10px 12px;font-size:.84rem;color:#334155;}
+.pc-review-expand-list div{padding:2px 0;}
+.pc-city-dropdown{position:absolute;z-index:20;left:0;right:0;top:100%;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.08);max-height:220px;overflow-y:auto;display:none;}
+.pc-city-dropdown.is-open{display:block;}
+.pc-city-dropdown-row{padding:7px 10px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #f1f5f9;}
+.pc-city-dropdown-row:last-child{border-bottom:none;}
+.pc-city-dropdown-row:hover{background:var(--pc-mist,#f4f7fb);}
+.pc-city-dropdown-row small{color:var(--pc-muted,#52607a);}
+.pc-near-row{display:block;padding:4px 0;font-size:.82rem;}
+.pc-near-row small{color:var(--pc-muted,#52607a);}
+.pc-selected-chip{display:inline-flex;align-items:center;gap:6px;background:#eef2f7;border-radius:999px;padding:4px 6px 4px 12px;font-size:.82rem;margin:0 6px 6px 0;}
+.pc-selected-chip button{border:none;background:#d1d9e6;color:#334155;border-radius:50%;width:18px;height:18px;line-height:1;cursor:pointer;font-size:.74rem;}
+#pc-combo-grid-table{border-collapse:collapse;}
+#pc-combo-grid-table th,#pc-combo-grid-table td{border:1px solid var(--pc-line,#e2e8f2);padding:6px 10px;font-size:.82rem;text-align:center;}
+#pc-combo-grid-table th{background:#f8fafc;font-weight:600;}
+#pc-combo-grid-table td.pc-combo-city{text-align:left;font-weight:600;white-space:nowrap;}
+#pc-combo-grid-table input[type=checkbox]{accent-color:#16a34a;}
+#pc-combo-grid-table .pc-combo-tier{font-weight:400;font-size:.76rem;color:var(--pc-muted,#52607a);}
+#pc-combo-grid-table td.pc-combo-overridden{background:#fff7ed;}
