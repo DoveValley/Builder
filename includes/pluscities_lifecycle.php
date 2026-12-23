@@ -909,7 +909,15 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     $block = $st->fetch(PDO::FETCH_ASSOC);
     if (!$block) return ['ok' => false, 'msg' => 'Block not found.'];
     if ((int) $block['locked'] === 1) return ['ok' => false, 'msg' => 'This block is locked — unlock it first.'];
-    if ($block['classification'] === 'client-supplied') return ['ok' => false, 'msg' => 'Nothing to regenerate — this block is the client\'s own content.'];
+    // ok => true, not false — this isn't an error, it's the correct outcome
+    // for this block type (reviews_from_city/service_gallery read live data,
+    // never AI-written). Confirmed live 2026-12-23: a bulk regenerate across
+    // every unlocked block counted this as a real "failed" block on every
+    // single page that has one, with no way to tell it apart from a genuine
+    // problem. 'skipped' in the message (not just 'nothing to regenerate')
+    // so the same str_contains() check every caller already uses to detect
+    // a no-op treats this the same way as an unchanged cache-skip.
+    if ($block['classification'] === 'client-supplied') return ['ok' => true, 'msg' => 'Nothing to regenerate — this block is the client\'s own content (skipped).'];
 
     $client  = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $block['client_id'] . '.json'), true) ?: [];
     $niche   = pluscities_niche_resolved($client['niche_id'] ?? '') ?: [];
