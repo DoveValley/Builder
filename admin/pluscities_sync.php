@@ -199,10 +199,7 @@ if ($action === 'page') {
     }
 
     $businessName = $client['identity']['business_name'] ?? '';
-    $serviceLabel = $page['service_key'];
-    foreach (($niche['services'] ?? []) as $svc) {
-        if ($svc['slug'] === $page['service_key']) { $serviceLabel = $svc['label']; break; }
-    }
+    $serviceLabel = pluscities_service_label($niche, $page['service_key']);
     // Real "Frisco, TX" label — city_id is an internal slug, never shown to
     // anyone (spec Section 5's Title/H1/schema all need the real name).
     $cityLabel = pluscities_city_label($page['city_id']);
@@ -215,28 +212,40 @@ if ($action === 'page') {
     $schema = pluscities_assemble_schema($page, $client, $niche, $blocks, $page['slug']);
     $breadcrumbHtml = pluscities_breadcrumb_nav_html($page, $client, $cityLabel, $serviceLabel);
 
+    // A non-empty per-page override (admin/pluscities_page.php's SEO fields,
+    // added 2026-11-26) always wins; blank falls back to the same
+    // auto-generated template every page used before this — never store the
+    // template text itself, so a future copy tweak still reaches every page
+    // that never overrode it.
+    $seoTitle = trim((string) ($page['seo_title'] ?? '')) !== ''
+        ? $page['seo_title']
+        : pluscities_default_seo_title($serviceLabel, $cityLabel, $businessName);
+    $seoDescription = trim((string) ($page['seo_description'] ?? '')) !== ''
+        ? $page['seo_description']
+        : pluscities_default_meta_description($serviceLabel, $cityLabel, $businessName);
+    // Built here, not on the plugin side — the client's own domain is
+    // already known server-side (same source BreadcrumbList's absolute
+    // URLs already use), and per Section 9 the plugin only places what it's
+    // given rather than deriving URLs itself.
+    $canonical = 'https://' . $client['domain'] . $page['slug'];
+
+    // og:image — the same hero photo the page itself leads with (client's
+    // own upload > client's branded niche default > plain niche default),
+    // so a social share shows the same photo a visitor sees on the page,
+    // never a different/invented one. No resolvable photo just omits the
+    // image tags (pluscities_assemble_seo_head()'s job) rather than
+    // pointing at a guessed/broken URL.
+    $ogImage = null;
+    if ($page['service_key']) {
+        $ogImagePath = pluscities_resolve_service_image_url($client, $niche, $page['service_key'])
+            ?: pluscities_resolve_image_url($client, $niche, 'hero');
+        if ($ogImagePath) $ogImage = PLUSCITIES_PUBLIC_BASE . $ogImagePath;
+    }
+
     echo json_encode([
         'html'  => $breadcrumbHtml . $html,
         'style' => $style,
-        'head'  => [
-            // A non-empty per-page override (admin/pluscities_page.php's SEO
-            // fields, added 2026-11-26) always wins; blank falls back to the
-            // same auto-generated template every page used before this —
-            // never store the template text itself, so a future copy tweak
-            // to the template still reaches every page that never overrode it.
-            'title'            => trim((string) ($page['seo_title'] ?? '')) !== ''
-                ? $page['seo_title']
-                : $serviceLabel . ' in ' . $cityLabel . ' | ' . $businessName,
-            'meta_description' => trim((string) ($page['seo_description'] ?? '')) !== ''
-                ? $page['seo_description']
-                : 'Professional ' . $serviceLabel . ' in ' . $cityLabel . ' from ' . $businessName . '.',
-            'schema'           => $schema,
-            // Built here, not on the plugin side — the client's own domain is
-            // already known server-side (same source BreadcrumbList's absolute
-            // URLs already use), and per Section 9 the plugin only places what
-            // it's given rather than deriving URLs itself.
-            'canonical'        => 'https://' . $client['domain'] . $page['slug'],
-        ],
+        'head'  => pluscities_assemble_seo_head($seoTitle, $seoDescription, $canonical, $schema, $ogImage, $businessName),
     ]);
     exit;
 }
@@ -284,12 +293,14 @@ if ($action === 'hub') {
         // the old system; the plugin's own theme header supplies site chrome.
         'html'  => pluscities_render_hub_blocks($client, $niche),
         'style' => $style,
-        'head'  => [
-            'title'            => 'Service Areas | ' . $businessName,
-            'meta_description' => $businessName . ' serves the following areas.',
-            'schema'           => [],
-            'canonical'        => 'https://' . $client['domain'] . $basePath,
-        ],
+        'head'  => pluscities_assemble_seo_head(
+            'Service Areas | ' . $businessName,
+            $businessName . ' serves the following areas.',
+            'https://' . $client['domain'] . $basePath,
+            [],
+            null, // no single representative photo for a hub listing every city
+            $businessName
+        ),
     ]);
     exit;
 }

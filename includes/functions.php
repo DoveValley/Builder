@@ -48,6 +48,7 @@ require_once __DIR__ . '/pluscities_validator.php';
 require_once __DIR__ . '/pluscities_lifecycle.php';
 require_once __DIR__ . '/pluscities_users.php';
 require_once __DIR__ . '/pluscities_schema.php';
+require_once __DIR__ . '/pluscities_seo_head.php';
 require_once __DIR__ . '/pluscities_block_catalog.php';
 require_once __DIR__ . '/google_search_console.php';
 require_once __DIR__ . '/seo-editor.php';

@@ -108,17 +108,19 @@ textarea.pc-edit{width:100%;min-height:70px;margin-top:8px;padding:8px;border:1p
     $revStmt->execute([$pageId]);
     $revisions = $revStmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // Same formula admin/pluscities_sync.php falls back to when no override
-    // is set — shown as placeholder text so the editor sees exactly what a
-    // visitor/Google gets today, not a blank field with no context.
-    $pcServiceLabel = $page['service_key'];
-    foreach (($pcNiche['services'] ?? []) as $svc) {
-        if ($svc['slug'] === $page['service_key']) { $pcServiceLabel = $svc['label']; break; }
-    }
+    // Same functions admin/pluscities_sync.php falls back to when no override
+    // is set (includes/pluscities_seo_head.php) — shown as placeholder text
+    // so the editor sees exactly what a visitor/Google gets today, not a
+    // blank field with no context. Until 2026-12-23 this was its own
+    // separately-typed-out copy of the template, caught while rewording the
+    // real default elsewhere — this screen would have kept showing the old
+    // "Professional ..." wording as the placeholder forever, silently
+    // wrong, had it not shared the same function.
+    $pcServiceLabel = pluscities_service_label($pcNiche, $page['service_key']);
     $pcCityLabel = pluscities_city_label($page['city_id']);
     $pcBusinessName = $pcClient['identity']['business_name'] ?? '';
-    $pcDefaultTitle = $pcServiceLabel . ' in ' . $pcCityLabel . ' | ' . $pcBusinessName;
-    $pcDefaultDesc  = 'Professional ' . $pcServiceLabel . ' in ' . $pcCityLabel . ' from ' . $pcBusinessName . '.';
+    $pcDefaultTitle = pluscities_default_seo_title($pcServiceLabel, $pcCityLabel, $pcBusinessName);
+    $pcDefaultDesc  = pluscities_default_meta_description($pcServiceLabel, $pcCityLabel, $pcBusinessName);
     pluscities_client_subtabs($page['client_id'], 'pages');
 ?>
 <div class="pc-card">

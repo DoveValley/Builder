@@ -2,7 +2,10 @@
 /**
  * Plugin Name: PlusCities Delivery
  * Description: Fetches, caches, and places PlusCities-generated pages inside this site's own theme. Does no rendering of its own — see docs/PLUSCITIES_FEATURE_SPEC.md Section 9 ("thin plugin, server renders").
- * Version: 0.3.2 (page content no longer expires on a timer — a quiet client
+ * Version: 0.3.3 (places Open Graph + Twitter Card meta tags the server now
+ * sends — previously absent sitewide, so a social share showed a blank or
+ * generic preview on every client's page — 2026-12-23; 0.3.2 page content no
+ * longer expires on a timer — a quiet client
  * with no admin edit in 24h+ had every one of its pages silently 404 even
  * though they were still live, because the url->page_id mapping never
  * expired but the content behind it did; cancellation already has its own
@@ -33,7 +36,7 @@ if (!defined('ABSPATH')) exit;
 // Kept in sync with the "Version:" header above by hand — a real constant so
 // the health check-in below can report it, rather than parsing our own
 // docblock at runtime.
-const PLUSCITIES_DELIVERY_VERSION = '0.3.2';
+const PLUSCITIES_DELIVERY_VERSION = '0.3.3';
 
 // A real option, not a hardcoded constant — this plugin now runs on more than
 // one install (the local test-wordpress site AND a real remote client site),
@@ -530,6 +533,26 @@ function pluscities_delivery_output_page($page) {
         }
         if (!empty($page['head']['canonical'])) {
             echo '<link rel="canonical" href="' . esc_url($page['head']['canonical']) . '">' . "\n";
+        }
+        // Open Graph + Twitter Card, added 2026-12-23 — previously absent
+        // sitewide (social shares showed blank/generic previews). Thin
+        // placement only, same rule as everything else here: the server
+        // (admin/pluscities_sync.php, via pluscities_assemble_seo_head())
+        // already decided which tags exist and what they say; a key that's
+        // absent (e.g. og_image when no photo resolved) is just skipped.
+        $ogProps = ['og_title' => 'og:title', 'og_description' => 'og:description', 'og_url' => 'og:url',
+            'og_type' => 'og:type', 'og_site_name' => 'og:site_name', 'og_image' => 'og:image'];
+        foreach ($ogProps as $key => $property) {
+            if (!empty($page['head'][$key])) {
+                echo '<meta property="' . esc_attr($property) . '" content="' . esc_attr($page['head'][$key]) . '">' . "\n";
+            }
+        }
+        $twitterNames = ['twitter_card' => 'twitter:card', 'twitter_title' => 'twitter:title',
+            'twitter_description' => 'twitter:description', 'twitter_image' => 'twitter:image'];
+        foreach ($twitterNames as $key => $name) {
+            if (!empty($page['head'][$key])) {
+                echo '<meta name="' . esc_attr($name) . '" content="' . esc_attr($page['head'][$key]) . '">' . "\n";
+            }
         }
         if (!empty($page['style'])) echo $page['style'] . "\n";
         // Schema arrived already-assembled from the server (spec Section 5) —

@@ -1424,6 +1424,22 @@ function pluscities_page_style_css(array $client): string
 }
 
 /**
+ * Real "Septic Tank Pumping" style label for a service slug — never shows
+ * the raw slug when the niche has a readable one on file. Was duplicated as
+ * the same 4-line lookup in admin/pluscities_sync.php and this file's own
+ * photo helper below; factored out once both needed it a third time (hero's
+ * own image alt, 2026-12-23 SEO pass).
+ */
+function pluscities_service_label(?array $niche, ?string $service_key): string
+{
+    if (!$service_key) return '';
+    foreach (($niche['services'] ?? []) as $svc) {
+        if (($svc['slug'] ?? '') === $service_key) return (string) ($svc['label'] ?: $service_key);
+    }
+    return $service_key;
+}
+
+/**
  * Resolves this block's own photo (if one exists for this block_type +
  * service) into a ready-to-use <div> — same priority chain Hero uses
  * (client upload > client's AI-branded version > niche's per-service
@@ -1462,10 +1478,7 @@ function pluscities_render_block_photo_html(?array $client, ?array $niche, strin
     // real service label (already in scope via $niche), not a generic
     // placeholder — different phrasing per block_type since "a photo of X"
     // and "a diagram of how X works" are different claims about the image.
-    $serviceLabel = $service_key;
-    foreach (($niche['services'] ?? []) as $svc) {
-        if (($svc['slug'] ?? '') === $service_key) { $serviceLabel = $svc['label'] ?: $service_key; break; }
-    }
+    $serviceLabel = pluscities_service_label($niche, $service_key);
     $altPhrases = [
         'hero'          => $serviceLabel,
         'overview'      => $serviceLabel . ' overview',
@@ -1603,6 +1616,11 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $photos = ($client && $service_key) ? ($client['company_photos_by_service'][$service_key] ?? []) : [];
         if (!$photos) return ''; // no real photos for this service — no empty shell block
         $shown = pluscities_select_top_by_id_hash($photos, (string) $city_id . '|' . (string) $service_key, 3);
+        // Falls back to the real service label, not a bare "Photo" — these
+        // are real company photos (trucks/team/work), so "Photo" described
+        // nothing Google or a screen reader could use; the label at least
+        // says what the work actually is.
+        $galleryAltFallback = pluscities_service_label($niche, $service_key) ?: 'Photo';
 
         $html = '<section class="lpc-gallery' . $altClass . '"><div class="lpc-band-inner"><h3>See Our Work</h3><div class="lpc-gallery-grid">';
         foreach ($shown as $photo) {
@@ -1611,7 +1629,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
             $caption = (string) ($photo['caption'] ?? '');
             $absUrl = str_starts_with($url, 'http') ? $url : PLUSCITIES_PUBLIC_BASE . $url;
             $html .= '<figure class="lpc-gallery-item">'
-                . '<img src="' . htmlspecialchars($absUrl) . '" alt="' . htmlspecialchars($caption !== '' ? $caption : 'Photo') . '" loading="lazy">'
+                . '<img src="' . htmlspecialchars($absUrl) . '" alt="' . htmlspecialchars($caption !== '' ? $caption : $galleryAltFallback) . '" loading="lazy">'
                 . ($caption !== '' ? '<figcaption>' . htmlspecialchars($caption) . '</figcaption>' : '')
                 . '</figure>';
         }
@@ -1800,8 +1818,13 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         if ($heroImg) {
             $heroSrcset = pluscities_service_photo_srcset($heroImg);
             $heroSrcsetAttr = $heroSrcset['srcset'] ? ' srcset="' . htmlspecialchars($heroSrcset['srcset']) . '" sizes="' . htmlspecialchars($heroSrcset['sizes']) . '"' : '';
+            // Describes the photo itself, not a repeat of the H1 next to it —
+            // the two said different things even before this fix (the H1 is
+            // the page's whole AI-written heading; this is just "what's the
+            // picture of"), but the alt text used to paste the H1 in verbatim.
+            $heroAlt = pluscities_service_label($niche, $service_key) ?: $heading;
             $html .= '<div class="lpc-hero-media"><img class="lpc-hero-photo" src="'
-                . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $heroImg) . '"' . $heroSrcsetAttr . ' alt="' . $heading . '"></div>';
+                . htmlspecialchars(PLUSCITIES_PUBLIC_BASE . $heroImg) . '"' . $heroSrcsetAttr . ' alt="' . htmlspecialchars($heroAlt) . '"></div>';
         }
         return $html . '</div></section>';
     }
