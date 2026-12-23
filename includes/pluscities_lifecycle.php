@@ -806,14 +806,6 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
         'primary_keyword' => $primaryKeyword,
         'secondary_keywords' => $secondaryKeywords,
     ];
-    // Which driver (if any) produced this block type, per the platform-wide
-    // map (not a per-service list — that per-service override was retired
-    // 2026-12-05, see docs/pluscities-block-library-redesign.md step 4).
-    // Still needed below for the fact-topic lookup fix: a block type whose
-    // real research topic differs from its own name (e.g. seasonal_guide's
-    // real topic is "seasons", hoa_rules' is "hoa"). A block type with no
-    // driver-library mapping simply gets null here.
-    $driverKeyForBlock = pluscities_driver_block_type_index()[$block['block_type']] ?? null;
     // A per-service "angle" content-writing hint used to be set here, sourced
     // from the retired driver system's authored angles (docs/pluscities-
     // niche-to-page-architecture.md) — removed 2026-12-05 along with it.
@@ -836,7 +828,7 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     }
 
     if ($block['block_type'] === 'faq') {
-        $facts    = pluscities_fact_card_get_active('city', $block['city_id'], 'permits');
+        $facts    = pluscities_fact_card_get_active('city', $block['city_id'], pluscities_block_research_topic('faq'));
         $realData = pluscities_faq_real_data_facts($block['city_id'], $client['niche_id'] ?? '');
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
@@ -898,9 +890,7 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     // generalized from the driver library rather than a hand-maintained
     // override map (the exact anti-pattern already fixed once in
     // pluscities_niche_resolved() — no reason to reintroduce it here).
-    $driverRow = $driverKeyForBlock !== null ? (pluscities_driver_library()[$driverKeyForBlock] ?? null) : null;
-    $factTopic = ($driverRow !== null && $driverRow['source']['type'] === 'research')
-        ? $driverRow['source']['topic'] : $block['block_type'];
+    $factTopic = pluscities_block_research_topic($block['block_type']) ?? $block['block_type'];
     if (isset($itemsInstructions[$block['block_type']])) {
         $facts  = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
@@ -1636,33 +1626,20 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
     $st->execute(array_keys($clients));
     $pages = $st->fetchAll(PDO::FETCH_ASSOC);
 
-    // Researched means a real, active fact card exists for that city — NOT
-    // "this city has any dataset at all" (see this function's own history:
-    // the old per-row definition used to OR the two together, which lit the
-    // dot green even when zero live-search topics had ever actually been
-    // researched for that city). One batched query, not one per row —
-    // research is city-scoped, so every page sharing a city shares the
-    // same answer.
-    $cityResearched = [];
-    $cityIds = array_values(array_unique(array_column($pages, 'city_id')));
-    if ($cityIds) {
-        $cityPlaceholders = implode(',', array_fill(0, count($cityIds), '?'));
-        $factStmt = $db->prepare("SELECT scope_key, COUNT(*) AS n FROM fact_cards WHERE scope = 'city' AND status = 'active' AND scope_key IN ($cityPlaceholders) GROUP BY scope_key");
-        $factStmt->execute($cityIds);
-        foreach ($factStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $cityResearched[$row['scope_key']] = (int) $row['n'] > 0;
-        }
-    }
-
     $rows = [];
     foreach ($pages as $page) {
         $client = $clients[$page['client_id']];
 
-        $blockCountStmt = $db->prepare('SELECT COUNT(*) FROM blocks WHERE page_id = ?');
-        $blockCountStmt->execute([$page['page_id']]);
-        $written = (int) $blockCountStmt->fetchColumn() > 0;
+        // Full block rows, not just a count — the same read now also drives
+        // the Researched dot's real per-page status (pluscities_page_
+        // research_status()), so this is one query doing both jobs instead
+        // of two separate reads of the same table.
+        $blocksStmt = $db->prepare('SELECT block_type, locked, fact_ids FROM blocks WHERE page_id = ?');
+        $blocksStmt->execute([$page['page_id']]);
+        $pageBlocks = $blocksStmt->fetchAll(PDO::FETCH_ASSOC);
+        $written = count($pageBlocks) > 0;
 
-        $researched = $cityResearched[$page['city_id']] ?? false;
+        $research = pluscities_page_research_status($page, $pageBlocks);
 
         $validation = json_decode($page['validation_json'] ?: '[]', true) ?: [];
         $validationCurrent = ($validation['hash_checked_against'] ?? null) === $page['draft_hash'];
@@ -1671,8 +1648,9 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         $rows[] = [
             'page' => $page,
             'client' => $client,
+            'research' => $research,
             'dots' => [
-                'researched' => $researched,
+                'researched' => $research['status'],
                 'written'    => $written,
                 'validated'  => $validated,
                 'approved'   => $page['approval_stage'] === 'approved',
@@ -1791,4 +1769,90 @@ function pluscities_render_active_jobs_html(array $jobs): string
             . htmlspecialchars($job['label']) . ' &middot; view progress &rarr;</a>';
     }
     return $html;
+}
+
+/**
+ * Which research topic (fact_cards.topic) a block type is actually grounded
+ * in — or null if it isn't grounded in per-city research fact cards at all.
+ * Extracted 2026-12-23 from pluscities_regenerate_block()'s own inline
+ * resolution (same exact rules, not a second hand-written copy) so the new
+ * research-staleness check below can never disagree with what regeneration
+ * itself would actually fetch:
+ *   - hero/overview: client facts only, no externally-sourced claims.
+ *   - service_area: pure structural, no AI writing at all.
+ *   - cited_expert_guidance: a niche-wide lookup
+ *     (pluscities_expert_guidance_fact_cards()), not a per-city topic.
+ *   - neighborhoods: a plain city dataset (real ZIP/landmark names), not a
+ *     researched fact-card topic.
+ *   - faq: hardcoded to "permits" regardless of its own name.
+ *   - everything else: the block's own type name, UNLESS the driver library
+ *     names a different real topic for it (e.g. seasonal_guide -> "seasons",
+ *     hoa_rules -> "hoa") — the exact bug already fixed once in
+ *     pluscities_regenerate_block(), not reintroduced here as a hand-
+ *     maintained override map.
+ */
+function pluscities_block_research_topic(string $block_type): ?string
+{
+    if (in_array($block_type, ['hero', 'overview', 'service_area', 'cited_expert_guidance', 'neighborhoods'], true)) {
+        return null;
+    }
+    if ($block_type === 'faq') return 'permits';
+
+    $driverKey = pluscities_driver_block_type_index()[$block_type] ?? null;
+    $driverRow = $driverKey !== null ? (pluscities_driver_library()[$driverKey] ?? null) : null;
+    return ($driverRow !== null && $driverRow['source']['type'] === 'research')
+        ? $driverRow['source']['topic'] : $block_type;
+}
+
+/**
+ * One page's research status — a 3-state refinement of what the old
+ * per-city "Researched" dot approximated, added 2026-12-23 after a live
+ * case showed it could be wrong: a city whose only successful research was
+ * a topic this niche doesn't even use (e.g. "hazards", cut from Septic's
+ * block pool a while back) showed as "Researched" even though nothing on
+ * the page actually benefited.
+ *
+ * Checks only this page's own UNLOCKED blocks (a locked block was
+ * deliberately hand-edited — not this check's business) against each
+ * block's real research topic (pluscities_block_research_topic()) and
+ * compares what it actually cited ($fact_ids, already stored) to what's
+ * currently active for that topic+city. A fact that's since expired simply
+ * falls out of the active set, so an expired citation is caught by the same
+ * comparison — no separate expiry check needed.
+ *
+ * - 'none'    — no block on this page has ever had a usable research topic
+ *               citation (nothing to act on; may just mean no source was
+ *               ever findable for this city).
+ * - 'stale'   — at least one unlocked block's topic has an active fact card
+ *               right now that isn't among what that block actually cited —
+ *               real, actionable: Regenerate would pick it up.
+ * - 'current' — every unlocked block that uses research is already citing
+ *               everything currently active for its topic.
+ *
+ * @return array{status:string, stale_topics:array<string>}
+ */
+function pluscities_page_research_status(array $page, array $blocks): array
+{
+    $everHadTopic = false;
+    $staleTopics = [];
+
+    foreach ($blocks as $block) {
+        if (!empty($block['locked'])) continue;
+        $topic = pluscities_block_research_topic((string) $block['block_type']);
+        if ($topic === null) continue;
+
+        $active = pluscities_fact_card_get_active('city', $page['city_id'], $topic);
+        if (!$active) continue; // nothing usable for this topic at all — not this check's concern
+        $everHadTopic = true;
+
+        $cited = array_flip((array) (json_decode($block['fact_ids'] ?? '[]', true) ?: []));
+        $hasUncited = false;
+        foreach ($active as $fact) {
+            if (!isset($cited[$fact['id']])) { $hasUncited = true; break; }
+        }
+        if ($hasUncited && !in_array($topic, $staleTopics, true)) $staleTopics[] = $topic;
+    }
+
+    if ($staleTopics) return ['status' => 'stale', 'stale_topics' => $staleTopics];
+    return ['status' => $everHadTopic ? 'current' : 'none', 'stale_topics' => []];
 }

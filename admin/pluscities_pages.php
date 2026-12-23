@@ -351,9 +351,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <?php foreach ($entry['rows_by_city'] as $cityId => $cityRows): ?>
         <tr class="pc-city-group-row">
             <td><input type="checkbox" name="city_ids[]" value="<?= h($cityId) ?>" form="pc-research-form-<?= h($cid) ?>" class="pc-city-check"></td>
-            <td class="pc-td-left" style="font-weight:700;"><?= h($cityId) ?></td>
-            <td><span class="pc-dot <?= ($cityRows[0]['dots']['researched'] ?? false) ? 'on' : '' ?>" title="Researched means a real active fact card exists for this city — not just that it has some dataset."></span></td>
-            <td colspan="5"></td>
+            <td class="pc-td-left" style="font-weight:700;" colspan="6"><?= h($cityId) ?></td>
         </tr>
         <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; ?>
         <tr>
@@ -362,7 +360,21 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
             </td>
-            <td><span class="pc-dot <?= $d['researched'] ? 'on' : '' ?>"></span></td>
+            <td style="position:relative;">
+                <?php if ($d['researched'] === 'current'): ?>
+                    <span class="pc-dot on" title="Up to date with the best available research"></span>
+                <?php elseif ($d['researched'] === 'stale'): ?>
+                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
+                        <span class="pc-dot fail" title="Real research is available but not yet reflected in this page's content"></span>
+                    </button>
+                    <div class="pc-popover" id="pc-research-pop-<?= $i ?>">
+                        <div>Real research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
+                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">Not yet reflected in this page's content — Regenerate unlocked blocks to pick it up.</div>
+                    </div>
+                <?php else: ?>
+                    <span class="pc-dot" title="No usable research exists yet for this page's own topics"></span>
+                <?php endif; ?>
+            </td>
             <td><span class="pc-dot <?= $d['written'] ? 'on' : '' ?>"></span></td>
             <td style="position:relative;">
                 <?php if ($d['validated']): ?>
