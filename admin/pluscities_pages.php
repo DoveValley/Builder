@@ -206,7 +206,7 @@ if ($downloadAgencyId): ?>
     <input type="hidden" name="service" value="<?= h($filterService) ?>">
     <strong style="font-size:.82rem;">Everything shown below (<?= $fleetSummary['total'] ?> page<?= $fleetSummary['total'] === 1 ? '' : 's' ?>):</strong>
     <button type="submit" name="action" value="validate_all" class="btn-sm-outline">Validate all</button>
-    <button type="submit" name="action" value="regenerate_unlocked_all" class="btn-sm-outline" id="pc-regen-all-btn">Regenerate all unlocked blocks</button>
+    <button type="submit" name="action" value="regenerate_unlocked_all" class="btn-sm-outline" id="pc-regen-all-btn">Regenerate unlocked (all filtered pages)</button>
     <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;" title="Regenerate every block even if its research/client facts haven't changed — otherwise unchanged blocks are skipped automatically">
         <input type="checkbox" name="force_regen" id="pc-fleet-force-regen" value="1"> Force (ignore cache)
     </label>
@@ -289,10 +289,11 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <button type="submit" name="action" value="approve" class="btn-sm-outline pc-pages-action-btn">Approve selected</button>
         <button type="submit" name="action" value="publish" class="btn-open pc-pages-action-btn">Publish selected</button>
         <button type="submit" name="action" value="unpublish" class="btn-sm-danger pc-pages-action-btn pc-unpublish-btn">Unpublish selected</button>
-        <button type="submit" name="action" value="regenerate_unlocked" class="btn-sm-outline pc-pages-action-btn">Regenerate unlocked blocks</button>
+        <button type="submit" name="action" value="regenerate_unlocked" class="btn-sm-outline pc-pages-action-btn">Regenerate unlocked (selected pages)</button>
         <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;" title="Regenerate every selected block even if its research/client facts haven't changed — otherwise unchanged blocks are skipped automatically">
             <input type="checkbox" name="force_regen" value="1"> Force
         </label>
+        <span class="pc-pages-disabled-hint" style="display:none;font-size:.78rem;color:#991b1b;">Uncheck the city checkbox(es) below first — Pages and Cities selections can't be used at the same time.</span>
         <?php if (in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
             <button type="button" class="btn-sm-danger pc-pages-action-btn pc-delete-btn">Delete selected</button>
             <span class="pc-delete-confirm" style="display:none;align-items:center;gap:6px;">
@@ -317,6 +318,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;">
                 <input type="checkbox" name="force" value="1" class="pc-cities-action-btn"> Re-research even if already done
             </label>
+            <span class="pc-cities-disabled-hint" style="display:none;font-size:.78rem;color:#991b1b;">Uncheck the page checkbox(es) below first — Pages and Cities selections can't be used at the same time.</span>
         </div>
         <p style="color:var(--pc-muted,#52607a);font-size:.76rem;margin:0 0 6px;">
             Check one or more cities below (not pages), click Research — it auto-finds an official source for every
@@ -462,6 +464,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         var citiesActionEls = details.querySelectorAll('.pc-cities-action-btn');
         var countEl   = details.querySelector('.pc-research-count');
         var submitBtn = details.querySelector('.pc-research-submit-btn');
+        var pagesDisabledHint  = details.querySelector('.pc-pages-disabled-hint');
+        var citiesDisabledHint = details.querySelector('.pc-cities-disabled-hint');
 
         function refreshResearchCount() {
             var n = details.querySelectorAll('.pc-city-check:checked').length;
@@ -486,6 +490,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             if (mode !== 'pages') selectAllPages.checked = false;
             pagesActionEls.forEach(function (el) { el.disabled = (mode === 'cities'); });
             citiesActionEls.forEach(function (el) { el.disabled = (mode === 'pages'); });
+            pagesDisabledHint.style.display  = (mode === 'cities') ? '' : 'none';
+            citiesDisabledHint.style.display = (mode === 'pages')  ? '' : 'none';
             refreshResearchCount();
         }
         rowBoxes.forEach(function (b) { b.addEventListener('change', refreshMode); });
