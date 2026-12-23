@@ -363,15 +363,22 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <td><input type="checkbox" name="city_ids[]" value="<?= h($cityId) ?>" form="pc-research-form-<?= h($cid) ?>" class="pc-city-check"></td>
             <td class="pc-td-left" style="font-weight:700;"><?= h($cityId) ?></td>
             <td style="position:relative;">
-                <?php if ($cityResearch['status'] === 'current'): ?>
+                <?php if ($cityResearch['status'] === 'current' && $cityResearch['researched'] === $cityResearch['total']): ?>
                     <span class="pc-dot on" title="Every research topic this niche needs has been researched for this city"></span>
-                <?php elseif ($cityResearch['status'] === 'partial'): ?>
-                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')">
-                        <span class="pc-dot fail" title="This city still needs research on some topics"></span>
+                <?php elseif ($cityResearch['status'] === 'current'): ?>
+                    <!-- Green, not red — research has genuinely run; the count
+                         is information, not a problem to fix. Some topics
+                         (e.g. HOA rules) have no findable public source in
+                         most cities at all, so "every single one" isn't a
+                         realistic bar — "we researched what's findable" is
+                         the real done state. -->
+                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')" style="display:inline-flex;align-items:center;gap:4px;">
+                        <span class="pc-dot on" title="Researched what's findable for this city"></span>
+                        <span style="font-size:.74rem;color:var(--pc-muted,#52607a);"><?= (int) $cityResearch['researched'] ?>/<?= (int) $cityResearch['total'] ?></span>
                     </button>
                     <div class="pc-popover" id="pc-city-research-pop-<?= h($cityId) ?>">
-                        <div>Not yet researched: <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>
-                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);"><?= (int) $cityResearch['researched'] ?> of <?= (int) $cityResearch['total'] ?> topics done. Use "Research" below to fill in the rest.</div>
+                        <div>Not found (likely no public source exists): <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>
+                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">This city is done — these just don't have a findable official source. "Research" below will retry them if you want another attempt.</div>
                     </div>
                 <?php else: ?>
                     <span class="pc-dot" title="This city has never been researched"></span>

@@ -2148,8 +2148,17 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
         }
     }
 
+    // Green once ANYTHING has been found, not only at 100% — added 2026-12-23
+    // after Scott's own call: some topics (HOA rules specifically) have no
+    // findable public source in most cities at all (private neighborhood
+    // associations, not a city department — confirmed live trying real
+    // searches for Akron, OH), so requiring every topic would mean a city
+    // can NEVER go green no matter how many times Research is re-run. "We
+    // ran the research, we got what we got" is the actual done state —
+    // 'missing'/the X-of-Y count stays available for the popover, it's just
+    // no longer treated as a reason to show red.
+    $status = $researched === 0 ? 'none' : 'current';
     $total = count($neededTopics) + ($needsNeighborhoods ? 2 : 0);
-    $status = $researched === 0 ? 'none' : ($researched === $total ? 'current' : 'partial');
     return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing];
 }
 
