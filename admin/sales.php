@@ -87,7 +87,6 @@ function sales_sort_link(string $col, string $label, array $filters): string
 </head>
 <?php lpc_admin_open('sales', 'Sales'); ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .sales-suggestions{position:absolute;left:0;right:0;z-index:20;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;margin-top:4px;max-height:240px;overflow-y:auto;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12);}
 .sales-suggestions div{padding:7px 10px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #f1f5f9;}
 .sales-suggestions div:last-child{border-bottom:none;}

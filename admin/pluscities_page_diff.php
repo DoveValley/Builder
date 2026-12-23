@@ -73,7 +73,12 @@ if ($page && $revision) {
 lpc_admin_open('pluscities_pages', 'Compare Revision — ' . h($pageId));
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:12px;}
+/* Only this page's .pc-card wants a tighter margin-bottom (12px, vs the
+   shared 16px from lpc_admin_head_assets()) — found during a 2026-12-23
+   dedup pass across every other screen's byte-identical copy of the full
+   rule; this is the one genuine difference, so only the differing
+   property stays here instead of the whole redundant declaration. */
+.pc-card{margin-bottom:12px;}
 .pc-diff-unchanged{color:var(--pc-muted,#52607a);font-size:.84rem;}
 .pc-diff-label{display:inline-block;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;margin-bottom:8px;}
 .pc-diff-label.changed{background:#fef3c7;color:#92400e;}

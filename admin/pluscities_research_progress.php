@@ -50,7 +50,6 @@ $backToPages = 'pluscities_pages.php?' . http_build_query(array_filter([
 lpc_admin_open('pluscities_pages', 'Researching Cities');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-bulk-bar{height:10px;border-radius:5px;background:#f1f5f9;overflow:hidden;margin:10px 0;}
 .pc-bulk-bar-fill{height:100%;background:var(--pc-lime,#c8f55a);transition:width .3s;}
 .pc-bulk-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:.84rem;}

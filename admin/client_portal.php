@@ -67,7 +67,6 @@ if (!empty($_GET['msg'])) {
 </head>
 <?php lpc_admin_open('reporting', 'Reporting'); ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-report-table{width:100%;border-collapse:collapse;}
 .pc-report-table th{text-align:left;font-size:.74rem;color:var(--pc-muted,#52607a);background:#f9fafb;padding:8px 12px;}
 .pc-report-table td{padding:8px 12px;font-size:.85rem;border-top:1px solid var(--pc-line,#e2e8f2);}

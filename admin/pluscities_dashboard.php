@@ -72,7 +72,6 @@ $agency = lpc_load_agency(lpc_current_actor_agency_id());
 lpc_admin_open('dashboard', 'Dashboard');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-stat-row{display:flex;gap:16px;flex-wrap:wrap;}
 .pc-stat-tile{flex:1;min-width:160px;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;}
 .pc-stat-tile .num{font-size:2rem;font-weight:800;color:var(--pc-navy,#0B1B33);line-height:1;}

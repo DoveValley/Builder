@@ -108,7 +108,6 @@ $status = $checkStatus ? lpc_demo_check_sites_status() : [];
 </head>
 <?php lpc_admin_open('site_demos', 'Site Demos'); ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-demo-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:.86rem;}
 .pc-demo-row:last-child{border-bottom:none;}
 .pc-demo-badge{font-size:.68rem;font-weight:700;text-transform:uppercase;padding:2px 8px;border-radius:10px;}

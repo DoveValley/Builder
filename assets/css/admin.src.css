@@ -715,14 +715,14 @@ summary.block-card-header::-webkit-details-marker { display: none; }
 
 /* ── PlusCities: Clients screen (admin/pluscities_clients.php) ───────────────
  * Moved out of that file's own inline <style> 2026-12-23 — same cached-
- * stylesheet reasoning as the fleet-audit block above. NOTE: .pc-card,
- * .pc-row, .pc-form-row, .pc-section-label, .pc-client-name, and
- * .pc-site-badge below are a shared "PlusCities admin" design-system vocab
- * copy-pasted inline into ~16 other admin/pluscities_*.php screens too (not
- * just this one) — found during this review but left alone here, since
- * reconciling 16 files' copies into one real shared definition is a bigger,
- * separate pass, not something to fold into fixing this one page. */
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
+ * stylesheet reasoning as the fleet-audit block above. .pc-card itself is
+ * NOT redefined here — admin/lpc_admin_layout.php's lpc_admin_head_assets()
+ * already defines it once, shared by every admin page; this file doesn't
+ * need its own second copy (found 2026-12-23: it briefly got one anyway
+ * when this block was first written — removed the same session). .pc-row,
+ * .pc-form-row, .pc-section-label, .pc-client-name, and .pc-site-badge
+ * below are a DIFFERENT, not-yet-centralized "PlusCities admin" vocab still
+ * copy-pasted inline into other admin/pluscities_*.php screens too. */
 .pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
 .pc-form-row .fg{flex:1;min-width:180px;}
 .pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}

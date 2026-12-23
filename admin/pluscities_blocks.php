@@ -115,7 +115,6 @@ function pcb_block_status(string $slug, array $pool, array $always, array $happy
 lpc_admin_open('pluscities_blocks', 'Block Library');
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 table.pcb-table{width:100%;border-collapse:collapse;font-size:.84rem;}
 table.pcb-table th,table.pcb-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--pc-line,#e2e8f2);vertical-align:top;}
 table.pcb-table th{font-size:.74rem;text-transform:uppercase;letter-spacing:.03em;color:#52607a;}

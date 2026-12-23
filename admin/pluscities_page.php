@@ -85,7 +85,6 @@ if (!empty($_GET['msg'])) {
 lpc_admin_open('pluscities_page', 'Page — ' . h($pageId));
 ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-block-row{border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;padding:12px 14px;margin-bottom:10px;}
 .pc-block-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
 .pc-check{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:.84rem;}

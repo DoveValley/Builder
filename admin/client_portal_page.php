@@ -95,7 +95,6 @@ $serviceLabel = ucwords(str_replace('-', ' ', $page['service_key']));
 </head>
 <?php lpc_admin_open('reporting', 'Reporting'); ?>
 <style>
-.pc-card{background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
 .pc-back-link{font-size:.82rem;color:var(--pc-muted,#52607a);text-decoration:none;}
 .pc-back-link:hover{text-decoration:underline;}
 .pc-block{padding:14px 0;border-top:1px solid var(--pc-line,#e2e8f2);}
