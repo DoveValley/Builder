@@ -39,6 +39,24 @@ $pageIds = $_POST['page_ids'] ?? [];
 $action  = $_POST['action'] ?? '';
 $actor   = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
 
+// Fleet-wide actions (2026-12-23, the Pages screen's client-grouped
+// redesign) — act on every page this actor can see under the CURRENT city/
+// service/client_id filter, not on submitted checkboxes at all. Reuses the
+// exact same scoping+filter functions the list page itself uses to decide
+// what to show, so "which pages does this sweep touch" can never drift from
+// "which pages does the list display" — and derives the id list fresh at
+// submit time, so it acts on the real current state, not a page load that
+// might be stale by now. Once derived, folds straight into the same
+// per-page loop below as a plain 'validate'/'regenerate_unlocked' run.
+if ($action === 'validate_all' || $action === 'regenerate_unlocked_all') {
+    $rows = pluscities_pages_rows_filter(
+        pluscities_pages_rows_for_actor(trim((string) ($_POST['client_id'] ?? ''))),
+        trim((string) ($_POST['city'] ?? '')), trim((string) ($_POST['service'] ?? ''))
+    );
+    $pageIds = array_column(array_column($rows, 'page'), 'page_id');
+    $action = $action === 'validate_all' ? 'validate' : 'regenerate_unlocked';
+}
+
 if (!$pageIds) {
     header('Location: ' . $redirectTo('error:No pages selected')); exit;
 }

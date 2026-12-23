@@ -1603,3 +1603,134 @@ function pluscities_delete_page(string $page_id, string $actor): bool
     pluscities_log_event($actor, 'delete_page', 'page:' . $page_id, '');
     return true;
 }
+
+/**
+ * Every page this actor can access (optionally narrowed to one client), in
+ * the same {page,client,dots,validation,validation_current} shape
+ * admin/pluscities_pages.php has always built inline — factored out
+ * 2026-12-23 alongside that screen's client-grouped redesign so its save
+ * handler's fleet-wide actions (Validate all / Regenerate all unlocked) can
+ * compute the exact same row set the list just showed, not a second
+ * hand-rolled copy that could quietly drift from what the screen displays.
+ * Deliberately does NOT apply the city/service filter — see
+ * pluscities_pages_rows_filter() below — so a caller building the City/
+ * Service filter dropdowns can still see every option actually present.
+ *
+ * @return array<int, array{page:array,client:array,dots:array,validation:array,validation_current:bool}>
+ */
+function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
+{
+    $allClients = pluscities_client_ids_for_current_actor();
+    $clients = [];
+    foreach ($allClients as $cid => $c) {
+        if (pluscities_actor_can_access_client($cid)) $clients[$cid] = $c;
+    }
+    if ($clientIdFilter !== '') {
+        $clients = isset($clients[$clientIdFilter]) ? [$clientIdFilter => $clients[$clientIdFilter]] : [];
+    }
+    if (!$clients) return [];
+
+    $db = pluscities_db();
+    $placeholders = implode(',', array_fill(0, count($clients), '?'));
+    $st = $db->prepare("SELECT * FROM pages WHERE client_id IN ($placeholders) ORDER BY page_id");
+    $st->execute(array_keys($clients));
+    $pages = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    // Researched means a real, active fact card exists for that city — NOT
+    // "this city has any dataset at all" (see this function's own history:
+    // the old per-row definition used to OR the two together, which lit the
+    // dot green even when zero live-search topics had ever actually been
+    // researched for that city). One batched query, not one per row —
+    // research is city-scoped, so every page sharing a city shares the
+    // same answer.
+    $cityResearched = [];
+    $cityIds = array_values(array_unique(array_column($pages, 'city_id')));
+    if ($cityIds) {
+        $cityPlaceholders = implode(',', array_fill(0, count($cityIds), '?'));
+        $factStmt = $db->prepare("SELECT scope_key, COUNT(*) AS n FROM fact_cards WHERE scope = 'city' AND status = 'active' AND scope_key IN ($cityPlaceholders) GROUP BY scope_key");
+        $factStmt->execute($cityIds);
+        foreach ($factStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $cityResearched[$row['scope_key']] = (int) $row['n'] > 0;
+        }
+    }
+
+    $rows = [];
+    foreach ($pages as $page) {
+        $client = $clients[$page['client_id']];
+
+        $blockCountStmt = $db->prepare('SELECT COUNT(*) FROM blocks WHERE page_id = ?');
+        $blockCountStmt->execute([$page['page_id']]);
+        $written = (int) $blockCountStmt->fetchColumn() > 0;
+
+        $researched = $cityResearched[$page['city_id']] ?? false;
+
+        $validation = json_decode($page['validation_json'] ?: '[]', true) ?: [];
+        $validationCurrent = ($validation['hash_checked_against'] ?? null) === $page['draft_hash'];
+        $validated = $validationCurrent && pluscities_validation_all_pass($validation);
+
+        $rows[] = [
+            'page' => $page,
+            'client' => $client,
+            'dots' => [
+                'researched' => $researched,
+                'written'    => $written,
+                'validated'  => $validated,
+                'approved'   => $page['approval_stage'] === 'approved',
+                'published'  => $page['live_revision_id'] !== null,
+                'live'       => $page['status'] === 'live',
+                'unpublished' => $page['status'] === 'unpublished',
+            ],
+            'validation' => $validation,
+            'validation_current' => $validationCurrent,
+        ];
+    }
+    return $rows;
+}
+
+/** The City/Service filter, as one real function — same rule
+ *  admin/pluscities_pages.php's display filter and its save handler's
+ *  fleet-wide actions both need, so "which pages does this filter actually
+ *  match" has exactly one answer. */
+function pluscities_pages_rows_filter(array $rows, string $filterCity, string $filterService): array
+{
+    if ($filterCity === '' && $filterService === '') return $rows;
+    return array_values(array_filter($rows, function ($r) use ($filterCity, $filterService) {
+        if ($filterCity !== '' && $r['page']['city_id'] !== $filterCity) return false;
+        if ($filterService !== '' && $r['page']['service_key'] !== $filterService) return false;
+        return true;
+    }));
+}
+
+/**
+ * One page's real triage bucket — live / failing / pending — the three
+ * buckets the Pages screen's 2026-12-23 client-grouped redesign summarizes
+ * each client by. "Failing" covers both an active validation failure and a
+ * page that was live and got pulled down (unpublished) — both are
+ * regressions worth a red flag, not just "hasn't gotten there yet" like an
+ * ordinary in-progress page.
+ */
+function pluscities_page_row_bucket(array $row): string
+{
+    $d = $row['dots'];
+    if ($d['live']) return 'live';
+    if ($d['unpublished']) return 'failing';
+    if ($row['validation_current'] && !pluscities_validation_all_pass($row['validation'])) return 'failing';
+    return 'pending';
+}
+
+/**
+ * Aggregates a list of rows (pluscities_pages_rows_for_actor()'s shape) into
+ * per-bucket counts plus an overall traffic-light status — the same
+ * aggregation used for both the whole-fleet summary line and each
+ * individual client's collapsed summary row, so the two can never describe
+ * the same pages inconsistently.
+ *
+ * @return array{total:int,live:int,pending:int,failing:int,status:string}
+ */
+function pluscities_pages_summarize(array $rows): array
+{
+    $counts = ['total' => count($rows), 'live' => 0, 'pending' => 0, 'failing' => 0];
+    foreach ($rows as $r) $counts[pluscities_page_row_bucket($r)]++;
+    $counts['status'] = $counts['failing'] > 0 ? 'red' : ($counts['pending'] > 0 ? 'yellow' : 'green');
+    return $counts;
+}
