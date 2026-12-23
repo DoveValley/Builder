@@ -109,10 +109,19 @@ if ($action === 'manifest') {
     // real per-page diff (Phase 2) would instead track which revision each
     // page's live_revision_id moved to since the plugin's last-seen rev.
     if ((int) $client['site_rev'] > $sinceRev) {
-        $st = $db->prepare('SELECT page_id, live_revision_id, slug FROM pages WHERE client_id = ? AND status = "live"');
+        // Joined to the live revision's own real created_at — added
+        // 2026-12-23 so the self-served sitemap can carry a real <lastmod>
+        // per URL instead of none at all. Never a fabricated "just checked
+        // in" timestamp: null (and the sitemap just omits <lastmod> for that
+        // one URL) if that revision row is somehow missing.
+        $st = $db->prepare(
+            'SELECT p.page_id, p.live_revision_id, p.slug, r.created_at
+             FROM pages p LEFT JOIN revisions r ON r.page_id = p.page_id AND r.number = p.live_revision_id
+             WHERE p.client_id = ? AND p.status = "live"'
+        );
         $st->execute([$client['client_id']]);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
-            $changed[] = ['page_id' => $p['page_id'], 'revision' => (int) $p['live_revision_id'], 'url' => $p['slug']];
+            $changed[] = ['page_id' => $p['page_id'], 'revision' => (int) $p['live_revision_id'], 'url' => $p['slug'], 'lastmod' => $p['created_at']];
             $livePageIds[] = $p['page_id'];
         }
     }
@@ -127,19 +136,27 @@ if ($action === 'manifest') {
     // immediately, no regenerate/republish step" intent as the per-page
     // Related Services pill in pluscities_render_block().
     $hubContent  = $client['hub_content'] ?? [];
-    $pillEnabled = ($hubContent['enabled'] ?? true) && ($hubContent['pill_enabled'] ?? true);
+    $hubEnabled  = $hubContent['enabled'] ?? true;
+    $pillEnabled = $hubEnabled && ($hubContent['pill_enabled'] ?? true);
     $pillText    = trim((string) ($hubContent['pill_text'] ?? '')) ?: 'All Service Areas';
+    $basePath    = trim((string) ($client['url_base_path'] ?? 'service-area'), '/');
     echo json_encode([
         'site_rev' => (int) $client['site_rev'], 'changed_pages' => $changed, 'live_page_ids' => $livePageIds,
         'cancelled' => false,
         'cache_ttl_seconds' => $platformSettings['plugin_cache_ttl_hours'] * 3600,
         'pill_enabled' => $pillEnabled, 'pill_text' => $pillText,
-        'base_path' => trim((string) ($client['url_base_path'] ?? 'service-area'), '/'),
+        'base_path' => $basePath,
         // Whether NEW service pages get nested under base_path, or sit at the
         // site root instead — see includes/pluscities_lifecycle.php's
         // pluscities_resolve_slug(). Tells the plugin whether its root-level
         // 404-fallback lookup needs to engage at all for this client.
         'prefix_service_pages' => $client['prefix_service_pages'] ?? true,
+        // The hub/service-area listing page's own URL — added 2026-12-23 so
+        // the self-served sitemap can declare it explicitly instead of
+        // relying on internal links (breadcrumbs/footer pill) alone for
+        // discovery. Null when the client has disabled the hub page
+        // entirely (same flag that 404s the real hub route).
+        'hub_url' => $hubEnabled ? '/' . $basePath . '/' : null,
     ]);
     exit;
 }

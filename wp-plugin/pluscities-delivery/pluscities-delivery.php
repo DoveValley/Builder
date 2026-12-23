@@ -2,9 +2,12 @@
 /**
  * Plugin Name: PlusCities Delivery
  * Description: Fetches, caches, and places PlusCities-generated pages inside this site's own theme. Does no rendering of its own — see docs/PLUSCITIES_FEATURE_SPEC.md Section 9 ("thin plugin, server renders").
- * Version: 0.3.3 (places Open Graph + Twitter Card meta tags the server now
+ * Version: 0.3.4 (self-served sitemap now carries a real <lastmod> per URL
+ * and lists the hub/service-area page too — previously no lastmod at all
+ * and the hub page relied on internal links alone for discovery —
+ * 2026-12-23; 0.3.3 places Open Graph + Twitter Card meta tags the server now
  * sends — previously absent sitewide, so a social share showed a blank or
- * generic preview on every client's page — 2026-12-23; 0.3.2 page content no
+ * generic preview on every client's page — same day; 0.3.2 page content no
  * longer expires on a timer — a quiet client
  * with no admin edit in 24h+ had every one of its pages silently 404 even
  * though they were still live, because the url->page_id mapping never
@@ -36,7 +39,7 @@ if (!defined('ABSPATH')) exit;
 // Kept in sync with the "Version:" header above by hand — a real constant so
 // the health check-in below can report it, rather than parsing our own
 // docblock at runtime.
-const PLUSCITIES_DELIVERY_VERSION = '0.3.3';
+const PLUSCITIES_DELIVERY_VERSION = '0.3.4';
 
 // A real option, not a hardcoded constant — this plugin now runs on more than
 // one install (the local test-wordpress site AND a real remote client site),
@@ -100,13 +103,19 @@ add_filter('query_vars', function ($vars) {
 });
 
 /**
- * Every currently-live page's absolute URL on this site — reused by the
- * self-served sitemap and by every SEO-plugin registration below, so there's
- * one real source of truth instead of each integration tracking its own
- * stale copy. Always asks the server fresh (site_rev=0 forces the FULL live
- * list, not just what changed since last sync) rather than trusting the
- * locally-accumulated pluscities_page_url_* options, which never get an
- * explicit removal signal today when a page is unpublished.
+ * Every currently-live page on this site — reused by the self-served sitemap
+ * and by every SEO-plugin registration below, so there's one real source of
+ * truth instead of each integration tracking its own stale copy. Always asks
+ * the server fresh (site_rev=0 forces the FULL live list, not just what
+ * changed since last sync) rather than trusting the locally-accumulated
+ * pluscities_page_url_* options, which never get an explicit removal signal
+ * today when a page is unpublished.
+ *
+ * Each entry is ['loc' => absolute URL, 'lastmod' => real ISO8601 string or
+ * null]. The hub/service-area listing page (added 2026-12-23, alongside
+ * lastmod) is listed first when enabled — it has no page revision of its
+ * own to pull a real lastmod from, so it's null, never a guessed/fabricated
+ * one.
  */
 function pluscities_delivery_live_urls() {
     $key = get_option('pluscities_api_key', '');
@@ -117,8 +126,15 @@ function pluscities_delivery_live_urls() {
     ]);
     if (is_wp_error($resp)) return [];
     $manifest = json_decode(wp_remote_retrieve_body($resp), true);
-    if (!is_array($manifest) || empty($manifest['changed_pages'])) return [];
-    return array_map(fn($p) => home_url($p['url']), $manifest['changed_pages']);
+    if (!is_array($manifest)) return [];
+    $urls = [];
+    if (!empty($manifest['hub_url'])) {
+        $urls[] = ['loc' => home_url($manifest['hub_url']), 'lastmod' => null];
+    }
+    foreach ($manifest['changed_pages'] ?? [] as $p) {
+        $urls[] = ['loc' => home_url($p['url']), 'lastmod' => $p['lastmod'] ?? null];
+    }
+    return $urls;
 }
 
 // Priority 5 — ahead of WordPress's own redirect_canonical() (priority 10 on
@@ -129,8 +145,10 @@ add_action('template_redirect', function () {
     header('Content-Type: application/xml; charset=UTF-8');
     echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
     echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-    foreach (pluscities_delivery_live_urls() as $url) {
-        echo '<url><loc>' . esc_url($url) . '</loc></url>' . "\n";
+    foreach (pluscities_delivery_live_urls() as $entry) {
+        echo '<url><loc>' . esc_url($entry['loc']) . '</loc>';
+        if (!empty($entry['lastmod'])) echo '<lastmod>' . esc_html($entry['lastmod']) . '</lastmod>';
+        echo '</url>' . "\n";
     }
     echo '</urlset>';
     exit;
@@ -214,8 +232,12 @@ add_action('plugins_loaded', function () {
         // on — a real constraint of that hook, not something forceable from
         // the outside.
         add_filter('aioseo_sitemap_additional_pages', function ($entries) {
-            foreach (pluscities_delivery_live_urls() as $url) {
-                $entries[] = ['loc' => $url, 'lastmod' => gmdate('c')];
+            // Real per-page lastmod now that pluscities_delivery_live_urls()
+            // carries one (2026-12-23) — gmdate('c') (page fetched
+            // moments ago) only for the rare entry with none (the hub page),
+            // since AIOSEO's own shape requires some lastmod value.
+            foreach (pluscities_delivery_live_urls() as $entry) {
+                $entries[] = ['loc' => $entry['loc'], 'lastmod' => $entry['lastmod'] ?: gmdate('c')];
             }
             return $entries;
         });
