@@ -100,18 +100,27 @@ foreach ($pageIds as $pageId) {
         pluscities_run_validator($pageId);
         $results[] = ['page_id' => $pageId, 'status' => 'ok', 'msg' => 'Validated.'];
     } else {
-        $blocksStmt = $db->prepare('SELECT id FROM blocks WHERE page_id = ? AND locked = 0');
+        $blocksStmt = $db->prepare('SELECT id, block_type FROM blocks WHERE page_id = ? AND locked = 0');
         $blocksStmt->execute([$pageId]);
-        $blockIds = $blocksStmt->fetchAll(PDO::FETCH_COLUMN);
+        $blockRows = $blocksStmt->fetchAll(PDO::FETCH_ASSOC);
         $okBlocks = 0; $failedBlocks = []; $skippedBlocks = 0;
-        foreach ($blockIds as $blockId) {
-            $r = pluscities_regenerate_block((int) $blockId, $actor, $force);
-            if (!$r['ok']) { $failedBlocks[] = $blockId; continue; }
+        foreach ($blockRows as $b) {
+            $r = pluscities_regenerate_block((int) $b['id'], $actor, $force);
+            if (!$r['ok']) { $failedBlocks[] = $b['block_type'] . ': ' . $r['msg']; continue; }
             if (str_contains($r['msg'], 'skipped')) $skippedBlocks++; else $okBlocks++;
         }
         $msg = $okBlocks . ' block(s) regenerated';
         if ($skippedBlocks) $msg .= ', ' . $skippedBlocks . ' unchanged (skipped)';
-        if ($failedBlocks) $msg .= ', ' . count($failedBlocks) . ' failed';
+        // The actual block type + real error, not a bare count — added
+        // 2026-12-23, Scott's own ask: "how do I even find out what the
+        // real issues are" when a page shows partial/failed. Capped at 3 so
+        // a page with many real failures doesn't produce an unreadable wall
+        // of text in the progress screen's one-line-per-page list.
+        if ($failedBlocks) {
+            $shown = array_slice($failedBlocks, 0, 3);
+            $remaining = count($failedBlocks) - count($shown);
+            $msg .= ', failed: ' . implode(' | ', $shown) . ($remaining > 0 ? ' (+' . $remaining . ' more)' : '');
+        }
         // 'partial', not a blanket 'failed' — added 2026-12-23 after a real
         // run showed every single page in a 12-page job marked red because
         // ONE block out of 16-18 had an issue (first the client-supplied
