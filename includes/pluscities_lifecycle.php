@@ -1884,7 +1884,15 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
                 'written'    => $written,
                 'validated'  => $validated,
                 'approved'   => $approved,
-                'published'  => $page['live_revision_id'] !== null,
+                // "Is the CURRENT draft the one that's actually live" — not
+                // "has this page ever been published," which only ever moved
+                // from false to true once and stayed true forever regardless
+                // of later edits. Redefined 2026-12-23: Scott's own framing —
+                // Live can stay green on its own (the site really is live),
+                // but Published/Approved should go red together once there's
+                // a pending, unpublished change, since the CURRENT draft
+                // genuinely hasn't been through either step yet.
+                'published'  => $isLive && !$hasPendingChange,
                 'live'       => $isLive,
                 'unpublished' => $page['status'] === 'unpublished',
                 'pending_change' => $isLive && $hasPendingChange,
