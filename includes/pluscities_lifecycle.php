@@ -1734,3 +1734,61 @@ function pluscities_pages_summarize(array $rows): array
     $counts['status'] = $counts['failing'] > 0 ? 'red' : ($counts['pending'] > 0 ? 'yellow' : 'green');
     return $counts;
 }
+
+/**
+ * Any detached background job currently running for one client — the two
+ * types a PlusCities client can have in flight (bulk page creation,
+ * includes/pluscities_bulk_pages_cli.php; research,
+ * includes/pluscities_research_cli.php). Mirrors Sales's own
+ * sales_active_run_id() (includes/sales_prospecting.php) — same real bug
+ * that function's own docblock describes: a detached job has no connection
+ * to the browser tab that launched it, so navigating away (or just
+ * reloading) used to make it look like nothing was happening even though
+ * the job kept running untouched, with no way back in except an exact URL
+ * someone happened to still have. Added 2026-12-23 after Scott hit exactly
+ * this on a research run and asked whether every job type had the same gap
+ * — Sales already had the fix, PlusCities' two job types just never got it.
+ *
+ * @return array<int, array{type:string,run_id:string,label:string,progress_url:string}>
+ */
+function pluscities_active_jobs_for_client(string $client_id): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+    $jobs = [];
+
+    $bulkRun = ms_active_run(rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/runs');
+    if ($bulkRun) {
+        $jobs[] = [
+            'type' => 'bulk', 'run_id' => $bulkRun['run_id'], 'label' => 'Building pages',
+            'progress_url' => 'pluscities_bulk_progress.php?client_id=' . urlencode($client_id) . '&run_id=' . urlencode($bulkRun['run_id']),
+        ];
+    }
+
+    $researchRun = ms_active_run(rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/research/runs');
+    if ($researchRun) {
+        $jobs[] = [
+            'type' => 'research', 'run_id' => $researchRun['run_id'], 'label' => 'Researching cities',
+            'progress_url' => 'pluscities_research_progress.php?client_id=' . urlencode($client_id) . '&run_id=' . urlencode($researchRun['run_id']),
+        ];
+    }
+
+    return $jobs;
+}
+
+/**
+ * The visible "still running, here's where to watch it" pill(s) for
+ * pluscities_active_jobs_for_client()'s own return shape — one real
+ * rendering, reused by every client-listing screen (admin/pluscities_pages.
+ * php, admin/pluscities_clients.php) instead of each screen formatting its
+ * own copy of the same link. '' when there's nothing running, so a caller
+ * can echo the result unconditionally.
+ */
+function pluscities_render_active_jobs_html(array $jobs): string
+{
+    $html = '';
+    foreach ($jobs as $job) {
+        $html .= '<a class="pc-active-job-pill" href="' . htmlspecialchars($job['progress_url']) . '" onclick="event.stopPropagation();">'
+            . htmlspecialchars($job['label']) . ' &middot; view progress &rarr;</a>';
+    }
+    return $html;
+}

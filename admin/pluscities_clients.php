@@ -186,9 +186,16 @@ function pluscities_clients_row_html(string $cid, array $c, array $siteCheck, in
         $statusLine .= ' &middot; <strong style="color:#991b1b;">Suspended by platform admin</strong>';
     }
 
+    // Same "don't silently lose a detached job on reload" indicator as
+    // admin/pluscities_pages.php — a client created via the "Multiple
+    // pages" wizard path launches its bulk build from here, so this is
+    // exactly where someone would otherwise lose track of it.
+    $activeJobsHtml = pluscities_render_active_jobs_html(pluscities_active_jobs_for_client($cid));
+
     return '<div class="pc-row"><div>'
         . '<a href="pluscities_client_overview.php?client_id=' . h($cid) . '" class="pc-client-name">' . h($c['identity']['business_name'] ?? $cid) . '</a>'
         . '<span class="pc-site-badge ' . $siteBadgeClass . '" title="' . h($siteCheck['error'] ?: ('HTTP ' . $siteCheck['code'])) . '">' . h($siteBadgeText) . '</span>'
+        . $activeJobsHtml
         . '<div style="font-size:.78rem;color:var(--pc-muted,#52607a);">'
         . h($c['domain']) . ' &middot; ' . h($c['niche_id']) . ' &middot; ' . (int) count($c['target_cities'] ?? []) . ' cit(y/ies)'
         . ' &middot; Client approval: ' . (!empty($c['requires_client_approval']) ? '<strong>On</strong>' : 'Off')

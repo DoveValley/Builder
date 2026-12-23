@@ -258,7 +258,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <?php endif; ?>
 </form>
 
-<?php $i = 0; foreach ($clientList as $entry): $cid = $entry['client_id']; $s = $entry['summary']; ?>
+<?php $i = 0; foreach ($clientList as $entry): $cid = $entry['client_id']; $s = $entry['summary']; $activeJobs = pluscities_active_jobs_for_client($cid); ?>
 <details class="pc-client-details" data-client-id="<?= h($cid) ?>">
     <summary class="pc-client-summary">
         <span class="pc-status-dot <?= $s['status'] ?>"></span>
@@ -268,6 +268,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <?php if ($s['pending']): ?>· <?= $s['pending'] ?> pending<?php endif; ?>
             <?php if ($s['failing']): ?>· <span style="color:#991b1b;font-weight:700;"><?= $s['failing'] ?> failing</span><?php endif; ?>
         </span>
+        <?= pluscities_render_active_jobs_html($activeJobs) ?>
         <a class="pc-client-view-link" href="pluscities_client_overview.php?client_id=<?= h($cid) ?>">View client &rarr;</a>
     </summary>
     <div class="pc-client-body">

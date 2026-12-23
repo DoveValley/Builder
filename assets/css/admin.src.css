@@ -772,3 +772,11 @@ summary.block-card-header::-webkit-details-marker { display: none; }
 #pc-combo-grid-table input[type=checkbox]{accent-color:#16a34a;}
 #pc-combo-grid-table .pc-combo-tier{font-weight:400;font-size:.76rem;color:var(--pc-muted,#52607a);}
 #pc-combo-grid-table td.pc-combo-overridden{background:#fff7ed;}
+
+/* ── PlusCities: "a background job is still running" pill ───────────────────
+ * pluscities_render_active_jobs_html() (includes/pluscities_lifecycle.php) —
+ * shared by every screen that lists clients (admin/pluscities_pages.php,
+ * admin/pluscities_clients.php), so a detached research/bulk-build job
+ * launched from either one is never silently lost on reload. */
+.pc-active-job-pill{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:700;color:#92400e;background:#fef3c7;border-radius:999px;padding:3px 10px;margin-left:8px;text-decoration:none;white-space:nowrap;}
+.pc-active-job-pill:hover{background:#fde68a;}
