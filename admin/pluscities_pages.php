@@ -152,6 +152,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-page-link:hover{text-decoration:underline;}
 .pc-unpublished-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;}
 .pc-pending-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;}
+.pc-date-code{display:inline-block;margin-left:4px;font-size:.66rem;color:var(--pc-muted,#52607a);white-space:nowrap;vertical-align:middle;}
 .pc-popover{display:none;position:absolute;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:12px 14px;min-width:280px;text-align:left;font-size:.8rem;}
 .pc-popover.open{display:block;}
 .pc-popover .pc-check-row{display:flex;gap:6px;padding:3px 0;}
@@ -365,6 +366,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <td style="position:relative;">
                 <?php if ($cityResearch['status'] === 'current' && $cityResearch['researched'] === $cityResearch['total']): ?>
                     <span class="pc-dot on" title="Every research topic this niche needs has been researched for this city"></span>
+                    <?php if ($cityResearch['last_at']): ?><span class="pc-date-code"><?= h(pluscities_short_datetime($cityResearch['last_at'], false)) ?></span><?php endif; ?>
                 <?php elseif ($cityResearch['status'] === 'current'): ?>
                     <!-- Green, not red — research has genuinely run; the count
                          is information, not a problem to fix. Some topics
@@ -375,6 +377,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')" style="display:inline-flex;align-items:center;gap:4px;">
                         <span class="pc-dot on" title="Researched what's findable for this city"></span>
                         <span style="font-size:.74rem;color:var(--pc-muted,#52607a);"><?= (int) $cityResearch['researched'] ?>/<?= (int) $cityResearch['total'] ?></span>
+                        <?php if ($cityResearch['last_at']): ?><span class="pc-date-code"><?= h(pluscities_short_datetime($cityResearch['last_at'], false)) ?></span><?php endif; ?>
                     </button>
                     <div class="pc-popover" id="pc-city-research-pop-<?= h($cityId) ?>">
                         <div>Not found (likely no public source exists): <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>
@@ -398,6 +401,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <td style="position:relative;">
                 <?php if ($d['researched'] === 'current'): ?>
                     <span class="pc-dot on" title="This page's content has been generated from today's research"></span>
+                    <?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?>
                 <?php elseif ($d['researched'] === 'stale'): ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
                         <span class="pc-dot fail" title="Needs Regenerate — this page's content predates research that's now available"></span>
@@ -410,10 +414,10 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <span class="pc-dot" title="No usable research exists yet for this page's own topics"></span>
                 <?php endif; ?>
             </td>
-            <td><span class="pc-dot <?= $d['written'] ? 'on' : '' ?>"></span></td>
+            <td><span class="pc-dot <?= $d['written'] ? 'on' : '' ?>"></span><?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?></td>
             <td style="position:relative;">
                 <?php if ($d['validated']): ?>
-                    <span class="pc-dot on"></span>
+                    <span class="pc-dot on"></span><?php if ($d['validated_at']): ?><span class="pc-date-code"><?= h($d['validated_at']) ?></span><?php endif; ?>
                 <?php else: ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-pop-<?= $i ?>').classList.toggle('open')">
                         <span class="pc-dot fail"></span>
@@ -433,9 +437,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     </div>
                 <?php endif; ?>
             </td>
-            <td><span class="pc-dot <?= $d['approved'] ? 'on' : '' ?>"></span></td>
-            <td><span class="pc-dot <?= $d['published'] ? 'on' : '' ?>"></span></td>
-            <td><span class="pc-dot <?= $d['live'] ? 'on' : ($d['unpublished'] ? 'fail' : '') ?>" <?= $d['unpublished'] ? 'title="Unpublished — was live, pulled down"' : '' ?>></span></td>
+            <td><span class="pc-dot <?= $d['approved'] ? 'on' : '' ?>"></span><?php if ($d['approved_at']): ?><span class="pc-date-code"><?= h($d['approved_at']) ?></span><?php endif; ?></td>
+            <td><span class="pc-dot <?= $d['published'] ? 'on' : '' ?>"></span><?php if ($d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
+            <td><span class="pc-dot <?= $d['live'] ? 'on' : ($d['unpublished'] ? 'fail' : '') ?>" <?= $d['unpublished'] ? 'title="Unpublished — was live, pulled down"' : '' ?>></span><?php if ($d['live'] && $d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
         </tr>
         <?php endforeach; ?>
     <?php endforeach; ?>

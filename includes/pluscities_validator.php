@@ -467,7 +467,7 @@ function pluscities_run_validator(string $page_id): array
     }
     unset($r);
 
-    $validation = ['hash_checked_against' => $page['draft_hash'], 'results' => $results];
+    $validation = ['hash_checked_against' => $page['draft_hash'], 'checked_at' => gmdate('c'), 'results' => $results];
     $db->prepare('UPDATE pages SET validation_json = ? WHERE page_id = ?')
        ->execute([json_encode($validation), $page_id]);
     return $validation;

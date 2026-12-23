@@ -105,6 +105,12 @@ function pluscities_db(): PDO
     if (!in_array('built_rev', $pagesCols, true)) {
         $db->exec('ALTER TABLE pages ADD COLUMN built_rev INTEGER DEFAULT 0');
     }
+    // approved_at — added 2026-12-23 so the Approved dot can show a short
+    // date/time, not just a bare dot. Set once, in pluscities_approve_page(),
+    // same moment approval_stage itself changes.
+    if (!in_array('approved_at', $pagesCols, true)) {
+        $db->exec('ALTER TABLE pages ADD COLUMN approved_at TEXT DEFAULT ""');
+    }
 
     $db->exec('CREATE TABLE IF NOT EXISTS blocks (
         id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,6 +145,13 @@ function pluscities_db(): PDO
     // equivalent of.
     if (!in_array('input_hash', $blocksCols, true)) {
         $db->exec('ALTER TABLE blocks ADD COLUMN input_hash TEXT DEFAULT ""');
+    }
+    // generated_at — added 2026-12-23 alongside the same dot/date-code ask:
+    // when a block's content was last actually written (not touched on a
+    // skipped no-op regenerate), so the Up to Date dot can show a short
+    // date/time instead of just a bare dot.
+    if (!in_array('generated_at', $blocksCols, true)) {
+        $db->exec('ALTER TABLE blocks ADD COLUMN generated_at TEXT DEFAULT ""');
     }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_blocks_page ON blocks(page_id)');
 

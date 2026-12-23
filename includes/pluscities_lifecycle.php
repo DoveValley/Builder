@@ -760,7 +760,7 @@ function pluscities_compute_draft_hash(string $page_id): string
 function pluscities_touch_page(string $page_id): void
 {
     $hash = pluscities_compute_draft_hash($page_id);
-    pluscities_db()->prepare('UPDATE pages SET draft_hash = ?, approval_stage = "none" WHERE page_id = ?')
+    pluscities_db()->prepare('UPDATE pages SET draft_hash = ?, approval_stage = "none", approved_at = "" WHERE page_id = ?')
         ->execute([$hash, $page_id]);
     pluscities_run_validator($page_id);
 }
@@ -979,8 +979,8 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
         pluscities_touch_page($block['page_id']);
         pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
         return ['ok' => true, 'msg' => ''];
@@ -1046,8 +1046,8 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
         pluscities_touch_page($block['page_id']);
         pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
         return ['ok' => true, 'msg' => ''];
@@ -1106,8 +1106,8 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             // text — see Niche Library) — title-cased only here, for the H1.
             $result['content']['heading'] = pluscities_title_case($primaryKeyword) . ' in ' . $context['city_label'];
         }
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
     } elseif ($block['block_type'] === 'niche_data_table') {
         // Niche-wide, not city-specific — the same reference table every
         // client in this niche shares, so there's no per-city dataset to
@@ -1584,8 +1584,8 @@ function pluscities_approve_page(string $page_id, string $actor, string $actor_r
     }
 
     $nextStage = !empty($client['requires_client_approval']) ? 'pending_client_review' : 'approved';
-    $db->prepare('UPDATE pages SET status = CASE WHEN status = "draft" THEN "approved" ELSE status END, approval_stage = ? WHERE page_id = ?')
-       ->execute([$nextStage, $page_id]);
+    $db->prepare('UPDATE pages SET status = CASE WHEN status = "draft" THEN "approved" ELSE status END, approval_stage = ?, approved_at = ? WHERE page_id = ?')
+       ->execute([$nextStage, $nextStage === 'approved' ? gmdate('c') : '', $page_id]);
 
     pluscities_log_event($actor, 'approve_page', 'page:' . $page_id, $nextStage === 'pending_client_review' ? 'sent to client for review' : '');
     return ['ok' => true, 'msg' => '', 'stage' => $nextStage];
@@ -1609,7 +1609,7 @@ function pluscities_client_approve_page(string $page_id, string $client_id, stri
         return ['ok' => false, 'msg' => 'This page isn\'t waiting on your approval.'];
     }
 
-    $db->prepare('UPDATE pages SET approval_stage = "approved" WHERE page_id = ?')->execute([$page_id]);
+    $db->prepare('UPDATE pages SET approval_stage = "approved", approved_at = ? WHERE page_id = ?')->execute([gmdate('c'), $page_id]);
     pluscities_log_event($actor, 'client_approve_page', 'page:' . $page_id, '');
     return ['ok' => true, 'msg' => ''];
 }
@@ -1800,7 +1800,8 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         // comparison — a column this function reads but the original
         // fact_ids-based version never needed, so the query predated it.
         // content_json added the same day for the Written fix below.
-        $blocksStmt = $db->prepare('SELECT block_type, classification, locked, fact_ids, input_hash, content_json FROM blocks WHERE page_id = ?');
+        // generated_at added alongside the per-dot date-code ask.
+        $blocksStmt = $db->prepare('SELECT block_type, classification, locked, fact_ids, input_hash, content_json, generated_at FROM blocks WHERE page_id = ?');
         $blocksStmt->execute([$page['page_id']]);
         $pageBlocks = $blocksStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -1815,10 +1816,12 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         // uploaded / no Census data exists yet for this city, a legitimate
         // "nothing to show" state, not a block someone forgot to write.
         $written = true;
+        $writtenAt = null;
         foreach ($pageBlocks as $b) {
             if ($b['classification'] !== 'editable') continue;
             $c = trim((string) ($b['content_json'] ?? ''));
-            if ($c === '' || $c === '{}') { $written = false; break; }
+            if ($c === '' || $c === '{}') { $written = false; continue; }
+            if ($b['generated_at'] > $writtenAt) $writtenAt = $b['generated_at'];
         }
 
         $research = pluscities_page_research_status($page, $pageBlocks);
@@ -1841,10 +1844,13 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         // not a guess.
         $isLive = $page['status'] === 'live';
         $hasPendingChange = true; // default for a page that was never published at all
+        $publishedAt = null;
         if ($isLive && $page['live_revision_id'] !== null) {
-            $revStmt = $db->prepare('SELECT hash FROM revisions WHERE page_id = ? AND number = ?');
+            $revStmt = $db->prepare('SELECT hash, created_at FROM revisions WHERE page_id = ? AND number = ?');
             $revStmt->execute([$page['page_id'], $page['live_revision_id']]);
-            $liveHash = $revStmt->fetchColumn();
+            $revRow = $revStmt->fetch(PDO::FETCH_ASSOC);
+            $liveHash = $revRow['hash'] ?? false;
+            $publishedAt = $revRow['created_at'] ?? null;
             $hasPendingChange = ($liveHash === false) || ($liveHash !== $page['draft_hash']);
         }
         // Live with nothing pending: Written/Validated/Approved describe the
@@ -1857,6 +1863,17 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
             $validated = true;
             $approved = true;
         }
+
+        // Date codes per dot (2026-12-23, Scott's ask: every dot that has a
+        // real timestamp behind it should show one, short). Falls back to
+        // $publishedAt for Written/Validated/Approved on an already-live,
+        // nothing-pending page whose OWN timestamp is blank — true for any
+        // page approved before this column existed, or whose approval_stage
+        // got reset by a later no-op touch. Still an honest date: the live
+        // content really was written/validated/approved by publish time.
+        $writtenAtShown = $writtenAt ?: ($isLive && !$hasPendingChange ? $publishedAt : null);
+        $validatedAtShown = ($validation['checked_at'] ?? null) ?: ($isLive && !$hasPendingChange ? $publishedAt : null);
+        $approvedAtShown = ($page['approved_at'] ?: null) ?: ($isLive && !$hasPendingChange ? $publishedAt : null);
 
         $rows[] = [
             'page' => $page,
@@ -1871,6 +1888,10 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
                 'live'       => $isLive,
                 'unpublished' => $page['status'] === 'unpublished',
                 'pending_change' => $isLive && $hasPendingChange,
+                'written_at'   => pluscities_short_datetime($writtenAtShown),
+                'validated_at' => pluscities_short_datetime($validatedAtShown),
+                'approved_at'  => pluscities_short_datetime($approvedAtShown),
+                'published_at' => pluscities_short_datetime($publishedAt),
             ],
             'validation' => $validation,
             'validation_current' => $validationCurrent,
@@ -2134,17 +2155,20 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
 
     $missing = [];
     $researched = 0;
-    $factStmt = $db->prepare('SELECT 1 FROM fact_cards WHERE scope = "city" AND scope_key = ? AND topic = ? AND status = "active"');
+    $lastAt = null;
+    $factStmt = $db->prepare('SELECT checked_at FROM fact_cards WHERE scope = "city" AND scope_key = ? AND topic = ? AND status = "active"');
     foreach (array_keys($neededTopics) as $topic) {
         $factStmt->execute([$city_id, $topic]);
-        if ($factStmt->fetchColumn()) $researched++; else $missing[] = $topic;
+        $checkedAt = $factStmt->fetchColumn();
+        if ($checkedAt !== false) { $researched++; if ($checkedAt > $lastAt) $lastAt = $checkedAt; } else { $missing[] = $topic; }
     }
 
     if ($needsNeighborhoods) {
-        $dataStmt = $db->prepare('SELECT 1 FROM datasets WHERE city_id = ? AND provider = ?');
+        $dataStmt = $db->prepare('SELECT fetched_at FROM datasets WHERE city_id = ? AND provider = ?');
         foreach (['zip_codes', 'landmarks'] as $provider) {
             $dataStmt->execute([$city_id, $provider]);
-            if ($dataStmt->fetchColumn()) $researched++; else $missing[] = $provider;
+            $fetchedAt = $dataStmt->fetchColumn();
+            if ($fetchedAt !== false) { $researched++; if ($fetchedAt > $lastAt) $lastAt = $fetchedAt; } else { $missing[] = $provider; }
         }
     }
 
@@ -2159,7 +2183,19 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
     // no longer treated as a reason to show red.
     $status = $researched === 0 ? 'none' : 'current';
     $total = count($neededTopics) + ($needsNeighborhoods ? 2 : 0);
-    return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing];
+    return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing, 'last_at' => $lastAt];
+}
+
+/** Compact date code for a status dot — e.g. "12/23 8:11pm", or just
+ *  "12/23" with $with_time=false. '' in, '' out, so a caller can always
+ *  echo the result unconditionally. Added 2026-12-23: Scott's ask for every
+ *  dot that has a real timestamp behind it to show one, short. */
+function pluscities_short_datetime(?string $iso, bool $with_time = true): string
+{
+    if (!$iso) return '';
+    $ts = strtotime($iso);
+    if ($ts === false) return '';
+    return date($with_time ? 'n/j g:ia' : 'n/j', $ts);
 }
 
 function pluscities_page_research_status(array $page, array $blocks): array
