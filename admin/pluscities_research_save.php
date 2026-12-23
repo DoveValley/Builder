@@ -105,8 +105,9 @@ $actor = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] 
 $launch = pluscities_research_launch($clientId, $validCityIds, $mode, $force, $actor, $topic, $sourceUrl, $claimHint);
 
 $progressParams = $backParams + [
+    'type'   => 'research',
     'run_id' => $launch['run_id'],
     'msg'    => ($launch['started'] ? 'success:' : 'warning:')
         . ($launch['msg'] ?: 'Researching ' . count($validCityIds) . ' cit' . (count($validCityIds) === 1 ? 'y' : 'ies') . ' in the background…'),
 ];
-header('Location: pluscities_research_progress.php?' . http_build_query($progressParams)); exit;
+header('Location: pluscities_job_progress.php?' . http_build_query($progressParams)); exit;

@@ -1799,16 +1799,64 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
         // added 2026-12-23 alongside that check's redefinition to a hash
         // comparison — a column this function reads but the original
         // fact_ids-based version never needed, so the query predated it.
-        $blocksStmt = $db->prepare('SELECT block_type, classification, locked, fact_ids, input_hash FROM blocks WHERE page_id = ?');
+        // content_json added the same day for the Written fix below.
+        $blocksStmt = $db->prepare('SELECT block_type, classification, locked, fact_ids, input_hash, content_json FROM blocks WHERE page_id = ?');
         $blocksStmt->execute([$page['page_id']]);
         $pageBlocks = $blocksStmt->fetchAll(PDO::FETCH_ASSOC);
-        $written = count($pageBlocks) > 0;
+
+        // Written: every AI-generated ('editable') block has real content,
+        // not just "do block rows exist" — redefined 2026-12-23 alongside
+        // the Researched/Up to Date split. The old version showed green for
+        // a page whose blocks were scaffolded but never actually written
+        // (content_json = "{}"), confirmed live earlier the same day (the 6
+        // genuinely-empty blocks the unsupported_claim validator check
+        // caught). 'automatic'/'client-supplied' blocks are excluded — an
+        // empty service_gallery or housing_stock just means no photos were
+        // uploaded / no Census data exists yet for this city, a legitimate
+        // "nothing to show" state, not a block someone forgot to write.
+        $written = true;
+        foreach ($pageBlocks as $b) {
+            if ($b['classification'] !== 'editable') continue;
+            $c = trim((string) ($b['content_json'] ?? ''));
+            if ($c === '' || $c === '{}') { $written = false; break; }
+        }
 
         $research = pluscities_page_research_status($page, $pageBlocks);
 
         $validation = json_decode($page['validation_json'] ?: '[]', true) ?: [];
         $validationCurrent = ($validation['hash_checked_against'] ?? null) === $page['draft_hash'];
         $validated = $validationCurrent && pluscities_validation_all_pass($validation);
+        $approved  = $page['approval_stage'] === 'approved';
+
+        // Has the CURRENT draft actually diverged from what's live — added
+        // 2026-12-23. Before this, a live page that was later edited or
+        // regenerated showed Approved/Validated flip back to red even
+        // though nothing about the live site itself had changed, because
+        // approval_stage resets to 'none' on every edit regardless of
+        // whether the page is already live. Confirmed live: 59 of 258 live
+        // pages were in exactly this state, including one from this
+        // session's own testing. revisions.hash stores the exact draft_hash
+        // that WAS live at publish time, so comparing it to the CURRENT
+        // draft_hash is a real, cheap "is there a pending change" check —
+        // not a guess.
+        $isLive = $page['status'] === 'live';
+        $hasPendingChange = true; // default for a page that was never published at all
+        if ($isLive && $page['live_revision_id'] !== null) {
+            $revStmt = $db->prepare('SELECT hash FROM revisions WHERE page_id = ? AND number = ?');
+            $revStmt->execute([$page['page_id'], $page['live_revision_id']]);
+            $liveHash = $revStmt->fetchColumn();
+            $hasPendingChange = ($liveHash === false) || ($liveHash !== $page['draft_hash']);
+        }
+        // Live with nothing pending: Written/Validated/Approved describe the
+        // SAME content that's already live and already went through the
+        // whole pipeline once — show them satisfied rather than replaying
+        // approval_stage's "reset on every edit" machinery for content that
+        // hasn't actually changed since.
+        if ($isLive && !$hasPendingChange) {
+            $written = true;
+            $validated = true;
+            $approved = true;
+        }
 
         $rows[] = [
             'page' => $page,
@@ -1818,10 +1866,11 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
                 'researched' => $research['status'],
                 'written'    => $written,
                 'validated'  => $validated,
-                'approved'   => $page['approval_stage'] === 'approved',
+                'approved'   => $approved,
                 'published'  => $page['live_revision_id'] !== null,
-                'live'       => $page['status'] === 'live',
+                'live'       => $isLive,
                 'unpublished' => $page['status'] === 'unpublished',
+                'pending_change' => $isLive && $hasPendingChange,
             ],
             'validation' => $validation,
             'validation_current' => $validationCurrent,

@@ -274,7 +274,7 @@ if ($action === 'create') {
             $clientId, $cities, $validServices,
             (int) ($_POST['first_city_drive_minutes'] ?? 15), $actor, $excludedCombos
         );
-        header('Location: pluscities_bulk_progress.php?client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
+        header('Location: pluscities_job_progress.php?type=bulk&client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
             . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . 'Client "' . $businessName . '" created. ' . ($launch['msg'] ?: 'Building ' . count($cities) . ' x ' . count($validServices) . ' pages in the background…'))
         ); exit;
     }

@@ -84,14 +84,14 @@ $activeResearchRuns = $agency ? pluscities_active_research_runs_for_agency($agen
 <div class="alert alert-warning">
     Building pages in background — <?= h($abr['business_name']) ?>: <?= (int) ($abr['run']['done'] ?? 0) ?> of
     <?= (int) ($abr['run']['total'] ?? 0) ?> done.
-    <a href="pluscities_bulk_progress.php?client_id=<?= h($abr['client_id']) ?>&run_id=<?= h($abr['run']['run_id']) ?>">Watch progress &rarr;</a>
+    <a href="pluscities_job_progress.php?type=bulk&client_id=<?= h($abr['client_id']) ?>&run_id=<?= h($abr['run']['run_id']) ?>">Watch progress &rarr;</a>
 </div>
 <?php endforeach; ?>
 <?php foreach ($activeResearchRuns as $arr): ?>
 <div class="alert alert-warning">
     Researching cities in background — <?= h($arr['business_name']) ?>: <?= (int) ($arr['run']['done'] ?? 0) ?> of
     <?= (int) ($arr['run']['total'] ?? 0) ?> done.
-    <a href="pluscities_research_progress.php?client_id=<?= h($arr['client_id']) ?>&run_id=<?= h($arr['run']['run_id']) ?>">Watch progress &rarr;</a>
+    <a href="pluscities_job_progress.php?type=research&client_id=<?= h($arr['client_id']) ?>&run_id=<?= h($arr['run']['run_id']) ?>">Watch progress &rarr;</a>
 </div>
 <?php endforeach; ?>
 

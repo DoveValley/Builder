@@ -103,19 +103,28 @@ lpc_admin_open('pluscities_clients', 'Overview');
     $serviceAreaUrl = 'https://' . $domain . '/' . trim($urlBasePath, '/') . '/';
     $activeBulkRun = pluscities_active_bulk_run($clientId);
     $activeResearchRun = pluscities_active_research_run($clientId);
+    $activeBulkActionRun = pluscities_active_bulk_action_run($clientId);
 ?>
 <?php if ($activeBulkRun): ?>
 <div class="alert alert-warning">
     Building pages in background — <?= h($businessName) ?>: <?= (int) ($activeBulkRun['done'] ?? 0) ?> of
     <?= (int) ($activeBulkRun['total'] ?? 0) ?> done.
-    <a href="pluscities_bulk_progress.php?client_id=<?= h($clientId) ?>&run_id=<?= h($activeBulkRun['run_id']) ?>">Watch progress &rarr;</a>
+    <a href="pluscities_job_progress.php?type=bulk&client_id=<?= h($clientId) ?>&run_id=<?= h($activeBulkRun['run_id']) ?>">Watch progress &rarr;</a>
 </div>
 <?php endif; ?>
 <?php if ($activeResearchRun): ?>
 <div class="alert alert-warning">
     Researching cities in background — <?= h($businessName) ?>: <?= (int) ($activeResearchRun['done'] ?? 0) ?> of
     <?= (int) ($activeResearchRun['total'] ?? 0) ?> done.
-    <a href="pluscities_research_progress.php?client_id=<?= h($clientId) ?>&run_id=<?= h($activeResearchRun['run_id']) ?>">Watch progress &rarr;</a>
+    <a href="pluscities_job_progress.php?type=research&client_id=<?= h($clientId) ?>&run_id=<?= h($activeResearchRun['run_id']) ?>">Watch progress &rarr;</a>
+</div>
+<?php endif; ?>
+<?php if ($activeBulkActionRun): ?>
+<div class="alert alert-warning">
+    <?= h(($activeBulkActionRun['action'] ?? '') === 'validate' ? 'Validating' : 'Regenerating') ?> pages in background —
+    <?= h($businessName) ?>: <?= (int) ($activeBulkActionRun['done'] ?? 0) ?> of
+    <?= (int) ($activeBulkActionRun['total'] ?? 0) ?> done.
+    <a href="pluscities_job_progress.php?type=bulk_action&client_id=<?= h($clientId) ?>&run_id=<?= h($activeBulkActionRun['run_id']) ?>">Watch progress &rarr;</a>
 </div>
 <?php endif; ?>
 <div class="pc-card">

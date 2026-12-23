@@ -69,6 +69,57 @@ if (!$pageIds) {
 }
 
 $db = pluscities_db();
+
+// validate/regenerate_unlocked detach into a background job instead of
+// running inline — added 2026-12-23 after a real production incident: this
+// loop used to run synchronously inside the web request, and for a client
+// with enough unlocked/un-cached blocks it ran long enough for Cloudflare to
+// time out (524). Apache then saw the client connection drop and killed the
+// PHP process mid-batch, silently leaving the rest of the pages untouched
+// with no record anywhere of what had run. See includes/pluscities_bulk_
+// action_cli.php's own doc comment for the full incident.
+//
+// Scoped to a SINGLE client (one background-job directory per client, same
+// as every other detached job here) — first resolve which client(s) the
+// authorized subset of $pageIds actually belongs to. The checkbox form and
+// the filtered "all" action are both normally single-client already (the
+// checkbox table only ever renders one expanded client's own pages; the
+// "all filtered" button carries whatever client_id filter was active); only
+// a genuinely unfiltered, cross-client fleet sweep can still span more than
+// one, and that rare case intentionally falls through to the old
+// synchronous loop below rather than invent a multi-job tracking screen for
+// a case this action was never really meant for.
+if ($action === 'validate' || $action === 'regenerate_unlocked') {
+    $authorizedIds = [];
+    $clientIdsSeen = [];
+    $clientLookup = $db->prepare('SELECT client_id FROM pages WHERE page_id = ?');
+    foreach ($pageIds as $pageId) {
+        $pageId = (string) $pageId;
+        $clientLookup->execute([$pageId]);
+        $cid = $clientLookup->fetchColumn();
+        if (!$cid || !pluscities_actor_can_access_client($cid)) continue;
+        $authorizedIds[] = $pageId;
+        $clientIdsSeen[$cid] = true;
+    }
+    if (!$authorizedIds) {
+        header('Location: ' . $redirectTo('error:No pages selected')); exit;
+    }
+    if (count($clientIdsSeen) === 1) {
+        $launch = pluscities_bulk_action_launch(array_key_first($clientIdsSeen), $authorizedIds, $action, $forceRegen, $actor);
+        $progressParams = $backParams + [
+            'type'   => 'bulk_action',
+            'run_id' => $launch['run_id'],
+            'msg'    => ($launch['started'] ? 'success:' : 'warning:')
+                . ($launch['msg'] ?: ucfirst($action === 'validate' ? 'validating' : 'regenerating') . ' ' . count($authorizedIds) . ' page(s) in the background…'),
+        ];
+        header('Location: pluscities_job_progress.php?' . http_build_query($progressParams)); exit;
+    }
+    // Multi-client fleet sweep — falls through to the synchronous loop below
+    // unchanged, scoped to $authorizedIds (already access-checked) instead
+    // of re-deriving/re-checking $pageIds a second time down there.
+    $pageIds = $authorizedIds;
+}
+
 $okCount = 0;
 $failMsgs = [];
 
@@ -86,7 +137,9 @@ foreach ($pageIds as $pageId) {
     if ($action === 'validate') {
         // Always "succeeds" (ran), same as the single-page Validate button —
         // a failing check isn't an error in the ACTION, it's the real
-        // content state the dots show afterward.
+        // content state the dots show afterward. Only ever reached here for
+        // the rare multi-client fleet sweep — the common single-client case
+        // detaches into a background job above and never falls through.
         pluscities_run_validator($pageId);
         $okCount++;
     } elseif ($action === 'approve') {

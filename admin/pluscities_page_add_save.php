@@ -125,6 +125,6 @@ if (count($validCities) === 1 && count($validServices) === 1) {
 // happy-path blocks automatically, same as the wizard's own bulk path; the
 // CLI job adds each real city to target_cities itself as it goes.
 $launch = pluscities_bulk_create_pages_launch($clientId, $validCities, $validServices, $driveMinutes, $actor, $excludedCombos);
-header('Location: pluscities_bulk_progress.php?client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
+header('Location: pluscities_job_progress.php?type=bulk&client_id=' . urlencode($clientId) . '&run_id=' . urlencode($launch['run_id'])
     . '&msg=' . urlencode(($launch['started'] ? 'success:' : 'warning:') . ($launch['msg'] ?: 'Building ' . count($validCities) . ' x ' . count($validServices) . ' pages in the background…'))
 ); exit;

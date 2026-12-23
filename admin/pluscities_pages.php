@@ -151,6 +151,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-page-link{font-weight:700;color:var(--pc-ink,#1c2b45);text-decoration:none;}
 .pc-page-link:hover{text-decoration:underline;}
 .pc-unpublished-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;}
+.pc-pending-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;}
 .pc-popover{display:none;position:absolute;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:12px 14px;min-width:280px;text-align:left;font-size:.8rem;}
 .pc-popover.open{display:block;}
 .pc-popover .pc-check-row{display:flex;gap:6px;padding:3px 0;}
@@ -384,6 +385,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             <td class="pc-td-left" style="padding-left:24px;">
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
+                <?php if ($d['pending_change']): ?><span class="pc-pending-pill" title="Live page is unaffected — a newer draft exists and needs Validate/Approve/Publish again before it replaces what's live">Update pending</span><?php endif; ?>
             </td>
             <td><!-- Researched is a per-CITY fact, shown once on the city row above, not repeated per page --></td>
             <td style="position:relative;">
