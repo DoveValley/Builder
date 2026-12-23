@@ -930,6 +930,13 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             // Merged into client_facts (not $facts) because these are precise
             // strings (a ZIP code, a proper noun) that must render verbatim,
             // same trust tier client_facts already gives a phone number.
+            // zip_codes is a live-fetch-capable dataset provider (unlike
+            // landmarks, which is cache-read only here) — same require-before-
+            // first-read pattern soils_geology already needs (line ~524),
+            // without it pluscities_dataset_get()'s function_exists guard
+            // silently no-ops on a cold cache instead of ever fetching.
+            require_once __DIR__ . '/../admin/infra/lib/zippopotam.php';
+            require_once __DIR__ . '/../admin/infra/lib/cities.php';
             $facts = [];
             $editableClientFacts = array_merge($clientFacts, pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key'], $context['city_label']));
         } else {

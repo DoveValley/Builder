@@ -20,6 +20,7 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/multisite/batch.php'; // ms_pid_start_time() — liveness bookkeeping, shared not reinvented
 require_once __DIR__ . '/../admin/infra/lib/cities.php'; // infra_city_get() — used by the SERP source-finder
+require_once __DIR__ . '/../admin/infra/lib/zippopotam.php'; // infra_zippopotam_zips_for_city() — the zip_codes dataset provider
 
 $clientId = $argv[1] ?? '';
 $runId = ''; $cityIdsArg = ''; $mode = 'auto'; $force = false; $actor = 'system:research';

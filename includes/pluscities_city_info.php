@@ -158,9 +158,17 @@ function pluscities_ensure_city_info(string $city_id, bool $force = false): arra
         $sourceUrl = $fetched['source'];
     }
 
+    // 'landmarks' dataset (admin/infra/lib/zippopotam.php's sibling SERP+AI
+    // research, pluscities_research_city_landmarks()), not the 'neighborhoods'
+    // fact-card topic — the real 'neighborhoods' editable block stopped
+    // reading that topic 2026-12-22 (commit 9d4bdabd) in favor of real
+    // per-city ZIP/landmark data; this narrative had been left pointed at the
+    // now-abandoned path, where only 3 cities platform-wide ever had an
+    // active card, so the angle was silently blank almost everywhere.
     $neighborhoods = '';
-    $facts = pluscities_fact_card_get_active('city', $city_id, 'neighborhoods');
-    if ($facts) $neighborhoods = implode('; ', array_column($facts, 'claim'));
+    $landDs = pluscities_dataset_get($city_id, 'landmarks');
+    $namedNeighborhoods = $landDs['values']['neighborhoods'] ?? [];
+    if ($namedNeighborhoods) $neighborhoods = implode(', ', $namedNeighborhoods);
     $narrative = pluscities_city_info_write_narrative(
         $city['city'], $city['state'], (string) ($city['population'] ?? ''), $neighborhoods
     );

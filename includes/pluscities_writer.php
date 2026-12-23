@@ -471,17 +471,29 @@ function pluscities_pick_rotating_subset(array $pool, int $max, string $seed_key
  * — the client_facts channel already carries that exact guarantee for phone
  * numbers and license numbers all session, reused here rather than building
  * a second, separate "state this verbatim" mechanism.
+ *
+ * Reads two SEPARATE providers (2026-12-23, replacing the original single
+ * 'city_landmarks' row): 'zip_codes' is deterministic government data
+ * (admin/infra/lib/zippopotam.php, no SERP/AI involved, never wrong),
+ * 'landmarks' is SERP+AI-extracted (pluscities_research_city_landmarks()).
+ * Splitting them means a bad landmarks extraction can never taint a ZIP
+ * list, and either can be (re)researched independently. The original single
+ * row only ever existed for 12 Septic cities (a one-time manual seed, no
+ * repeatable research path) — migrated into these two providers rather than
+ * kept as a second permanent read path.
  */
 function pluscities_local_area_client_facts(string $city_id, string $service_key, string $city_label = ''): array
 {
-    $ds = pluscities_dataset_get($city_id, 'city_landmarks');
-    $values = $ds['values'] ?? [];
-    if (!$values) return [];
+    $zipDs  = pluscities_dataset_get($city_id, 'zip_codes');
+    $landDs = pluscities_dataset_get($city_id, 'landmarks');
+    $zips          = $zipDs['values']['zip_codes'] ?? [];
+    $landmarksAll  = $landDs['values']['landmarks'] ?? [];
+    $neighborhoodsAll = $landDs['values']['neighborhoods'] ?? [];
+    if (!$zips && !$landmarksAll && !$neighborhoodsAll) return [];
 
     $seed = $city_id . '|' . $service_key;
-    $zips = $values['zip_codes'] ?? [];
-    $landmarks = pluscities_pick_rotating_subset($values['landmarks'] ?? [], 3, $seed . '|landmarks');
-    $neighborhoods = pluscities_pick_rotating_subset($values['neighborhoods'] ?? [], 3, $seed . '|neighborhoods');
+    $landmarks = pluscities_pick_rotating_subset($landmarksAll, 3, $seed . '|landmarks');
+    $neighborhoods = pluscities_pick_rotating_subset($neighborhoodsAll, 3, $seed . '|neighborhoods');
 
     $facts = [];
     if ($zips) {

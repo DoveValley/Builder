@@ -44,7 +44,18 @@ function pluscities_driver_library(): array
         'hoa'           => ['block' => 'hoa_rules',     'source' => ['type' => 'research', 'topic' => 'hoa'],            'visual' => null],
         'seasons'       => ['block' => 'seasonal_guide','source'  => ['type' => 'research', 'topic' => 'seasons'],        'visual' => null],
         'hazards'       => ['block' => 'hazards',       'source' => ['type' => 'research', 'topic' => 'hazards'],        'visual' => null],
-        'neighborhoods' => ['block' => 'neighborhoods', 'source' => ['type' => 'research', 'topic' => 'neighborhoods'],  'visual' => null],
+        // 'dataset', not 'research' — the real neighborhoods block stopped
+        // reading the 'neighborhoods' fact-card topic 2026-12-22 (commit
+        // 9d4bdabd) in favor of real per-city ZIP/landmark data
+        // (includes/pluscities_writer.php's pluscities_local_area_client_
+        // facts(), 'landmarks' + 'zip_codes' providers) — this entry was left
+        // pointed at the abandoned path until fixed 2026-12-23. 'landmarks'
+        // specifically (not 'zip_codes'): pluscities_dataset_get() never
+        // live-fetches 'landmarks' on a cache miss (only an explicit research
+        // action writes it), matching this function's own "cache READ ONLY,
+        // never triggers new research" contract; 'zip_codes' DOES live-fetch
+        // on a miss (admin/infra/lib/zippopotam.php), which would violate it.
+        'neighborhoods' => ['block' => 'neighborhoods', 'source' => ['type' => 'dataset', 'provider' => 'landmarks'],  'visual' => null],
         'utilities'     => ['block' => 'utilities',     'source' => ['type' => 'research', 'topic' => 'utilities'],      'visual' => null],
     ];
 }

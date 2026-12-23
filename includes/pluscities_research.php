@@ -64,6 +64,19 @@ function pluscities_dataset_get(string $city_id, string $provider, bool $force =
         $result = pluscities_climate_chart_shell_fetch($city, $oldNicheSlug);
         if ($result === null || empty($result['updates'])) return null;
         $values = $result['updates'];
+    } elseif ($provider === 'zip_codes') {
+        // Deterministic, not AI-researched — includes/pluscities_writer.php's
+        // 'neighborhoods' block treats these as precise strings that must
+        // render verbatim, same trust tier it already gives a phone number.
+        // A government-sourced reverse lookup (admin/infra/lib/zippopotam.php)
+        // gives that guarantee for free; a SERP+AI claim never could.
+        if (!function_exists('infra_zippopotam_zips_for_city')) return null; // caller forgot to require zippopotam.php
+        if (!function_exists('infra_city_get')) return null; // caller forgot to require cities.php
+        $city = infra_city_get($city_id);
+        if (!$city) return null;
+        $zips = infra_zippopotam_zips_for_city((string) $city['city'], (string) $city['ss']);
+        if ($zips === null) return null;
+        $values = ['zip_codes' => $zips];
     } elseif ($provider === 'soil_sda') {
         // includes/pluscities_soil_snapshot.php — real USDA Soil Data Access
         // lookup (admin/infra/lib/soil_data.php), one point per city. Unlike
@@ -194,16 +207,17 @@ function pluscities_extract_pdf_text(string $pdfBytes, string $sourceUrl): array
 }
 
 /**
- * Researches ONE fact card from a real, already-fetched source page — never
- * from the model's own knowledge. $sourceUrl is the candidate page to fetch;
- * Phase 1 passes one known-good URL per topic by hand (finding the right
- * official source automatically is a real but separate Phase 2 capability —
- * see spec Section 3's source-priority rule, which this still enforces, it
- * just doesn't yet choose the URL on its own).
+ * Fetches one candidate source page and reduces it to plain, bounded text —
+ * the one real HTTP-fetch-and-extract step every research path needs
+ * (originally only pluscities_research_run()'s own inline logic; factored
+ * out 2026-12-23 so pluscities_research_city_landmarks() below could reuse
+ * it instead of a second copy). Never returns anything from the model's own
+ * knowledge — this is purely "what's actually on the page," the one thing
+ * every caller grounds its AI extraction step in.
  *
- * @return array{ok:bool,msg:string,card:?array}
+ * @return array{ok:bool,text:?string,title:string,msg:string}
  */
-function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint): array
+function pluscities_fetch_page_text(string $sourceUrl): array
 {
     // infra_http() is built for JSON APIs and doesn't follow redirects — real
     // city/county sites redirect their own pages often enough that one hop
@@ -222,7 +236,7 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         $fetch = infra_http('GET', $redirectUrl, ['timeout' => 20, 'headers' => $uaHeader]);
     }
     if ($fetch['code'] !== 200 || $fetch['raw'] === '') {
-        return ['ok' => false, 'msg' => 'Could not fetch ' . $sourceUrl . ' (HTTP ' . $fetch['code'] . ')', 'card' => null];
+        return ['ok' => false, 'text' => null, 'title' => '', 'msg' => 'Could not fetch ' . $sourceUrl . ' (HTTP ' . $fetch['code'] . ')'];
     }
 
     // Official city/county sources publish exactly this kind of informational
@@ -231,7 +245,7 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
     // municipal servers don't always set that header correctly.
     if (str_starts_with($fetch['raw'], '%PDF')) {
         [$text, $sourceTitle] = pluscities_extract_pdf_text($fetch['raw'], $sourceUrl);
-        if ($text === null) return ['ok' => false, 'msg' => 'Could not extract text from PDF at ' . $sourceUrl, 'card' => null];
+        if ($text === null) return ['ok' => false, 'text' => null, 'title' => $sourceTitle, 'msg' => 'Could not extract text from PDF at ' . $sourceUrl];
     } else {
         // Strip tags/scripts to plain text — the model is grounded in this
         // text only, per the writer/research contract's "nothing from the
@@ -243,6 +257,25 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         $sourceTitle = $titleMatch ? trim(html_entity_decode($titleMatch[1])) : $sourceUrl;
     }
     $text = mb_substr($text, 0, 60000); // keep the prompt bounded — real municipal pages/documents run long
+    return ['ok' => true, 'text' => $text, 'title' => $sourceTitle, 'msg' => ''];
+}
+
+/**
+ * Researches ONE fact card from a real, already-fetched source page — never
+ * from the model's own knowledge. $sourceUrl is the candidate page to fetch;
+ * Phase 1 passes one known-good URL per topic by hand (finding the right
+ * official source automatically is a real but separate Phase 2 capability —
+ * see spec Section 3's source-priority rule, which this still enforces, it
+ * just doesn't yet choose the URL on its own).
+ *
+ * @return array{ok:bool,msg:string,card:?array}
+ */
+function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint): array
+{
+    $page = pluscities_fetch_page_text($sourceUrl);
+    if (!$page['ok']) return ['ok' => false, 'msg' => $page['msg'], 'card' => null];
+    $text = $page['text'];
+    $sourceTitle = $page['title'];
 
     $prompt = "You are extracting ONE factual claim from the page text below, for the topic \"$topic\" "
         . "about \"$scope_key\". What we're looking for: $claimHint\n\n"
@@ -392,6 +425,89 @@ function pluscities_research_city_topic(string $city_id, string $topic, bool $fo
 }
 
 /**
+ * Real named neighborhoods + notable landmarks for one city — SERP+AI
+ * extraction, same pipeline discipline as pluscities_research_city_topic()
+ * above, just returning a flat list instead of one cited claim+quote (a
+ * city's real neighborhoods/landmarks are naturally a SET, not a single
+ * sentence). Stored as a 'landmarks' dataset row (pluscities_dataset_get()
+ * only ever READS this provider, never fetches it — same cache-read
+ * contract as the dataset table's other rows; this function is the only
+ * writer), kept deliberately separate from the 'zip_codes' provider (pure
+ * government data, no AI, no SERP — see admin/infra/lib/zippopotam.php) so a
+ * bad extraction here can never touch a ZIP list that's never wrong.
+ *
+ * includes/pluscities_writer.php's pluscities_local_area_client_facts()
+ * merges this with zip_codes at read time — the 'neighborhoods' editable
+ * block was previously only ever populated by a one-time manual seed (12
+ * Septic cities, commit 9d4bdabd) with no way to extend it to any other
+ * city; this is that missing repeatable path.
+ *
+ * Deliberately only ever called from an explicit admin "Research" action —
+ * never from page creation or any build path, same discipline as
+ * pluscities_research_city_topic().
+ *
+ * @return array{ok:bool,msg:string,values:?array}
+ */
+function pluscities_research_city_landmarks(string $city_id, bool $force = false): array
+{
+    if (!$force) {
+        $existing = pluscities_dataset_get($city_id, 'landmarks');
+        if ($existing) return ['ok' => true, 'msg' => 'Already researched — use force re-research to redo it.', 'values' => $existing['values']];
+    }
+    if (!function_exists('infra_kw_has_creds') || !infra_kw_has_creds('dataforseo')) {
+        return ['ok' => false, 'msg' => 'DataForSEO isn\'t configured — can\'t search for a source.', 'values' => null];
+    }
+
+    $cityRow = function_exists('infra_city_get') ? infra_city_get($city_id) : null;
+    $cityName = $cityRow['city'] ?? $city_id;
+    $stateAbbr = $cityRow['ss'] ?? '';
+    $query = '"' . $cityName . ', ' . $stateAbbr . '" neighborhoods landmarks';
+
+    $creds = infra_kw_provider('dataforseo');
+    $candidates = infra_serp_find_sources($creds, $query, $cityName, 5);
+    if (!$candidates) return ['ok' => false, 'msg' => 'No official-looking source found for neighborhoods/landmarks.', 'values' => null];
+
+    $lastMsg = 'No candidate source actually supported a real list.';
+    foreach ($candidates as $candidate) {
+        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolvedUrl === null) continue;
+
+        $page = pluscities_fetch_page_text($resolvedUrl);
+        if (!$page['ok']) { $lastMsg = $page['msg']; continue; }
+
+        $prompt = "Extract real named neighborhoods/districts AND real notable landmarks (parks, downtown "
+            . "squares, well-known buildings, historic districts — NOT businesses) for \"$cityName, "
+            . "$stateAbbr\" from the page text below. Use ONLY names that actually appear in the page text — "
+            . "never add anything from your own general knowledge, and never include a name for a different "
+            . "city or county. If the page doesn't actually name any real neighborhoods or landmarks for this "
+            . "specific city, say so.\n\n"
+            . "Reply as JSON only: {\"found\": true|false, \"neighborhoods\": [\"...\"], \"landmarks\": [\"...\"]}"
+            . "\n\nPAGE TEXT:\n" . $page['text'];
+
+        $res = anthropic_message($prompt, ['max_tokens' => 400, 'model' => ANTHROPIC_SMART]);
+        if (!($res['ok'] ?? false)) { $lastMsg = $res['error'] ?? 'Research call failed.'; continue; }
+
+        $raw  = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim((string) $res['text']));
+        $json = json_decode(trim($raw), true);
+        if (!is_array($json) || empty($json['found'])) {
+            $lastMsg = 'The source page did not name real neighborhoods or landmarks for this city.';
+            continue;
+        }
+        $neighborhoods = array_values(array_filter(array_map('trim', (array) ($json['neighborhoods'] ?? []))));
+        $landmarks     = array_values(array_filter(array_map('trim', (array) ($json['landmarks'] ?? []))));
+        if (!$neighborhoods && !$landmarks) { $lastMsg = 'The source page named nothing usable.'; continue; }
+
+        $values = ['neighborhoods' => $neighborhoods, 'landmarks' => $landmarks,
+            'source_url' => $resolvedUrl, 'source_title' => $page['title']];
+        pluscities_db()->prepare('INSERT INTO datasets (city_id, provider, fetched_at, values_json) VALUES (?, ?, ?, ?)
+            ON CONFLICT(city_id, provider) DO UPDATE SET fetched_at = excluded.fetched_at, values_json = excluded.values_json')
+           ->execute([$city_id, 'landmarks', gmdate('c'), json_encode($values)]);
+        return ['ok' => true, 'msg' => '', 'values' => $values];
+    }
+    return ['ok' => false, 'msg' => $lastMsg, 'values' => null];
+}
+
+/**
  * The "grab it all" entry point — every catalog topic for one city. Without
  * $force, a topic that already has an active fact card is skipped outright
  * (research is "once, reuse everywhere," not "redo every time someone clicks
@@ -414,6 +530,24 @@ function pluscities_research_city_all_topics(string $city_id, bool $force = fals
         }
         $r = pluscities_research_city_topic($city_id, $topic, $force);
         $results[$topic] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
+    }
+
+    // zip_codes: deterministic government data, no SERP/AI cost — a single
+    // read-through call either hits cache or fetches, same as census_acs/
+    // soil_sda already behave everywhere else; $force re-fetches in case the
+    // city was renamed/corrected since the last (possibly empty) attempt.
+    // landmarks: real SERP+AI cost, so it follows the exact same
+    // already-researched/$force skip rule as every catalog topic above.
+    $zipCached = !$force && pluscities_dataset_get($city_id, 'zip_codes');
+    $zipResult = $zipCached ?: pluscities_dataset_get($city_id, 'zip_codes', $force);
+    $results['zip_codes'] = $zipCached
+        ? ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true]
+        : ['ok' => (bool) $zipResult, 'msg' => $zipResult ? '' : 'No ZIP codes found for this city name.', 'skipped' => false];
+    if (!$force && pluscities_dataset_get($city_id, 'landmarks')) {
+        $results['landmarks'] = ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true];
+    } else {
+        $r = pluscities_research_city_landmarks($city_id, $force);
+        $results['landmarks'] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
     }
     return $results;
 }
