@@ -966,13 +966,27 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
 
     // Service area + links is pure structural data — no writer call, nothing
     // to regenerate in the AI sense, just rebuilt from the current record.
+    // Skip-if-unchanged added 2026-12-23: this (and the two branches below)
+    // used to write and pluscities_touch_page() unconditionally on every
+    // regenerate, with no cache at all — confirmed live, this is why a page
+    // whose Researched/Up to Date dots were already green could still show
+    // "N regenerated" and flip Approved/Published back to pending: this
+    // block touched the page regardless of whether its own output had
+    // actually changed. Deterministic/no-AI blocks compare their freshly
+    // computed output directly against what's stored instead of a separate
+    // input hash — simpler and exactly as reliable, since there's no AI
+    // non-determinism to account for.
     if ($block['block_type'] === 'service_area') {
         $pageStmt = $db->prepare('SELECT * FROM pages WHERE page_id = ?');
         $pageStmt->execute([$block['page_id']]);
         $page   = $pageStmt->fetch(PDO::FETCH_ASSOC);
         $niche  = pluscities_niche_resolved($client['niche_id'] ?? '') ?? [];
         $result = pluscities_write_service_area_block($client, $page, $niche);
-        $db->prepare('UPDATE blocks SET content_json = ? WHERE id = ?')->execute([json_encode($result['content']), $block_id]);
+        $newJson = json_encode($result['content']);
+        if (!$force && $newJson === $block['content_json']) {
+            return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
+        }
+        $db->prepare('UPDATE blocks SET content_json = ? WHERE id = ?')->execute([$newJson, $block_id]);
         pluscities_touch_page($block['page_id']);
         pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
         return ['ok' => true, 'msg' => ''];
@@ -1123,14 +1137,34 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         $niche  = pluscities_niche_resolved($client['niche_id'] ?? '') ?: [];
         $result = pluscities_write_niche_data_table_block($niche);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
+        $newJson = json_encode($result['content']);
+        if (!$force && $newJson === $block['content_json']) {
+            return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
+        }
         $db->prepare('UPDATE blocks SET content_json = ?, origin = "data" WHERE id = ?')
-           ->execute([json_encode($result['content']), $block_id]);
+           ->execute([$newJson, $block_id]);
     } else { // automatic
         $refs    = json_decode($block['dataset_refs'], true) ?: [];
         $dataset = $refs ? pluscities_dataset_get($refs[0]['city_id'], $refs[0]['provider']) : null;
+        // Input hash, checked BEFORE calling the writer — not an output
+        // comparison like service_area/niche_data_table above. This writer
+        // calls Anthropic for one general intro sentence (soils_geology/
+        // housing_stock/utilities all share that "AI sentence + verbatim
+        // data" shape), so its own OUTPUT genuinely varies call to call even
+        // when the underlying dataset hasn't changed at all — confirmed
+        // live: housing_stock kept showing "regenerated" on every single
+        // run while its 17 siblings correctly settled into "skipped."
+        // Hashing the dataset+context instead means the real input is what
+        // decides staleness, the same principle the editable/faq/items
+        // branches already use, and the AI call itself is skipped too, not
+        // just the DB write.
+        $inputHash = pluscities_block_input_hash($dataset ?? [], [], $context);
+        if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
+            return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
+        }
         $result  = pluscities_write_automatic_block($block['block_type'], $dataset ?? [], $context);
-        $db->prepare('UPDATE blocks SET content_json = ?, origin = "data" WHERE id = ?')
-           ->execute([json_encode($result['content']), $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, input_hash = ?, origin = "data" WHERE id = ?')
+           ->execute([json_encode($result['content']), $inputHash, $block_id]);
     }
     pluscities_touch_page($block['page_id']);
     pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
