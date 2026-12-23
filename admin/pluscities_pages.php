@@ -353,13 +353,30 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <thead><tr>
         <th style="width:28px;"></th>
         <th class="pc-th-left">City/Page</th>
-        <th>Researched</th><th>Written</th><th>Validated</th><th>Approved</th><th>Published</th><th>Live</th>
+        <th>Researched</th><th>Up to Date</th><th>Written</th><th>Validated</th><th>Approved</th><th>Published</th><th>Live</th>
     </tr></thead>
     <tbody>
-    <?php foreach ($entry['rows_by_city'] as $cityId => $cityRows): ?>
+    <?php $pcClientNiche = pluscities_niche_resolved($entry['rows_by_city'] ? (reset($entry['rows_by_city'])[0]['client']['niche_id'] ?? '') : '') ?: []; ?>
+    <?php foreach ($entry['rows_by_city'] as $cityId => $cityRows): $cityResearch = pluscities_city_research_coverage($cityId, $pcClientNiche); ?>
         <tr class="pc-city-group-row">
             <td><input type="checkbox" name="city_ids[]" value="<?= h($cityId) ?>" form="pc-research-form-<?= h($cid) ?>" class="pc-city-check"></td>
-            <td class="pc-td-left" style="font-weight:700;" colspan="6"><?= h($cityId) ?></td>
+            <td class="pc-td-left" style="font-weight:700;"><?= h($cityId) ?></td>
+            <td style="position:relative;">
+                <?php if ($cityResearch['status'] === 'current'): ?>
+                    <span class="pc-dot on" title="Every research topic this niche needs has been researched for this city"></span>
+                <?php elseif ($cityResearch['status'] === 'partial'): ?>
+                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')">
+                        <span class="pc-dot fail" title="This city still needs research on some topics"></span>
+                    </button>
+                    <div class="pc-popover" id="pc-city-research-pop-<?= h($cityId) ?>">
+                        <div>Not yet researched: <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>
+                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);"><?= (int) $cityResearch['researched'] ?> of <?= (int) $cityResearch['total'] ?> topics done. Use "Research" below to fill in the rest.</div>
+                    </div>
+                <?php else: ?>
+                    <span class="pc-dot" title="This city has never been researched"></span>
+                <?php endif; ?>
+            </td>
+            <td colspan="6"></td>
         </tr>
         <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; ?>
         <tr>
@@ -368,15 +385,16 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
             </td>
+            <td><!-- Researched is a per-CITY fact, shown once on the city row above, not repeated per page --></td>
             <td style="position:relative;">
                 <?php if ($d['researched'] === 'current'): ?>
-                    <span class="pc-dot on" title="Up to date with the best available research"></span>
+                    <span class="pc-dot on" title="This page's content has been generated from today's research"></span>
                 <?php elseif ($d['researched'] === 'stale'): ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
-                        <span class="pc-dot fail" title="Real research is available but not yet reflected in this page's content"></span>
+                        <span class="pc-dot fail" title="Needs Regenerate — this page's content predates research that's now available"></span>
                     </button>
                     <div class="pc-popover" id="pc-research-pop-<?= $i ?>">
-                        <div>Real research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
+                        <div>Needs Regenerate — real research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
                         <div style="margin-top:6px;color:var(--pc-muted,#52607a);">Not yet reflected in this page's content — Regenerate unlocked blocks to pick it up.</div>
                     </div>
                 <?php else: ?>

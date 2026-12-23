@@ -2042,6 +2042,68 @@ function pluscities_block_input_hash(array $facts, array $clientFacts, array $co
  *
  * @return array{status:string, stale_topics:array<string>}
  */
+/**
+ * Has this CITY ITSELF been researched — a different question from
+ * pluscities_page_research_status() below, which asks "has this PAGE's
+ * content absorbed it." Research is city-scoped and shared (spec's
+ * "research once, reuse everywhere"): one city needs researching exactly
+ * once, regardless of how many pages/services/clients serve it, so this
+ * belongs on the Pages screen's city-group row, not repeated per page.
+ *
+ * Cache-read only — every lookup here is a plain SELECT against fact_cards/
+ * datasets, never a live SERP/AI/Zippopotam call, so this is always safe to
+ * compute on every Pages screen render regardless of how many cities are
+ * shown. Checks the fixed 6-topic city research catalog
+ * (pluscities_research_catalog()) plus the two dataset providers backing
+ * the 'neighborhoods' block (zip_codes, landmarks) — the same 8 things
+ * "Research this city" itself tries.
+ *
+ * @return array{status:string,researched:int,total:int,missing:array<string>}
+ */
+function pluscities_city_research_coverage(string $city_id, array $niche): array
+{
+    $db = pluscities_db();
+    $catalog = pluscities_research_catalog();
+
+    // Scoped to what THIS niche actually needs, same discipline as the
+    // page-level check (pluscities_block_current_input_hash()'s has_facts)
+    // — checking a topic no block in this niche's pool ever reads (e.g.
+    // "hazards" for med-spa) would mean no city could ever show fully
+    // researched, the exact false-red problem already fixed once today.
+    // 'permits' is always included regardless of pool: the FAQ block
+    // hardcodes that topic (pluscities_block_research_topic('faq')) and
+    // every niche has an FAQ.
+    $neededTopics = ['permits' => true];
+    $needsNeighborhoods = false;
+    $pool = array_merge($niche['city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
+        $niche['service_blocks'] ?? [], $niche['always_service_blocks'] ?? []);
+    foreach (array_unique($pool) as $blockType) {
+        if ($blockType === 'neighborhoods') { $needsNeighborhoods = true; continue; }
+        $topic = pluscities_block_research_topic((string) $blockType);
+        if ($topic !== null && isset($catalog[$topic])) $neededTopics[$topic] = true;
+    }
+
+    $missing = [];
+    $researched = 0;
+    $factStmt = $db->prepare('SELECT 1 FROM fact_cards WHERE scope = "city" AND scope_key = ? AND topic = ? AND status = "active"');
+    foreach (array_keys($neededTopics) as $topic) {
+        $factStmt->execute([$city_id, $topic]);
+        if ($factStmt->fetchColumn()) $researched++; else $missing[] = $topic;
+    }
+
+    if ($needsNeighborhoods) {
+        $dataStmt = $db->prepare('SELECT 1 FROM datasets WHERE city_id = ? AND provider = ?');
+        foreach (['zip_codes', 'landmarks'] as $provider) {
+            $dataStmt->execute([$city_id, $provider]);
+            if ($dataStmt->fetchColumn()) $researched++; else $missing[] = $provider;
+        }
+    }
+
+    $total = count($neededTopics) + ($needsNeighborhoods ? 2 : 0);
+    $status = $researched === 0 ? 'none' : ($researched === $total ? 'current' : 'partial');
+    return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing];
+}
+
 function pluscities_page_research_status(array $page, array $blocks): array
 {
     static $clientCache = [];
