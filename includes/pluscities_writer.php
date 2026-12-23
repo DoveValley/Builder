@@ -110,6 +110,38 @@ function pluscities_strip_fact_tags(string $text): string
 }
 
 /**
+ * The visible "Source: <a>, <a>" trust-signal line for a block's cited fact
+ * ids — de-duped by source (two cited facts from the same page show one
+ * link, not two). Empty string if nothing was actually cited. Shared by
+ * every block renderer in pluscities_render_block_html() — previously only
+ * the generic editable-block branch built this line; the 5 "items"-shaped
+ * blocks (why_choose_us/process/how_it_works/common_problems/seasonal_guide)
+ * stripped the same [[fact_id]] tags at render but never printed a source
+ * line, silently discarding a real citation (e.g. seasonal_guide's "seasons"
+ * research) that Google and the reader never saw. Found 2026-12-23 while
+ * reviewing the research pipeline for SEO/content-quality, not a new feature.
+ */
+function pluscities_fact_source_line(array $factIds): string
+{
+    if (!$factIds) return '';
+    $sources = [];
+    $st = pluscities_db()->prepare('SELECT source_title, source_url FROM fact_cards WHERE id = ?');
+    foreach ($factIds as $fid) {
+        $st->execute([$fid]);
+        if ($row = $st->fetch(PDO::FETCH_ASSOC)) {
+            $key = $row['source_title'] . '|' . $row['source_url'];
+            $sources[$key] = $row; // de-duped by source, not by fact
+        }
+    }
+    if (!$sources) return '';
+    $parts = [];
+    foreach ($sources as $s) {
+        $parts[] = '<a href="' . htmlspecialchars($s['source_url']) . '">' . htmlspecialchars($s['source_title']) . '</a>';
+    }
+    return '<p class="lpc-source">Source: ' . implode(', ', $parts) . '</p>';
+}
+
+/**
  * A tag citing a fact that was never offered is a model-invented citation —
  * real failure mode, confirmed in testing (the model fabricated a plausible
  * second fact, with a fake id, rather than leaving it out). Silently
@@ -1843,7 +1875,8 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
             $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
-        return $html . '</div></div></section>';
+        $html .= '</div>' . pluscities_fact_source_line($factIds);
+        return $html . '</div></section>';
     }
 
     // Process — a numbered, connected step list (Tier 2, 2026-11-26), matching
@@ -1870,7 +1903,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
                 . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div></li>';
         }
-        $html .= '</ol></div>';
+        $html .= '</ol></div>' . pluscities_fact_source_line($factIds);
         return $html . '</div></section>';
     }
 
@@ -1891,7 +1924,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
             $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
-        $html .= '</div>';
+        $html .= '</div>' . pluscities_fact_source_line($factIds);
         return $html . '</div></section>';
     }
 
@@ -1907,7 +1940,8 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
                 . '</div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
-        return $html . '</div></div></section>';
+        $html .= '</div>' . pluscities_fact_source_line($factIds);
+        return $html . '</div></section>';
     }
 
     // Seasonal guide — a 4-up numbered grid (Tier 2, 2026-11-26), matching
@@ -1924,7 +1958,8 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
                 . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
-        return $html . '</div></div></section>';
+        $html .= '</div>' . pluscities_fact_source_line($factIds);
+        return $html . '</div></section>';
     }
 
     // Overview — pulled into its own branch 2026-12-22 (same reason the
@@ -1954,25 +1989,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
     $html = '<section class="lpc-' . htmlspecialchars($block_row['block_type']) . $altClass . '"><div class="lpc-band-inner">';
     $html .= '<h3>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h3>'
-        . '<p>' . htmlspecialchars($body) . '</p>';
-    if ($factIds) {
-        $sources = [];
-        $st = pluscities_db()->prepare('SELECT source_title, source_url FROM fact_cards WHERE id = ?');
-        foreach ($factIds as $fid) {
-            $st->execute([$fid]);
-            if ($row = $st->fetch(PDO::FETCH_ASSOC)) {
-                $key = $row['source_title'] . '|' . $row['source_url'];
-                $sources[$key] = $row; // de-duped by source, not by fact
-            }
-        }
-        if ($sources) {
-            $html .= '<p class="lpc-source">Source: ';
-            $parts = [];
-            foreach ($sources as $s) {
-                $parts[] = '<a href="' . htmlspecialchars($s['source_url']) . '">' . htmlspecialchars($s['source_title']) . '</a>';
-            }
-            $html .= implode(', ', $parts) . '</p>';
-        }
-    }
+        . '<p>' . htmlspecialchars($body) . '</p>'
+        . pluscities_fact_source_line($factIds);
     return $html . '</div></section>';
 }
