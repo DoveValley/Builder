@@ -758,7 +758,7 @@ function pluscities_edit_block(int $block_id, array $content, string $actor): bo
 
 /** Regenerate: unlocked blocks only, re-runs the writer against the block's
  *  current fact cards/dataset. */
-function pluscities_regenerate_block(int $block_id, string $actor): array
+function pluscities_regenerate_block(int $block_id, string $actor, bool $force = false): array
 {
     $db = pluscities_db();
     $st = $db->prepare('SELECT b.*, p.city_id, p.service_key, p.client_id FROM blocks b JOIN pages p ON p.page_id = b.page_id WHERE b.id = ?');
@@ -830,10 +830,14 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     if ($block['block_type'] === 'faq') {
         $facts    = pluscities_fact_card_get_active('city', $block['city_id'], pluscities_block_research_topic('faq'));
         $realData = pluscities_faq_real_data_facts($block['city_id'], $client['niche_id'] ?? '');
+        $inputHash = pluscities_block_input_hash($facts, $clientFacts, $context, ['real_data' => $realData]);
+        if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
+            return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
+        }
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
         pluscities_touch_page($block['page_id']);
         pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
         return ['ok' => true, 'msg' => ''];
@@ -893,10 +897,14 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
     $factTopic = pluscities_block_research_topic($block['block_type']) ?? $block['block_type'];
     if (isset($itemsInstructions[$block['block_type']])) {
         $facts  = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
+        $inputHash = pluscities_block_input_hash($facts, $clientFacts, $context);
+        if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
+            return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
+        }
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
         pluscities_touch_page($block['page_id']);
         pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
         return ['ok' => true, 'msg' => ''];
@@ -928,6 +936,10 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
+        $inputHash = pluscities_block_input_hash($facts, $editableClientFacts, $context);
+        if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
+            return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
+        }
         $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the
@@ -944,8 +956,8 @@ function pluscities_regenerate_block(int $block_id, string $actor): array
             // text — see Niche Library) — title-cased only here, for the H1.
             $result['content']['heading'] = pluscities_title_case($primaryKeyword) . ' in ' . $context['city_label'];
         }
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $block_id]);
+        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
+           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, $block_id]);
     } elseif ($block['block_type'] === 'niche_data_table') {
         // Niche-wide, not city-specific — the same reference table every
         // client in this niche shares, so there's no per-city dataset to
@@ -1802,6 +1814,29 @@ function pluscities_block_research_topic(string $block_type): ?string
     $driverRow = $driverKey !== null ? (pluscities_driver_library()[$driverKey] ?? null) : null;
     return ($driverRow !== null && $driverRow['source']['type'] === 'research')
         ? $driverRow['source']['topic'] : $block_type;
+}
+
+/**
+ * A stable hash of whatever REAL DATA actually fed one block's last
+ * generation — research facts, client profile facts, city/service identity,
+ * plus whatever else a specific block type folds in (FAQ's real-data facts,
+ * neighborhoods' local-area facts, etc., passed via $extra). Deliberately
+ * does NOT include the block's own prompt/instruction wording — a reworded
+ * instruction is a deliberate human change (e.g. 2026-12-23's meta-
+ * description rewording), not something this cache should silently
+ * invalidate on its own; an explicit Regenerate (or Force) is the real
+ * trigger for that, same as it already was before this existed.
+ *
+ * pluscities_regenerate_block() skips the real AI call when this hasn't
+ * changed since the block's last real generation — added 2026-12-23 after
+ * comparing against Site Factory's own input-hash cache (includes/
+ * multisite/ai_cache.php), which PlusCities had no equivalent of: a fleet-
+ * wide "Regenerate all unlocked blocks" sweep was re-paying for every block
+ * regardless of whether its real inputs had actually changed.
+ */
+function pluscities_block_input_hash(array $facts, array $clientFacts, array $context, array $extra = []): string
+{
+    return hash('sha256', json_encode([$facts, $clientFacts, $context, $extra]));
 }
 
 /**

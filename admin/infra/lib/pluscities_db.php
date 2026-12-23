@@ -129,6 +129,17 @@ function pluscities_db(): PDO
     if (!in_array('client_grounded', $blocksCols, true)) {
         $db->exec('ALTER TABLE blocks ADD COLUMN client_grounded INTEGER DEFAULT 0');
     }
+    // A hash of whatever real data (research facts, client profile facts,
+    // city/service identity) actually fed this block's last real generation
+    // — pluscities_regenerate_block() skips the real AI call when none of
+    // that has changed since, so a fleet-wide sweep doesn't re-pay for every
+    // block regardless of whether anything's actually different. Added
+    // 2026-12-23 after comparing against Site Factory's own input-hash
+    // cache (includes/multisite/ai_cache.php), which PlusCities had no
+    // equivalent of.
+    if (!in_array('input_hash', $blocksCols, true)) {
+        $db->exec('ALTER TABLE blocks ADD COLUMN input_hash TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_blocks_page ON blocks(page_id)');
 
     // Immutable — a revision row is never UPDATEd once written, only inserted.

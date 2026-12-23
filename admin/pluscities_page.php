@@ -236,6 +236,9 @@ textarea.pc-edit{width:100%;min-height:70px;margin-top:8px;padding:8px;border:1p
                 <input type="hidden" name="page_id" value="<?= h($pageId) ?>">
                 <input type="hidden" name="block_id" value="<?= (int) $b['id'] ?>">
                 <button type="submit" name="action" value="toggle_lock" class="btn-sm-outline"><?= (int) $b['locked'] ? 'Unlock' : 'Lock' ?></button>
+                <label style="font-size:.74rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:3px;" title="Regenerate even if nothing in the research or client facts has changed since last time">
+                    <input type="checkbox" name="force_regen" value="1"> Force
+                </label>
                 <button type="submit" name="action" value="regenerate" class="btn-sm-outline" <?= (int) $b['locked'] || $b['classification'] === 'client-supplied' ? 'disabled' : '' ?>>Regenerate</button>
                 <?php
                 // Options come from the block's OWN pool only (city-pool

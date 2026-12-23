@@ -128,8 +128,15 @@ if ($action === 'lock_all' || $action === 'unlock_all') {
 }
 
 if ($action === 'regenerate') {
-    $result = pluscities_regenerate_block((int) ($_POST['block_id'] ?? 0), $actor);
-    header('Location: ' . $back . '&msg=' . ($result['ok'] ? 'success:Regenerated' : 'error:' . urlencode($result['msg']))); exit;
+    $force  = !empty($_POST['force_regen']);
+    $result = pluscities_regenerate_block((int) ($_POST['block_id'] ?? 0), $actor, $force);
+    // A real cache-hit skip (includes/pluscities_lifecycle.php's input-hash
+    // check) is still $result['ok'] — surfaced here as its own message
+    // rather than a blanket "Regenerated" so a skip doesn't read as if
+    // something happened when nothing did.
+    $msg = !$result['ok'] ? 'error:' . urlencode($result['msg'])
+        : (str_contains($result['msg'], 'skipped') ? 'success:' . urlencode($result['msg']) : 'success:Regenerated');
+    header('Location: ' . $back . '&msg=' . $msg); exit;
 }
 
 if ($action === 'swap') {

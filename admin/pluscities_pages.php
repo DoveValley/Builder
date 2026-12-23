@@ -207,6 +207,9 @@ if ($downloadAgencyId): ?>
     <strong style="font-size:.82rem;">Everything shown below (<?= $fleetSummary['total'] ?> page<?= $fleetSummary['total'] === 1 ? '' : 's' ?>):</strong>
     <button type="submit" name="action" value="validate_all" class="btn-sm-outline">Validate all</button>
     <button type="submit" name="action" value="regenerate_unlocked_all" class="btn-sm-outline" id="pc-regen-all-btn">Regenerate all unlocked blocks</button>
+    <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;" title="Regenerate every block even if its research/client facts haven't changed — otherwise unchanged blocks are skipped automatically">
+        <input type="checkbox" name="force_regen" id="pc-fleet-force-regen" value="1"> Force (ignore cache)
+    </label>
 </form>
 <p style="color:var(--pc-muted,#52607a);font-size:.76rem;margin:0 0 14px;">
     These two run across every page currently visible below, regardless of which clients are expanded — the right way
@@ -287,6 +290,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <button type="submit" name="action" value="publish" class="btn-open pc-pages-action-btn">Publish selected</button>
         <button type="submit" name="action" value="unpublish" class="btn-sm-danger pc-pages-action-btn pc-unpublish-btn">Unpublish selected</button>
         <button type="submit" name="action" value="regenerate_unlocked" class="btn-sm-outline pc-pages-action-btn">Regenerate unlocked blocks</button>
+        <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;" title="Regenerate every selected block even if its research/client facts haven't changed — otherwise unchanged blocks are skipped automatically">
+            <input type="checkbox" name="force_regen" value="1"> Force
+        </label>
         <?php if (in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
             <button type="button" class="btn-sm-danger pc-pages-action-btn pc-delete-btn">Delete selected</button>
             <span class="pc-delete-confirm" style="display:none;align-items:center;gap:6px;">
@@ -413,11 +419,15 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 <script>
 (function () {
     var regenAllBtn = document.getElementById('pc-regen-all-btn');
+    var forceRegenEl = document.getElementById('pc-fleet-force-regen');
     if (regenAllBtn) {
         document.getElementById('pc-fleet-form').addEventListener('submit', function (e) {
             if (e.submitter !== regenAllBtn) return;
             var n = <?= (int) $fleetSummary['total'] ?>;
-            if (!confirm('Regenerate every unlocked block on all ' + n + ' page(s) currently shown, across every client? This runs real AI generation on each one — can take a while and isn\'t free.')) {
+            var scope = forceRegenEl && forceRegenEl.checked
+                ? 'Regenerate every unlocked block on all ' + n + ' page(s) currently shown, across every client, even ones with nothing new to reflect'
+                : 'Regenerate every unlocked block on all ' + n + ' page(s) currently shown, across every client (blocks with no real change since last time are skipped automatically)';
+            if (!confirm(scope + '? This runs real AI generation on each one that isn\'t skipped — can take a while and isn\'t free.')) {
                 e.preventDefault();
             }
         });

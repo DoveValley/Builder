@@ -38,6 +38,13 @@ if (!hash_equals($_SESSION['csrf_token'] ?? '', $token)) {
 $pageIds = $_POST['page_ids'] ?? [];
 $action  = $_POST['action'] ?? '';
 $actor   = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown');
+// Bypasses pluscities_regenerate_block()'s own input-hash cache — real
+// escape hatch for "nothing in the real data changed but I want a fresh
+// attempt anyway" (a weak rewrite, or a reworded prompt that the cache
+// deliberately doesn't auto-invalidate on its own). Added 2026-12-23
+// alongside that cache, same day — Scott's own call that a cache with no
+// override would be a real workflow gap.
+$forceRegen = !empty($_POST['force_regen']);
 
 // Fleet-wide actions (2026-12-23, the Pages screen's client-grouped
 // redesign) — act on every page this actor can see under the CURRENT city/
@@ -110,7 +117,7 @@ foreach ($pageIds as $pageId) {
         $blocksStmt->execute([$pageId]);
         $anyFail = false;
         foreach ($blocksStmt->fetchAll(PDO::FETCH_COLUMN) as $blockId) {
-            $r = pluscities_regenerate_block((int) $blockId, $actor);
+            $r = pluscities_regenerate_block((int) $blockId, $actor, $forceRegen);
             if (!$r['ok']) { $anyFail = true; $failMsgs[] = "$pageId block $blockId: {$r['msg']}"; }
         }
         if (!$anyFail) $okCount++;
