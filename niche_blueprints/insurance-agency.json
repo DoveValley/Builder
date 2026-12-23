@@ -6,6 +6,13 @@
     "service_noun": "insurance agent",
     "local_angle": "Helping local individuals, families, and businesses find the right coverage from multiple carriers, not just one.",
     "seasonal_calendar": "Auto and home insurance shopping often rises at policy renewal time and after severe local weather events; life and business insurance inquiries stay fairly steady year-round.",
+    "cited_expert_guidance_default_topic": "flood_insurance_gap",
+    "cited_expert_guidance_topic_catalog": {
+        "flood_insurance_gap": {
+            "query": "FEMA NFIP flood insurance not covered homeowners renters policy",
+            "claim_hint": "What does a recognized federal authority (e.g. FEMA or the National Flood Insurance Program) say about standard homeowners or renters insurance not covering flood damage, and the need for separate flood insurance?"
+        }
+    },
     "services": [
         {
             "slug": "home-insurance",

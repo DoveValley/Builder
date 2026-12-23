@@ -7,6 +7,13 @@
     "seasonal_calendar": "Demand for body contouring and skin treatments often rises ahead of summer and the holiday season; injectables stay fairly steady year-round.",
     "blocks_off": [],
     "service_blocks_off": [],
+    "cited_expert_guidance_default_topic": "cosmetic_injectable_safety",
+    "cited_expert_guidance_topic_catalog": {
+        "cosmetic_injectable_safety": {
+            "query": "FDA botox dermal filler safety guidance",
+            "claim_hint": "What does a recognized authority (e.g. the FDA) say about the safety or regulation of cosmetic injectable treatments like Botox or dermal fillers?"
+        }
+    },
     "services": [
         {
             "slug": "botox",

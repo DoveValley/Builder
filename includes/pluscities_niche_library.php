@@ -673,6 +673,40 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         }
     }
 
+    // Authority research run — added 2026-12-23, same shape and same real
+    // failure mode as 'research_coverage' above: cited_expert_guidance is in
+    // every niche's block pool by default, but before this checklist item
+    // existed, nothing ever caught a niche where the block was structurally
+    // incapable of citing anything real (no 'cited_expert_guidance_topic_
+    // catalog' entry at all — confirmed true of 7 of this platform's first 8
+    // niches; only septic-services had real facts, and those came from a
+    // one-time hand-written SQL insert, not a repeatable step this checklist
+    // could have verified either way). pluscities_niche_save() below now
+    // researches any newly-configured topic automatically, but a niche
+    // authored before that existed, or whose catalog was hand-edited outside
+    // the save path, still needs this to actually catch it.
+    $usesExpertGuidance = in_array('cited_expert_guidance', array_merge($n['city_blocks'] ?? [], $n['service_blocks'] ?? [], $n['always_city_blocks'] ?? [], $n['always_service_blocks'] ?? []), true);
+    $catalogTopics = array_keys($n['cited_expert_guidance_topic_catalog'] ?? []);
+    if (!$usesExpertGuidance) {
+        $items[] = ['id' => 'authority_research', 'label' => 'Authority research run', 'status' => 'pass',
+            'detail' => 'N/A — cited_expert_guidance is not in this niche\'s resolved block pool.'];
+    } elseif (!$catalogTopics) {
+        $items[] = ['id' => 'authority_research', 'label' => 'Authority research run', 'status' => 'fail',
+            'detail' => 'cited_expert_guidance is in this niche\'s pool but cited_expert_guidance_topic_catalog has no topics — the block can never cite a real source until this is configured (query + claim_hint per topic).'];
+    } else {
+        $st = pluscities_db()->prepare('SELECT COUNT(*) FROM fact_cards WHERE scope = "niche" AND scope_key = ? AND status = "active" AND topic = ?');
+        $researchedTopics = 0;
+        foreach ($catalogTopics as $t) { $st->execute([$n['niche_id'], $t]); if ((int) $st->fetchColumn() > 0) $researchedTopics++; }
+        if ($researchedTopics === 0) {
+            $items[] = ['id' => 'authority_research', 'label' => 'Authority research run', 'status' => 'fail',
+                'detail' => 'None of ' . count($catalogTopics) . ' configured authority topic(s) have a real researched fact card yet — cited_expert_guidance is writing with zero citation.'];
+        } else {
+            $items[] = ['id' => 'authority_research', 'label' => 'Authority research run',
+                'status' => $researchedTopics < count($catalogTopics) ? 'warn' : 'pass',
+                'detail' => "$researchedTopics of " . count($catalogTopics) . ' configured authority topic(s) have a real researched fact card.'];
+        }
+    }
+
     // Opt-in, not required — a niche with no real deployed clients yet
     // (nothing to ground a real population cutoff in) correctly stays 'warn'
     // rather than 'fail'; see pluscities_city_tier_default_services()'s own
@@ -705,7 +739,35 @@ function pluscities_niche_save(string $niche_id, array $data): bool
     // screen/field triggered the save. See pluscities_niche_defaults()'s own
     // comment on niche_rev for why this is deliberately coarse.
     $data['niche_rev'] = (int) ($existing['niche_rev'] ?? 0) + 1;
-    return pluscities_atomic_write_json($file, pluscities_deep_merge_defaults($data, pluscities_niche_defaults()));
+    $saved = pluscities_atomic_write_json($file, pluscities_deep_merge_defaults($data, pluscities_niche_defaults()));
+
+    // Authority research, every save, not just niche creation — added
+    // 2026-12-23 so a configured cited_expert_guidance_topic_catalog topic
+    // can never again go unresearched the way all 7 non-septic niches did
+    // (no mechanism existed before this session; see 'authority_research' in
+    // pluscities_niche_build_checklist() for the same gap's audit trail).
+    // Safe to run on EVERY save, not just the topic-catalog-editing one,
+    // because pluscities_research_niche_all_topics() already skips any topic
+    // with an active fact card at zero cost (one DB read) — only a
+    // genuinely new/never-researched topic ever triggers a real SERP+AI
+    // call here. That's a deliberate exception to "never a live call from a
+    // build path": a niche save is a rare, explicit, already-slow admin
+    // action (unlike per-page/per-city bulk builds), the same reasoning
+    // septic's own per-city research button already rests on.
+    if ($saved) {
+        try {
+            require_once __DIR__ . '/pluscities_research.php';
+            pluscities_research_niche_all_topics($niche_id, false);
+        } catch (\Throwable $e) {
+            // A flaky external API must never un-save a niche that already
+            // wrote to disk successfully — this is best-effort backfill, not
+            // part of the save's own correctness. The 'authority_research'
+            // checklist item is what actually catches a persistently-failed
+            // topic, not this call's return value.
+            error_log('pluscities_niche_save(): authority research failed for ' . $niche_id . ': ' . $e->getMessage());
+        }
+    }
+    return $saved;
 }
 
 function pluscities_niche_list(): array

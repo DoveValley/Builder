@@ -465,6 +465,25 @@
         "emergency-septic-service": "warning_signs",
         "grease-trap-pumping": "grease_trap"
     },
+    "cited_expert_guidance_default_topic": "pumping_interval",
+    "cited_expert_guidance_topic_catalog": {
+        "pumping_interval": {
+            "query": "EPA septic system inspection pumping frequency recommendation",
+            "claim_hint": "How often does a recognized authority (e.g. the EPA) recommend a residential septic system be inspected and pumped?"
+        },
+        "drain_field_protection": {
+            "query": "EPA septic drainfield protection vehicles driving damage",
+            "claim_hint": "What does a recognized authority (e.g. the EPA) say about protecting a septic system's drainfield from damage (e.g. parking, driving, planting trees)?"
+        },
+        "warning_signs": {
+            "query": "EPA septic system failure warning signs",
+            "claim_hint": "What warning signs of septic system failure does a recognized authority (e.g. the EPA) identify?"
+        },
+        "grease_trap": {
+            "query": "EPA grease trap food service fats oils grease management",
+            "claim_hint": "What does a recognized authority (e.g. the EPA) say about grease trap maintenance for food service establishments?"
+        }
+    },
     "niche_id": "septic-services",
     "updated_at": "2026-12-22T22:53:17+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",

@@ -7,6 +7,13 @@
     "seasonal_calendar": "Soil movement peaks during hot, dry summers (clay shrinkage) and after heavy spring rains (clay expansion), with crack and settlement complaints clustering during these swings",
     "blocks_off": [],
     "service_blocks_off": [],
+    "cited_expert_guidance_default_topic": "expansive_soil_foundation_risk",
+    "cited_expert_guidance_topic_catalog": {
+        "expansive_soil_foundation_risk": {
+            "query": "USDA NRCS expansive clay soil shrink swell foundation damage",
+            "claim_hint": "What does a recognized authority (e.g. USDA NRCS) say about how expansive or shrink-swell clay soil affects building foundations?"
+        }
+    },
     "services": [
         {
             "slug": "foundation-repair",

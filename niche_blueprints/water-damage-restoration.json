@@ -7,6 +7,13 @@
     "seasonal_calendar": "Spring storms and hurricane season drive the heaviest call volume; winter brings burst-pipe emergencies",
     "blocks_off": [],
     "service_blocks_off": [],
+    "cited_expert_guidance_default_topic": "mold_prevention",
+    "cited_expert_guidance_topic_catalog": {
+        "mold_prevention": {
+            "query": "EPA mold prevention moisture control after water damage",
+            "claim_hint": "What does a recognized authority (e.g. the EPA) recommend for preventing mold growth after water damage or flooding?"
+        }
+    },
     "services": [
         {
             "slug": "water-damage-restoration",

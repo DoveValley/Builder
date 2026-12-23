@@ -376,6 +376,89 @@ function pluscities_fact_card_deactivate(string $card_id, string $reason): void
  *
  * @return array{ok:bool,msg:string,card:?array}
  */
+/**
+ * Niche-wide equivalent of pluscities_research_city_topic() below — same
+ * pipeline (SERP find-source, fetch, Sonnet claim extraction via the same
+ * pluscities_research_run(), which already took scope as a parameter and
+ * needed no change), just scope='niche' instead of 'city', and no
+ * {city}/{state} substitution since this guidance (EPA/FTC/FDA/CDC-type
+ * national authority) genuinely doesn't vary by city — the same reasoning
+ * pluscities_expert_guidance_fact_cards()'s own doc comment already gives
+ * for why this is a niche fact, not a per-city one.
+ *
+ * Generic across every niche, not septic-specific: the query/claim-hint
+ * come from the niche blueprint's OWN 'cited_expert_guidance_topic_catalog'
+ * (parallel to pluscities_research_catalog() above, just defined per-niche
+ * instead of globally — each niche's real authoritative source differs by
+ * subject matter, so a single global catalog wouldn't fit). Before this,
+ * cited_expert_guidance could only ever cite something real via a one-time
+ * hand-written SQL insert (septic-services' 4 EPA facts, commit 06dec772) —
+ * every other niche (7 of 8) had the block in its pool with zero mechanism
+ * to ever populate it.
+ *
+ * @return array{ok:bool,msg:string,card:?array}
+ */
+function pluscities_research_niche_topic(string $niche_id, string $topic, bool $force = false): array
+{
+    $niche = pluscities_niche_resolved($niche_id) ?: [];
+    $entry = $niche['cited_expert_guidance_topic_catalog'][$topic] ?? null;
+    if ($entry === null) {
+        return ['ok' => false, 'msg' => "No query/claim hint configured for topic \"$topic\" in this niche's cited_expert_guidance_topic_catalog.", 'card' => null];
+    }
+
+    $existing = pluscities_fact_card_get_active('niche', $niche_id, $topic);
+    if ($existing && !$force) {
+        return ['ok' => true, 'msg' => 'Already researched — use force re-research to redo it.', 'card' => $existing[0]];
+    }
+    if (!function_exists('infra_kw_has_creds') || !infra_kw_has_creds('dataforseo')) {
+        return ['ok' => false, 'msg' => 'DataForSEO isn\'t configured — can\'t search for a source.', 'card' => null];
+    }
+
+    $creds = infra_kw_provider('dataforseo');
+    // No city to anchor relevance against — infra_serp_find_sources()'s
+    // domain-score filter still passes real authority sources through on
+    // the .gov/.us checks alone (score > 0 with no city-token match), same
+    // as every EPA/FTC/FDA/CDC source this function is actually meant to find.
+    $candidates = infra_serp_find_sources($creds, $entry['query'], '', 5);
+    if (!$candidates) return ['ok' => false, 'msg' => 'No official-looking source found for this topic.', 'card' => null];
+
+    $lastMsg = 'No candidate source actually supported a clear claim.';
+    foreach ($candidates as $candidate) {
+        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolvedUrl === null) continue;
+        $res = pluscities_research_run('niche', $niche_id, $topic, $resolvedUrl, $entry['claim_hint']);
+        if ($res['ok']) {
+            foreach ($existing as $old) pluscities_fact_card_deactivate($old['id'], 'superseded');
+            return $res;
+        }
+        $lastMsg = $res['msg'];
+    }
+    return ['ok' => false, 'msg' => $lastMsg, 'card' => null];
+}
+
+/**
+ * Every cited_expert_guidance_topic_catalog topic configured for one niche —
+ * same "grab it all" shape as pluscities_research_city_all_topics(), just at
+ * niche scope. Used by the research CLI once per job (niche-wide, not once
+ * per city) since these facts don't vary by city.
+ *
+ * @return array<string, array{ok:bool,msg:string,skipped:bool}> keyed by topic
+ */
+function pluscities_research_niche_all_topics(string $niche_id, bool $force = false): array
+{
+    $niche = pluscities_niche_resolved($niche_id) ?: [];
+    $results = [];
+    foreach (array_keys($niche['cited_expert_guidance_topic_catalog'] ?? []) as $topic) {
+        if (!$force && pluscities_fact_card_get_active('niche', $niche_id, $topic)) {
+            $results[$topic] = ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true];
+            continue;
+        }
+        $r = pluscities_research_niche_topic($niche_id, $topic, $force);
+        $results[$topic] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
+    }
+    return $results;
+}
+
 function pluscities_research_city_topic(string $city_id, string $topic, bool $force = false): array
 {
     $catalog = pluscities_research_catalog();

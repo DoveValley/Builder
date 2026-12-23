@@ -6,6 +6,13 @@
     "local_angle": "Same-week appointments for new patients in the area.",
     "seasonal_calendar": "Back-to-school checkups (Aug-Sep), New Year insurance resets (Jan).",
     "blocks_off": [],
+    "cited_expert_guidance_default_topic": "oral_health_guidance",
+    "cited_expert_guidance_topic_catalog": {
+        "oral_health_guidance": {
+            "query": "CDC oral health care guidance recommendation",
+            "claim_hint": "What does a recognized authority (e.g. the CDC) recommend regarding oral health and regular dental care?"
+        }
+    },
     "services": [
         {
             "slug": "teeth-cleaning",

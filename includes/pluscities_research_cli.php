@@ -50,7 +50,10 @@ $statusFile = $runsDir . $runId . '.json';
 $startedAt  = gmdate('c');
 
 $writeStatus = function (string $state, array $results) use ($statusFile, $runId, $clientId, $startedAt, $cityIds, $mode) {
-    $total  = count($cityIds);
+    // max(), not a bare count($cityIds) — the niche-wide authority-topics
+    // pass below adds one synthetic row beyond the per-city ones, so a plain
+    // city count would read as "13 of 12 done" right at the end.
+    $total  = max(count($cityIds), count($results));
     $done   = count($results);
     $ok     = count(array_filter($results, fn($r) => $r['status'] === 'ok'));
     $payload = [
@@ -89,6 +92,36 @@ if ($mode === 'manual' && ($topic === '' || $sourceUrl === '' || $claimHint === 
 }
 
 $results = [];
+
+// Niche-wide authority-topic research (cited_expert_guidance's real facts) —
+// once per JOB, not once per city, since this guidance doesn't vary by city
+// (see pluscities_research_niche_topic()'s own doc comment). There's no
+// separate "research this niche" button, so this piggybacks on whichever
+// city research job happens to run first for one of this niche's clients —
+// idempotent either way, since an already-active topic is skipped at zero
+// cost. Auto mode only; manual mode is a deliberate single city/topic/URL
+// override and has nothing to do with niche-wide facts.
+if ($mode === 'auto') {
+    $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $clientId . '.json'), true) ?: [];
+    $nicheId = (string) ($client['niche_id'] ?? '');
+    if ($nicheId !== '') {
+        $nicheTopicResults = pluscities_research_niche_all_topics($nicheId, $force);
+        $okT = 0; $failedT = []; $skippedT = 0;
+        foreach ($nicheTopicResults as $t => $tr) {
+            if (!empty($tr['skipped'])) { $skippedT++; continue; }
+            if ($tr['ok']) $okT++; else $failedT[] = $t;
+        }
+        if ($nicheTopicResults) {
+            $msg = $okT . ' authority topic(s) researched';
+            if ($skippedT) $msg .= ', ' . $skippedT . ' already done';
+            if ($failedT) $msg .= ', ' . count($failedT) . ' failed (' . implode(', ', $failedT) . ')';
+            $results[] = ['city_id' => '(niche-wide: ' . $nicheId . ')',
+                'status' => ($failedT && !$okT) ? 'failed' : 'ok', 'msg' => $msg . '.'];
+            $writeStatus('running', $results);
+        }
+    }
+}
+
 foreach ($cityIds as $cityId) {
   try {
     if ($mode === 'manual') {
