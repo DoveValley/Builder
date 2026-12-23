@@ -152,7 +152,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-page-link:hover{text-decoration:underline;}
 .pc-unpublished-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;}
 .pc-pending-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;}
-.pc-date-code{display:inline-block;margin-left:4px;font-size:.66rem;color:var(--pc-muted,#52607a);white-space:nowrap;vertical-align:middle;}
+.pc-date-code{display:block;font-size:.62rem;color:var(--pc-muted,#52607a);white-space:nowrap;}
 .pc-popover{display:none;position:absolute;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:12px 14px;min-width:280px;text-align:left;font-size:.8rem;}
 .pc-popover.open{display:block;}
 .pc-popover .pc-check-row{display:flex;gap:6px;padding:3px 0;}
@@ -374,10 +374,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                          most cities at all, so "every single one" isn't a
                          realistic bar — "we researched what's findable" is
                          the real done state. -->
-                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')" style="display:inline-flex;align-items:center;gap:4px;">
+                    <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-city-research-pop-<?= h($cityId) ?>').classList.toggle('open')" style="display:inline-flex;flex-direction:column;align-items:center;">
                         <span class="pc-dot on" title="Researched what's findable for this city"></span>
-                        <span style="font-size:.74rem;color:var(--pc-muted,#52607a);"><?= (int) $cityResearch['researched'] ?>/<?= (int) $cityResearch['total'] ?></span>
-                        <?php if ($cityResearch['last_at']): ?><span class="pc-date-code"><?= h(pluscities_short_datetime($cityResearch['last_at'], false)) ?></span><?php endif; ?>
+                        <span class="pc-date-code"><?= (int) $cityResearch['researched'] ?>/<?= (int) $cityResearch['total'] ?><?php if ($cityResearch['last_at']): ?> · <?= h(pluscities_short_datetime($cityResearch['last_at'], false)) ?><?php endif; ?></span>
                     </button>
                     <div class="pc-popover" id="pc-city-research-pop-<?= h($cityId) ?>">
                         <div>Not found (likely no public source exists): <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>

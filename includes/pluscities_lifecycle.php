@@ -2195,7 +2195,11 @@ function pluscities_short_datetime(?string $iso, bool $with_time = true): string
     if (!$iso) return '';
     $ts = strtotime($iso);
     if ($ts === false) return '';
-    return date($with_time ? 'n/j g:ia' : 'n/j', $ts);
+    if (!$with_time) return date('n/j', $ts);
+    // Single-letter A/P instead of am/pm — Scott's ask, keep it as short as
+    // possible. PHP's date() has no one-letter token for this, so it's
+    // built from the two-letter one.
+    return date('n/j g:i', $ts) . strtoupper(date('a', $ts)[0]);
 }
 
 function pluscities_page_research_status(array $page, array $blocks): array
