@@ -262,7 +262,12 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         . "\"quote\": \"a verbatim substring from the page text, under 15 words, or empty string\", "
         . "\"value\": {}}\n\nPAGE TEXT:\n" . $text;
 
-    $res = anthropic_message($prompt, ['max_tokens' => 400]);
+    // ANTHROPIC_SMART, not the default fast tier — this is the one judgment
+    // call PlusCities' whole grounding model rests on (is this claim real,
+    // right-city, AND generally representative rather than a misleading
+    // narrow sub-case per the relevance rule above), worth the stronger
+    // model same as Site Factory already does for its own research step.
+    $res = anthropic_message($prompt, ['max_tokens' => 400, 'model' => ANTHROPIC_SMART]);
     if (!($res['ok'] ?? false)) return ['ok' => false, 'msg' => $res['error'] ?? 'Research call failed.', 'card' => null];
 
     // Claude wraps JSON in a ```json fence more often than not despite being
