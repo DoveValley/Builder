@@ -17,8 +17,9 @@
  * matters for PlusCities' own shared-research mechanic — so each client now
  * collapses to one summary line (traffic-light dot + live/pending/failing
  * counts), sorted red-then-yellow-then-green so whatever needs attention is
- * always at the top regardless of client name. A client already failing
- * something auto-expands; everyone else stays collapsed until clicked.
+ * always at the top regardless of client name. Every client starts
+ * collapsed, including a failing one — a click always opens it, no
+ * surprise pre-expanded sections on page load.
  * City/Service filtering and the per-city Research action are unchanged in
  * behavior, just now living inside each client's own expanded section.
  * Deliberately NOT a toggle between city/client views — one good default,
@@ -258,7 +259,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 </form>
 
 <?php $i = 0; foreach ($clientList as $entry): $cid = $entry['client_id']; $s = $entry['summary']; ?>
-<details class="pc-client-details" data-client-id="<?= h($cid) ?>" <?= $s['status'] === 'red' ? 'open' : '' ?>>
+<details class="pc-client-details" data-client-id="<?= h($cid) ?>">
     <summary class="pc-client-summary">
         <span class="pc-status-dot <?= $s['status'] ?>"></span>
         <span class="pc-client-summary-name"><?= h($entry['business_name']) ?></span>
