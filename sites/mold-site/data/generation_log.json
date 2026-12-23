@@ -2072,5 +2072,30 @@
     "output_tokens": 0,
     "api_calls": 0,
     "estimated_cost_usd": 0.0
+  },
+  {
+    "run_id": "2482dd75-350a-4e49-96e9-c76819ef9c24",
+    "started_at": "2026-12-09T06:32:43.215902Z",
+    "finished_at": "2026-12-09T06:32:43.277199Z",
+    "duration_ms": 61,
+    "dry_run": false,
+    "options": {
+      "site": "mold-site",
+      "page": "landing",
+      "all": false,
+      "file": null,
+      "refresh": false,
+      "research": true
+    },
+    "pages_written": 0,
+    "pages_skipped": 0,
+    "pages_backed_up": 0,
+    "errors": 0,
+    "blocks_generated": 0,
+    "cities_researched": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "api_calls": 0,
+    "estimated_cost_usd": 0.0
   }
 ]
