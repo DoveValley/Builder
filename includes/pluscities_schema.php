@@ -45,17 +45,72 @@ function pluscities_city_label(string $city_id): string
 }
 
 /**
+ * Splits the hub's free-text address into real schema.org PostalAddress
+ * fields. Two real shapes exist across the fleet (checked against every
+ * live client before writing this, 2026-12-23): a full "{street}, {city},
+ * {ST} {ZIP}" for businesses with a real storefront, and a bare "{city},
+ * {ST}" for Service-Area Businesses that deliberately don't publish a street
+ * address (septic/plumbing/HVAC-style — no walk-in location, only a service
+ * area). Returns only the components actually present; never invents a
+ * missing street, city, state, or zip. An address that matches neither known
+ * shape falls back to the old behavior (whole string as streetAddress) so an
+ * unanticipated format still shows something instead of silently vanishing.
+ */
+function pluscities_parse_hub_address(string $address): array
+{
+    $parts = array_map('trim', explode(',', $address));
+    if (count($parts) === 3 && preg_match('/^([A-Z]{2})\s+(\d{5})$/', $parts[2], $m)) {
+        return ['street' => $parts[0], 'city' => $parts[1], 'state' => $m[1], 'zip' => $m[2]];
+    }
+    if (count($parts) === 2 && preg_match('/^[A-Z]{2}$/', $parts[1])) {
+        return ['street' => null, 'city' => $parts[0], 'state' => $parts[1], 'zip' => null];
+    }
+    return ['street' => $address, 'city' => null, 'state' => null, 'zip' => null];
+}
+
+/**
+ * Parses one real "7:00-19:00" / "0:00-24:00" / "closed" hours string (the
+ * format client['hours'] is actually stored in — checked against every live
+ * client with real hours on file before writing this) into opens/closes
+ * times, or null for "closed"/blank/anything unparseable (never invents
+ * hours a client never entered). "24:00" normalizes to "23:59" — schema.org
+ * technically allows "24:00" but it's inconsistently accepted by real
+ * structured-data validators, where "23:59" always is.
+ */
+function pluscities_parse_hours_range(string $range): ?array
+{
+    $range = trim($range);
+    if ($range === '' || strtolower($range) === 'closed') return null;
+    if (!preg_match('/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/', $range, $m)) return null;
+    $closesH = min(23, (int) $m[3]);
+    $closesM = ((int) $m[3] >= 24) ? 59 : (int) $m[4];
+    return [
+        'opens'  => sprintf('%02d:%02d', (int) $m[1], (int) $m[2]),
+        'closes' => sprintf('%02d:%02d', $closesH, $closesM),
+    ];
+}
+
+/**
  * Assembles everything schema.org-facing for one page. $blocks is the full
  * ordered block row set — FAQPage is read directly from the faq block's own
  * stored content, never a second copy, so schema can never drift from what's
- * actually visible on the page.
+ * actually visible on the page. $imageUrl is the same already-resolved hero
+ * photo admin/pluscities_sync.php builds og:image from — passed in rather
+ * than re-resolved here, so there's one real photo-resolution call per
+ * request, not two.
  */
-function pluscities_assemble_schema(array $page, array $client, ?array $niche, array $blocks, string $pageUrl): array
+function pluscities_assemble_schema(array $page, array $client, ?array $niche, array $blocks, string $pageUrl, ?string $imageUrl = null): array
 {
+    $city         = infra_city_get($page['city_id']);
     $cityLabel    = pluscities_city_label($page['city_id']);
     $businessName = $client['identity']['business_name'] ?? '';
     $hub          = $client['identity']['hubs'][0] ?? [];
     $schemaType   = $niche['schema_subtype'] ?: 'LocalBusiness';
+    $domain       = rtrim((string) ($client['domain'] ?? ''), '/');
+    // Stable @id for the business entity, referenced (not duplicated) by the
+    // Service object below — tells Google these two schema blocks describe
+    // the SAME entity instead of leaving it to guess from matching names.
+    $businessId = 'https://' . $domain . $pageUrl . '#business';
 
     $serviceLabel = $page['service_key'];
     foreach (($niche['services'] ?? []) as $svc) {
@@ -64,11 +119,41 @@ function pluscities_assemble_schema(array $page, array $client, ?array $niche, a
 
     $business = [
         '@type' => $schemaType,
+        '@id'   => $businessId,
         'name'  => $businessName,
+        'url'   => 'https://' . $domain . $pageUrl,
     ];
     if (!empty($hub['phone'])) $business['telephone'] = $hub['phone'];
-    if (!empty($hub['address'])) $business['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $hub['address']];
+    if (!empty($hub['address'])) {
+        $addr = pluscities_parse_hub_address($hub['address']);
+        $postal = ['@type' => 'PostalAddress'];
+        if ($addr['street']) $postal['streetAddress'] = $addr['street'];
+        if ($addr['city'])   $postal['addressLocality'] = $addr['city'];
+        if ($addr['state'])  $postal['addressRegion'] = $addr['state'];
+        if ($addr['zip'])    $postal['postalCode'] = $addr['zip'];
+        if ($addr['city'] || $addr['state'] || $addr['zip']) $postal['addressCountry'] = 'US';
+        $business['address'] = $postal;
+    }
     $business['areaServed'] = ['@type' => 'City', 'name' => $cityLabel];
+    // Real city centroid (same table the area-map feature already draws
+    // from) — a genuine local-relevance/map-pack signal, not a guess.
+    if ($city && isset($city['lat'], $city['lng'])) {
+        $business['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => (float) $city['lat'], 'longitude' => (float) $city['lng']];
+    }
+    if ($imageUrl) $business['image'] = $imageUrl;
+
+    // openingHoursSpecification — only the days the client actually has real
+    // hours on file; a day left blank or marked "closed" is simply absent,
+    // never backfilled with invented hours.
+    $openingSpecs = [];
+    $dayGroups = ['mon_fri' => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], 'sat' => ['Saturday'], 'sun' => ['Sunday']];
+    foreach ($dayGroups as $key => $days) {
+        $parsed = pluscities_parse_hours_range((string) ($client['hours'][$key] ?? ''));
+        if ($parsed) {
+            $openingSpecs[] = array_merge(['@type' => 'OpeningHoursSpecification', 'dayOfWeek' => $days], $parsed);
+        }
+    }
+    if ($openingSpecs) $business['openingHoursSpecification'] = $openingSpecs;
 
     // AggregateRating — spec Section 5: built directly from reviews_by_city,
     // never invented, since structured rating data is what actually earns a
@@ -86,10 +171,11 @@ function pluscities_assemble_schema(array $page, array $client, ?array $niche, a
     $service = [
         '@type'      => 'Service',
         'serviceType' => $serviceLabel,
-        'provider'   => ['@type' => $schemaType, 'name' => $businessName],
+        'provider'   => ['@id' => $businessId],
         'areaServed' => ['@type' => 'City', 'name' => $cityLabel],
         'url'        => $pageUrl,
     ];
+    if ($imageUrl) $service['image'] = $imageUrl;
 
     $schema = [
         array_merge(['@context' => 'https://schema.org'], $business),

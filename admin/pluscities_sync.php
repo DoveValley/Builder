@@ -209,7 +209,19 @@ if ($action === 'page') {
     // from the exact same CSS, not a drifting second copy.
     $style = pluscities_page_style_css($client);
 
-    $schema = pluscities_assemble_schema($page, $client, $niche, $blocks, $page['slug']);
+    // Resolved once here (client's own upload > client's branded niche
+    // default > plain niche default) and reused by both the schema's
+    // image/Service.image and og:image/twitter:image below, so there's one
+    // real photo-resolution call per request, not a second copy that could
+    // answer "what's this page's photo" differently.
+    $pageImage = null;
+    if ($page['service_key']) {
+        $pageImagePath = pluscities_resolve_service_image_url($client, $niche, $page['service_key'])
+            ?: pluscities_resolve_image_url($client, $niche, 'hero');
+        if ($pageImagePath) $pageImage = PLUSCITIES_PUBLIC_BASE . $pageImagePath;
+    }
+
+    $schema = pluscities_assemble_schema($page, $client, $niche, $blocks, $page['slug'], $pageImage);
     $breadcrumbHtml = pluscities_breadcrumb_nav_html($page, $client, $cityLabel, $serviceLabel);
 
     // A non-empty per-page override (admin/pluscities_page.php's SEO fields,
@@ -229,23 +241,10 @@ if ($action === 'page') {
     // given rather than deriving URLs itself.
     $canonical = 'https://' . $client['domain'] . $page['slug'];
 
-    // og:image — the same hero photo the page itself leads with (client's
-    // own upload > client's branded niche default > plain niche default),
-    // so a social share shows the same photo a visitor sees on the page,
-    // never a different/invented one. No resolvable photo just omits the
-    // image tags (pluscities_assemble_seo_head()'s job) rather than
-    // pointing at a guessed/broken URL.
-    $ogImage = null;
-    if ($page['service_key']) {
-        $ogImagePath = pluscities_resolve_service_image_url($client, $niche, $page['service_key'])
-            ?: pluscities_resolve_image_url($client, $niche, 'hero');
-        if ($ogImagePath) $ogImage = PLUSCITIES_PUBLIC_BASE . $ogImagePath;
-    }
-
     echo json_encode([
         'html'  => $breadcrumbHtml . $html,
         'style' => $style,
-        'head'  => pluscities_assemble_seo_head($seoTitle, $seoDescription, $canonical, $schema, $ogImage, $businessName),
+        'head'  => pluscities_assemble_seo_head($seoTitle, $seoDescription, $canonical, $schema, $pageImage, $businessName),
     ]);
     exit;
 }
