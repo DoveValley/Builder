@@ -221,8 +221,9 @@ function pluscities_check_banned_phrases(array $blocks, array $client, ?array $n
 }
 
 /** Invented prices: a dollar figure in rendered content must come from the
- *  client's own price_ranges — never a model-asserted number. */
-function pluscities_check_invented_prices(array $blocks, array $client): array
+ *  client's own price_ranges, or be a real Census dollar figure (home value,
+ *  median income) already on this page — never a model-asserted number. */
+function pluscities_check_invented_prices(array $blocks, array $client, string $city_id = ''): array
 {
     // $allowed must be bare dollar tokens ("$150"), not the raw range string
     // ("AC Repair: $150-$400") — the client enters a labeled range, but
@@ -231,14 +232,30 @@ function pluscities_check_invented_prices(array $blocks, array $client): array
     $allowed = [];
     foreach ($client['price_ranges'] ?? [] as $range) {
         $rangeText = is_array($range) ? implode(' ', array_map('strval', $range)) : (string) $range;
-        if (preg_match_all('/\$[\d,]+(?:\.\d{2})?/', $rangeText, $rm)) {
+        if (preg_match_all('/\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?/', $rangeText, $rm)) {
             $allowed = array_merge($allowed, $rm[0]);
+        }
+    }
+    // Real-data dollar figures (home value, median income) — the SAME two
+    // Census fields pluscities_faq_real_data_facts() already tells the
+    // writer it's fine to state in plain text with no [[fact_id]] tag (they
+    // aren't a fact-card claim, the provider itself is the citation, same
+    // tier as a phone number). Confirmed false-positive 2026-12-23: Aurora,
+    // OH's real $371,400 median home value, legitimately stated in a FAQ
+    // answer per that exact allowed pattern, failed this check anyway
+    // because it only ever checked against price_ranges — formatted
+    // identically to pluscities_write_faq_block()'s own real_data_facts
+    // list (number_format(), no decimals) so the token actually matches.
+    if ($city_id !== '') {
+        $census = pluscities_dataset_get($city_id, 'census_acs')['values'] ?? [];
+        foreach (['home_value_median', 'income_median'] as $field) {
+            if (!empty($census[$field])) $allowed[] = '$' . number_format((float) $census[$field]);
         }
     }
     foreach ($blocks as $b) {
         if ($b['classification'] === 'client-supplied') continue; // the client's own words, not a claim to check
         $text = pluscities_block_body_text($b);
-        if (preg_match_all('/\$[\d,]+(?:\.\d{2})?/', $text, $m)) {
+        if (preg_match_all('/\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?/', $text, $m)) {
             foreach ($m[0] as $found) {
                 if (!in_array($found, $allowed, true)) {
                     return ['check' => 'invented_prices', 'result' => 'fail',
@@ -422,7 +439,7 @@ function pluscities_run_validator(string $page_id): array
         pluscities_check_wrong_city($blocks, $page['city_id'], $db),
         pluscities_check_client_facts($blocks, $client),
         pluscities_check_banned_phrases($blocks, $client, $niche),
-        pluscities_check_invented_prices($blocks, $client),
+        pluscities_check_invented_prices($blocks, $client, $page['city_id']),
         pluscities_check_quotes($blocks, $db),
         pluscities_check_stale_facts($blocks, $db),
         pluscities_check_cannibalization($page, $db),
