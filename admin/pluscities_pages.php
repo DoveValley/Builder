@@ -281,7 +281,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
          right one via its own form="..." attribute (HTML5). -->
     <form method="post" action="pluscities_pages_save.php" id="pc-pages-form-<?= h($cid) ?>" class="pc-pages-form">
     <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
-    <input type="hidden" name="client_id" value="<?= h($clientIdFilter) ?>">
+    <input type="hidden" name="client_id" value="<?= h($cid) ?>">
     <input type="hidden" name="city" value="<?= h($filterCity) ?>">
     <input type="hidden" name="service" value="<?= h($filterService) ?>">
     <div class="pc-bulk-bar">
@@ -309,7 +309,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 
     <form method="post" action="pluscities_research_save.php" id="pc-research-form-<?= h($cid) ?>" class="pc-research-form">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
-        <input type="hidden" name="client_id" value="<?= h($clientIdFilter) ?>">
+        <input type="hidden" name="client_id" value="<?= h($cid) ?>">
         <input type="hidden" name="city" value="<?= h($filterCity) ?>">
         <input type="hidden" name="service" value="<?= h($filterService) ?>">
         <input type="hidden" name="mode" class="pc-research-mode" value="auto">
