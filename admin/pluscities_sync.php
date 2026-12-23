@@ -67,10 +67,15 @@ if ($action === 'manifest') {
     // Only written to disk when something changed or an hour has passed,
     // since this runs on every single front-end page view (see
     // pluscities_delivery_sync_if_needed()), not on a slower poll schedule.
+    // pluscities_delivery_live_urls() hits this same action=manifest endpoint
+    // for a one-off sitemap fetch but sends none of these params — fall back
+    // to the stored value when a param is absent so that call doesn't blank
+    // out real health data (found 2026-12-23: it had done exactly that to a
+    // live client).
     $healthNow = [
-        'plugin_version' => (string) ($_GET['plugin_version'] ?? ''),
-        'theme'          => (string) ($_GET['theme'] ?? ''),
-        'seo_plugin'     => (string) ($_GET['seo_plugin'] ?? ''),
+        'plugin_version' => isset($_GET['plugin_version']) ? (string) $_GET['plugin_version'] : ($client['plugin_version'] ?? ''),
+        'theme'          => isset($_GET['theme']) ? (string) $_GET['theme'] : ($client['theme'] ?? ''),
+        'seo_plugin'     => isset($_GET['seo_plugin']) ? (string) $_GET['seo_plugin'] : ($client['seo_plugin'] ?? ''),
     ];
     $healthChanged = $healthNow['plugin_version'] !== ($client['plugin_version'] ?? '')
         || $healthNow['theme'] !== ($client['theme'] ?? '')
