@@ -63,10 +63,6 @@ $graceDays = pluscities_platform_settings()['cancellation_grace_days'];
 lpc_admin_open('pluscities_clients', 'Overview');
 ?>
 <style>
-.pc-site-badge{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;}
-.pc-site-badge-live{background:#dcfce7;color:#166534;}
-.pc-site-badge-warn{background:#fef3c7;color:#92400e;}
-.pc-site-badge-down{background:#fee2e2;color:#991b1b;}
 .pc-dialog{border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:20px 22px;max-width:420px;width:90%;box-shadow:0 10px 40px rgba(0,0,0,.15);}
 .pc-dialog::backdrop{background:rgba(15,23,42,.45);}
 </style>

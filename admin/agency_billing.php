@@ -42,10 +42,10 @@ if (!empty($_GET['msg'])) {
 <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) $_adminCssMtime ?>">
 <?php lpc_admin_head_assets(); ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+/* Only .fg's min-width is this page's own (220px vs the shared 180px,
+   wider fields for this form) — the rest of .pc-form-row is the shared
+   rule in admin.src.css. Found during a 2026-12-23 dedup pass. */
 .pc-form-row .fg{flex:1;min-width:220px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
-.pc-form-row input{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
 </style>
 </head>
 <?php lpc_admin_open('agencies', 'Billing'); ?>

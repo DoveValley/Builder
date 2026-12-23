@@ -70,10 +70,6 @@ $activeResearchRuns = $agency ? pluscities_active_research_runs_for_agency($agen
 <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) $_adminCssMtime ?>">
 <?php lpc_admin_head_assets(); ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
-.pc-form-row .fg{flex:1;min-width:180px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
-.pc-form-row input{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
 .lpc-status{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:2px 8px;border-radius:10px;}
 .lpc-status-active{background:var(--pc-lime-soft,#eef6da);color:var(--pc-lime-ink,#3d6b0e);}
 .lpc-status-suspended{background:#fee2e2;color:#991b1b;}

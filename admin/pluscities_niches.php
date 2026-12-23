@@ -61,12 +61,12 @@ $presets  = array_filter(array_map('pluscities_preset_load', array_map(
 lpc_admin_open('pluscities_niches', 'Niche Library');
 ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+/* .fg's min-width (160px vs the shared 180px) and the textarea rule (the
+   shared .pc-form-row input,select rule in admin.src.css doesn't cover
+   textarea) are this page's own real differences; the rest of .pc-form-row
+   is that shared rule. Found during a 2026-12-23 dedup pass. */
 .pc-form-row .fg{flex:1;min-width:160px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
-.pc-form-row input,.pc-form-row select,.pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
-.pc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--pc-line,#e2e8f2);}
-.pc-row:last-child{border-bottom:none;}
+.pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
 .pc-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;}
 .pc-photo-tile img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;border:1px solid var(--pc-line,#e2e8f2);background:var(--pc-mist,#f4f7fb);}
 .pc-photo-tile .caption{font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 6px;}

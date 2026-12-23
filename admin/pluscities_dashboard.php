@@ -76,8 +76,6 @@ lpc_admin_open('dashboard', 'Dashboard');
 .pc-stat-tile{flex:1;min-width:160px;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:14px;padding:18px 20px;}
 .pc-stat-tile .num{font-size:2rem;font-weight:800;color:var(--pc-navy,#0B1B33);line-height:1;}
 .pc-stat-tile .label{font-size:.8rem;color:var(--pc-muted,#52607a);margin-top:4px;}
-.pc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--pc-line,#e2e8f2);}
-.pc-row:last-child{border-bottom:none;}
 </style>
 
 <div class="pc-stat-row" style="margin-bottom:16px;">

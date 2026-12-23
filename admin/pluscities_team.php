@@ -66,12 +66,12 @@ $clients = array_filter(pluscities_client_ids_for_current_actor(), function ($c)
 lpc_admin_open($isSuperAdmin ? 'agencies' : 'pluscities_team', 'Team');
 ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+/* Only .fg's min-width is this page's own — the rest of .pc-form-row (base
+   flex row, label, input/select styling) is the shared rule in
+   assets/css/admin.src.css; this page just wants its fields a bit narrower
+   (160px, vs the shared 180px) since it's a short add-a-member form. Found
+   during a 2026-12-23 dedup pass across every screen with its own copy. */
 .pc-form-row .fg{flex:1;min-width:160px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
-.pc-form-row input,.pc-form-row select{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
-.pc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--pc-line,#e2e8f2);}
-.pc-row:last-child{border-bottom:none;}
 .pc-checklist label{display:block;font-size:.82rem;font-weight:400;margin:3px 0;}
 </style>
 

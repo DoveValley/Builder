@@ -59,11 +59,12 @@ if (!empty($_GET['msg'])) {
 lpc_admin_open('pluscities_clients', 'Business Info');
 ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+/* .fg's min-width (220px vs the shared 180px) and the textarea rule (the
+   shared .pc-form-row input,select rule in admin.src.css doesn't cover
+   textarea) are this page's own real differences; the rest of .pc-form-row
+   is that shared rule. Found during a 2026-12-23 dedup pass. */
 .pc-form-row .fg{flex:1;min-width:220px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
-.pc-form-row input,.pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;}
-.pc-form-row textarea{min-height:60px;}
+.pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;min-height:60px;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>

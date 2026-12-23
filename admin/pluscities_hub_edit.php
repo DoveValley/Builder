@@ -52,9 +52,12 @@ if (!empty($_GET['msg'])) {
 lpc_admin_open('pluscities_clients', 'Service Area Page');
 ?>
 <style>
-.pc-form-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;}
+/* .fg's min-width (280px, the widest of any screen — these are long-text
+   fields) and the textarea rule (own padding/min-height, and the shared
+   .pc-form-row input,select rule in admin.src.css doesn't cover textarea
+   anyway) are this page's own real differences; the rest of .pc-form-row
+   is that shared rule. Found during a 2026-12-23 dedup pass. */
 .pc-form-row .fg{flex:1;min-width:280px;}
-.pc-form-row label{font-size:.8rem;font-weight:600;color:#374151;display:block;margin-bottom:4px;}
 .pc-form-row textarea{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;min-height:90px;}
 .pc-info-btn{background:none;border:none;color:#2563eb;font-size:1rem;cursor:pointer;padding:0 0 0 4px;vertical-align:middle;}
 .pc-info-popup{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin:6px 0 12px;font-size:.8rem;line-height:1.6;color:#1e3a5f;}

@@ -67,8 +67,6 @@ foreach (lpc_list_agencies() as $id) {
 .lpc-status-active   { background:var(--pc-lime-soft); color:var(--pc-lime-ink); }
 .lpc-status-suspended{ background:#fee2e2; color:#991b1b; }
 .lpc-status-pending_approval { background:#fef3c7; color:#92400e; }
-.pc-client-name{font-weight:700;color:var(--pc-ink,#1c2b45);text-decoration:none;font-size:.95rem;}
-.pc-client-name:hover{color:var(--pc-lime-ink,#3d6b0e);text-decoration:underline;}
 </style>
 </head>
 <?php lpc_admin_open('agencies', 'Agencies'); ?>
