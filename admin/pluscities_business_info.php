@@ -109,6 +109,15 @@ lpc_admin_open('pluscities_clients', 'Business Info');
             <input type="number" min="0" name="years_in_business" value="<?= h((string) ($client['years_in_business'] ?? '')) ?>"></div>
     </div>
     <div class="pc-form-row">
+        <div class="fg" style="flex-basis:100%;"><label>Contact Us — link to the WordPress contact page</label>
+            <input type="text" name="contact_us_url" placeholder="https://example.com/contact/" value="<?= h($client['contact_us_url'] ?? '') ?>">
+            <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
+                When set, every page's hero adds a "Send Us a Message" button next to Call Now, linking here.
+                One link for the whole site, same as the phone number above — leave blank to not show the button.
+            </p>
+        </div>
+    </div>
+    <div class="pc-form-row">
         <div class="fg"><label>Service Radius (minutes)</label>
             <input type="number" min="0" name="radius_minutes" value="<?= h((string) ($client['radius_minutes'] ?? '')) ?>">
             <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">

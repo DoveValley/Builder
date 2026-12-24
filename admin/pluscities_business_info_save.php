@@ -27,6 +27,7 @@ $client['identity']['hubs'][0] = [
     'phone'   => trim((string) ($_POST['hub_phone'] ?? '')),
 ];
 $client['years_in_business'] = trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'];
+$client['contact_us_url'] = sanitize_url(trim((string) ($_POST['contact_us_url'] ?? '')));
 if (trim((string) ($_POST['radius_minutes'] ?? '')) !== '') {
     $client['radius_minutes'] = max(0, (int) $_POST['radius_minutes']);
 }

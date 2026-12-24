@@ -1255,6 +1255,7 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-process-float{float:none;width:100%;margin:0 0 16px;}'
         . '@media(min-width:720px){.lpc-process-float{float:right;width:42%;max-width:420px;margin:0 0 16px 28px;}}'
         . '.lpc-cta-button{display:inline-block;background:' . htmlspecialchars($brandColor) . ';color:#fff;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:8px;margin-top:8px;}'
+        . '.lpc-cta-button-secondary{display:inline-block;background:transparent;border:2px solid ' . htmlspecialchars($brandColor) . ';color:' . htmlspecialchars($brandColor) . ';font-weight:700;text-decoration:none;padding:12px 26px;border-radius:8px;margin-top:8px;margin-left:12px;}'
         . '.pluscities-page h1{font-size:2.1rem;font-weight:800;color:' . htmlspecialchars($darkColor) . ';line-height:1.2;margin:0 0 14px;}'
         // Bleeds edge-to-edge (Scott's call, 2026-11-25 — matches the fleet's
         // own reference sites, where every band-style section runs full
@@ -1818,6 +1819,15 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         if ($phone) {
             $telHref = preg_replace('/[^0-9+]/', '', $phone);
             $ctaHtml = '<a class="lpc-cta-button" href="tel:' . htmlspecialchars($telHref) . '">Call ' . htmlspecialchars($phone) . '</a>';
+        }
+        // Second CTA, next to Call Now — a client-level setting (same tier as
+        // the phone number itself), not per-page: every page points at the
+        // same one contact page, set once in Business Info. Omitted entirely
+        // when no URL is on file, so a client who hasn't set this up yet sees
+        // no change at all.
+        $contactUrl = trim((string) ($client['contact_us_url'] ?? ''));
+        if ($contactUrl !== '') {
+            $ctaHtml .= '<a class="lpc-cta-button-secondary" href="' . htmlspecialchars($contactUrl) . '">Send Us a Message</a>';
         }
         // The hero's photo — resolved per spec (client's own upload > their
         // branded niche default > the plain niche default), same function
