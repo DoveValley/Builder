@@ -230,6 +230,13 @@ function lpc_admin_nav_items(): array {
         // the only way to turn a chart on was hand-editing a JSON file.
         $items[] = ['key' => 'pluscities_data_charts', 'href' => 'pluscities_data_charts.php', 'label' => 'Data Charts',
             'icon' => '<path d="M3 3v18h18M7 14l4-4 3 3 5-6"/>'];
+        // Standalone CTM phone-number tool, 2026-12-23 — buy/label/route a
+        // real CallTrackingMetrics number and keep a simple local list.
+        // Deliberately NOT wired to any client/page/DNI data (Scott's
+        // explicit call) — "what client" is a free-text label here; moving
+        // a number into a client's real DNI config is a manual copy-paste.
+        $items[] = ['key' => 'pluscities_ctm', 'href' => 'pluscities_ctm.php', 'label' => 'CTM',
+            'icon' => '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>'];
         // "Demo Sites" (lpc_demo_sites.php) removed 2026-11-23 (LPC Stage 3,
         // final step) — it only ever rehearsed the old LPC delivery
         // mechanism. The demo-sites box, its WordPress installs, and the SSH
@@ -341,11 +348,31 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
         'page_add'    => ['pluscities_page_add.php', '+ Add Page'],
         'hub_edit'    => ['pluscities_hub_edit.php', 'Service Area Page'],
         'page_styling'=> ['pluscities_page_styling.php', 'Page Styling'],
+        'engagement'  => ['pluscities_engagement.php', 'Engagement'],
     ];
     echo '<div class="pcadmin-subtabs">';
     foreach ($tabs as $key => [$href, $label]) {
         $class = $key === $activeKey ? ' class="active"' : '';
         echo '<a href="' . h($href) . '?client_id=' . h($clientId) . '"' . $class . '>' . h($label) . '</a>';
+    }
+    echo '</div>';
+}
+
+/**
+ * Sales section's own two-tab bar — Prospecting (the existing lead-finder
+ * tool, admin/sales.php) and Niche Research (admin/sales_niche_research.php,
+ * added 2026-12-24) — same flat two-tab shape, no per-item param needed
+ * since neither page is scoped to a client/agency.
+ */
+function pluscities_sales_subtabs(string $activeKey): void {
+    $tabs = [
+        'prospecting'    => ['sales.php', 'Prospecting'],
+        'niche_research' => ['sales_niche_research.php', 'Niche Research'],
+    ];
+    echo '<div class="pcadmin-subtabs">';
+    foreach ($tabs as $key => [$href, $label]) {
+        $class = $key === $activeKey ? ' class="active"' : '';
+        echo '<a href="' . h($href) . '"' . $class . '>' . h($label) . '</a>';
     }
     echo '</div>';
 }

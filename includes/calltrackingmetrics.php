@@ -1,9 +1,13 @@
 <?php
 /**
- * CallTrackingMetrics API client — an isolated capability, not part of the site
- * factory. The only caller is the batch target-list editor's "Get CTM Phone
- * Numbers" bulk action (admin/multisite_api.php, action=ctm_get_numbers).
- * Nothing else in the app reads or writes anything here.
+ * CallTrackingMetrics API client — originally an isolated capability for the
+ * batch target-list editor's "Get CTM Phone Numbers" bulk action (admin/
+ * multisite_api.php, action=ctm_get_numbers). A second real caller landed
+ * 2026-12-23: PlusCities' Engagement tab (admin/pluscities_engagement.php)
+ * reads call volume/duration/recordings for a client's Dynamic Number
+ * Insertion numbers via ctm_calls_for_numbers() below — read-only, no
+ * purchasing, reusing the same auth/request plumbing rather than a second
+ * CTM client.
  *
  * Auth is a token exchange, NOT plain HTTP Basic Auth — confirmed against the
  * real API (both the community ctm-php client's source and a live test call):
@@ -943,4 +947,52 @@ function ctm_verify_area_codes_many(array $pairs, ?callable $onCityDone = null):
         },
     ]);
     return $out;
+}
+
+/**
+ * Calls to a specific set of tracking numbers (digits-only — e.g. a
+ * PlusCities client's Dynamic Number Insertion numbers) within a date
+ * range — pages through ctm_list_calls() and filters client-side, since (per
+ * that function's own warning) one CTM sub-account is never exclusive to one
+ * business; there is no server-side "only these numbers" filter CTM offers.
+ * Returns just the fields the Engagement tab's Calls table needs, with the
+ * recording URL already carrying a valid auth_token so it's directly
+ * clickable from the admin page (same trust boundary as everything else
+ * this module already lets an authenticated PlusCities admin do).
+ */
+function ctm_calls_for_numbers(string $accountId, array $barePhoneNumbers, string $startDate, string $endDate): array
+{
+    if (!$barePhoneNumbers) return ['ok' => true, 'calls' => []];
+    $wanted = array_flip($barePhoneNumbers);
+    $auth = ctm_auth_token($accountId);
+    $authToken = $auth['ok'] ? $auth['token'] : '';
+
+    $calls = [];
+    $page = 1;
+    $totalPages = 1;
+    // Hard-capped at 20 pages (3,000 calls) regardless of what CTM reports —
+    // a handful of a client's own tracking numbers should never legitimately
+    // need more than that for any sane date range; this is a backstop
+    // against a mistakenly huge range tying up the request, not a real
+    // expected limit.
+    do {
+        $r = ctm_list_calls($accountId, $startDate, $endDate, $page, 150);
+        if (!$r['ok']) return $r;
+        $totalPages = (int) ($r['total_pages'] ?? 1);
+        foreach ($r['calls'] as $c) {
+            if (!isset($wanted[$c['tracking_number_bare'] ?? ''])) continue;
+            $calls[] = [
+                'called_at' => $c['called_at'] ?? '',
+                'duration'  => (int) ($c['duration'] ?? 0),
+                'tracking_number_format' => $c['tracking_number_format'] ?? ($c['tracking_number'] ?? ''),
+                'caller_number_format'   => $c['caller_number_format'] ?? '',
+                'status'    => $c['call_status'] ?? ($c['status'] ?? ''),
+                'audio_url' => (!empty($c['audio']) && $authToken !== '')
+                    ? $c['audio'] . '?auth_token=' . urlencode($authToken) : null,
+            ];
+        }
+        $page++;
+    } while ($page <= $totalPages && $page <= 20);
+
+    return ['ok' => true, 'calls' => $calls];
 }

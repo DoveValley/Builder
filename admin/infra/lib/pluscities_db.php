@@ -191,6 +191,30 @@ function pluscities_db(): PDO
         PRIMARY KEY (page_id, check_name, draft_hash)
     )');
 
+    // End-visitor click tracking (Engagement tab, 2026-12-23) — one generic
+    // table, not one per event type, so a third tracked element later is
+    // just a new event_type value rather than a schema change. Separate from
+    // `events` above on purpose: that's the admin-action audit log (actor/
+    // action/target), this is anonymous visitor click data with no actor.
+    $db->exec('CREATE TABLE IF NOT EXISTS clicks (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id  TEXT NOT NULL,
+        page_id    TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        created_at TEXT DEFAULT ""
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_clicks_client ON clicks(client_id)');
+    // number_shown — added same day for Dynamic Number Insertion's own
+    // verification check: which phone number was actually on screen at the
+    // moment of a phone_click, so the Setup card can confirm a real swap
+    // happened ("last click used X — matches this page's assignment") the
+    // same way click tracking's own test already proves the beacon path
+    // works, instead of needing a second, separate test mechanism.
+    $clicksCols = $db->query('PRAGMA table_info(clicks)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('number_shown', $clicksCols, true)) {
+        $db->exec('ALTER TABLE clicks ADD COLUMN number_shown TEXT DEFAULT ""');
+    }
+
     return $db;
 }
 

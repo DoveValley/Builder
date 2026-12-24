@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "septic-services",
     "domain": "septicpartners.com",
-    "site_rev": 56,
+    "site_rev": 100,
     "plugin_rev": 0,
-    "plugin_version": "0.3.2",
-    "last_seen_at": "2026-12-23T16:44:30+00:00",
+    "plugin_version": "0.3.8",
+    "last_seen_at": "2026-12-24T01:16:56+00:00",
     "class_prefix": "lpc-septicpartnersllc",
     "radius_minutes": 25,
     "identity": {
@@ -14,7 +14,7 @@
         "hubs": [
             {
                 "address": "Aurora, OH",
-                "phone": "3303668873"
+                "phone": "330-366-8873"
             }
         ]
     },
@@ -158,7 +158,7 @@
             }
         ]
     },
-    "price_ranges": null,
+    "price_ranges": [],
     "billing": {
         "tier": "50",
         "custom_override": null
@@ -296,5 +296,29 @@
                 "caption": "Grease trap service at a commercial kitchen"
             }
         ]
-    }
+    },
+    "contact_us_url": "https://septicpartners.com/contact/",
+    "engagement_enabled": true,
+    "dni_numbers": [
+        {
+            "number": "(330) 862-8822",
+            "city_ids": [
+                "aurora-oh",
+                "canton-oh",
+                "salem-oh",
+                "kent-oh",
+                "cuyahoga-falls-oh",
+                "akron-oh",
+                "medina-oh",
+                "geneva-oh",
+                "hiram-oh",
+                "massillon-oh",
+                "ravenna-oh",
+                "tallmadge-oh"
+            ]
+        }
+    ],
+    "dni_enabled": true,
+    "dni_cookie_days": 90,
+    "ctm_account_id": "152479"
 }

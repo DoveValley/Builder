@@ -258,10 +258,39 @@ if ($action === 'page') {
     // given rather than deriving URLs itself.
     $canonical = 'https://' . $client['domain'] . $page['slug'];
 
+    // Engagement click tracking (2026-12-23) — token scoped to this one
+    // page_id (pluscities_track_token()/includes/pluscities_engagement.php),
+    // never the real bearer key above, since this rides in public page
+    // source for the visitor's own browser to post with. 'enabled' is read
+    // fresh from the live client record on every sync, same as every other
+    // client-level toggle here (pill_enabled, prefix_service_pages) — no
+    // regenerate needed for a flip to take effect, just the next fetch.
+    $clientSecret = trim((string) @file_get_contents(PLUSCITIES_CLIENTS_SECRETS_DIR . $client['client_id'] . '.txt'));
+    $tracking = [
+        'enabled'  => !empty($client['engagement_enabled']),
+        'page_id'  => $pageId,
+        'token'    => $clientSecret !== '' ? pluscities_track_token($pageId, $clientSecret) : '',
+        'endpoint' => PLUSCITIES_PUBLIC_BASE . '/admin/pluscities_track.php',
+        // Dynamic Number Insertion — resolved per THIS page's city against
+        // the client's city->number mapping (pluscities_dni_resolve(), same
+        // rule the Engagement tab's own verification check reuses). null
+        // means this city has no number assigned; the plugin falls back to
+        // whatever its own DNI cookie says, or the static default if
+        // neither applies — all client-side, since the server has no
+        // visibility into which cookie a given visitor is carrying.
+        'dni' => [
+            'enabled'     => !empty($client['dni_enabled']),
+            'number'      => pluscities_dni_resolve($client, $page['city_id']),
+            'static'      => $client['identity']['hubs'][0]['phone'] ?? '',
+            'cookie_days' => (int) ($client['dni_cookie_days'] ?? 90),
+        ],
+    ];
+
     echo json_encode([
         'html'  => $breadcrumbHtml . $html,
         'style' => $style,
         'head'  => pluscities_assemble_seo_head($seoTitle, $seoDescription, $canonical, $schema, $pageImage, $businessName),
+        'tracking' => $tracking,
     ]);
     exit;
 }

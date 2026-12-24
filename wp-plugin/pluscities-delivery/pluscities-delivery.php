@@ -2,7 +2,23 @@
 /**
  * Plugin Name: PlusCities Delivery
  * Description: Fetches, caches, and places PlusCities-generated pages inside this site's own theme. Does no rendering of its own — see docs/PLUSCITIES_FEATURE_SPEC.md Section 9 ("thin plugin, server renders").
- * Version: 0.3.4 (self-served sitemap now carries a real <lastmod> per URL
+ * Version: 0.3.8 (DNI's swap now also matches the plain-digit form of the
+ * static number, not just its exact stored display format — AI-written body
+ * content sometimes states the number in plain digits regardless of how
+ * it's formatted elsewhere, and those occurrences were silently not
+ * swapping — 2026-12-24; 0.3.7 real bug fix — the click-tracking beacon sent its JSON
+ * body as Content-Type application/json, which isn't CORS-safelisted; cross-
+ * origin browsers silently dropped every beacon after the resulting
+ * preflight OPTIONS request got a 405 back, so NO real click was ever
+ * actually counted despite every direct-to-endpoint test looking fine (curl
+ * doesn't enforce CORS, so the bug was invisible to every test run so far).
+ * Switched to text/plain, which needs no preflight — 2026-12-23; 0.3.6 Dynamic Number Insertion — the same click-tracking footer
+ * script now also swaps the static phone number for a city-assigned tracking
+ * number (or whatever an earlier page's touch left in a cookie), exact-string
+ * match only, never the JSON-LD telephone field — 2026-12-23; 0.3.5 click
+ * tracking — prints a small sendBeacon script that logs
+ * a phone-click or Contact-Us-click back to the server, per page, when the
+ * Platform Admin has turned it on for this client — same day; 0.3.4 self-served sitemap now carries a real <lastmod> per URL
  * and lists the hub/service-area page too — previously no lastmod at all
  * and the hub page relied on internal links alone for discovery —
  * 2026-12-23; 0.3.3 places Open Graph + Twitter Card meta tags the server now
@@ -39,7 +55,7 @@ if (!defined('ABSPATH')) exit;
 // Kept in sync with the "Version:" header above by hand — a real constant so
 // the health check-in below can report it, rather than parsing our own
 // docblock at runtime.
-const PLUSCITIES_DELIVERY_VERSION = '0.3.4';
+const PLUSCITIES_DELIVERY_VERSION = '0.3.8';
 
 // A real option, not a hardcoded constant — this plugin now runs on more than
 // one install (the local test-wordpress site AND a real remote client site),
@@ -585,6 +601,110 @@ function pluscities_delivery_output_page($page) {
             echo '<script type="application/ld+json">' . wp_json_encode($schemaObject) . '</script>' . "\n";
         }
     });
+    // Engagement: click tracking (2026-12-23) + Dynamic Number Insertion
+    // (same day) — one shared script, since both act on the exact same
+    // phone element and DNI's swap has to happen before a click-tracking
+    // listener can know what number was actually on screen. Printed only
+    // when at least one of the two is turned on for this client (manifest's
+    // 'tracking'.'enabled' / 'tracking'.'dni'.'enabled'); omitted entirely
+    // otherwise, so a client who hasn't set either up sees zero change.
+    if (!empty($page['tracking']['enabled']) || !empty($page['tracking']['dni']['enabled'])) {
+        add_action('wp_footer', function () use ($page) {
+            $cfg = $page['tracking'];
+            $dni = $cfg['dni'] ?? [];
+            ?>
+<script>
+(function(){
+    var cfg = <?php echo wp_json_encode([
+        'pageId' => $cfg['page_id'], 'token' => $cfg['token'], 'endpoint' => $cfg['endpoint'],
+        'dniEnabled' => !empty($dni['enabled']), 'dniNumber' => $dni['number'] ?? null,
+        'staticNumber' => $dni['static'] ?? '', 'cookieDays' => (int) ($dni['cookie_days'] ?? 90),
+    ]); ?>;
+
+    // ---- Dynamic Number Insertion: swap the static number for this page's
+    // assigned one, or whatever an earlier page's touch left in the cookie
+    // — runs before click tracking below so a phone click already knows
+    // which number was really on screen. Exact-string match only (never a
+    // phone-shaped regex) on both the tel: href and the visible text, which
+    // is what lets this reach the theme's own header/footer (not PlusCities'
+    // to own) without risking an unrelated number elsewhere on the page. ----
+    var COOKIE = 'pc_dni_number';
+    function getCookie(name) {
+        var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]) : null;
+    }
+    function setCookie(name, value, days) {
+        var d = new Date();
+        d.setTime(d.getTime() + days * 86400000);
+        document.cookie = name + '=' + encodeURIComponent(value) + ';expires=' + d.toUTCString() + ';path=/';
+    }
+    function digits(s) { return (s || '').replace(/[^0-9+]/g, ''); }
+    // Visible text nodes only — explicitly skips <script>/<style>, so the
+    // JSON-LD schema's own telephone field (which has to stay the real
+    // business number for NAP consistency) is never touched.
+    function replaceTextNodes(fromDisplay, toDisplay) {
+        if (!fromDisplay || !toDisplay || fromDisplay === toDisplay) return;
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+            acceptNode: function (node) {
+                var p = node.parentNode;
+                return (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE'))
+                    ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        var node, toFix = [];
+        while ((node = walker.nextNode())) { if (node.nodeValue.indexOf(fromDisplay) !== -1) toFix.push(node); }
+        for (var j = 0; j < toFix.length; j++) toFix[j].nodeValue = toFix[j].nodeValue.split(fromDisplay).join(toDisplay);
+    }
+    function swapNumber(fromDisplay, toDisplay) {
+        if (!fromDisplay || !toDisplay || fromDisplay === toDisplay) return;
+        var fromTel = 'tel:' + digits(fromDisplay), toTel = 'tel:' + digits(toDisplay);
+        var links = document.querySelectorAll('a[href="' + fromTel + '"]');
+        for (var i = 0; i < links.length; i++) links[i].setAttribute('href', toTel);
+        replaceTextNodes(fromDisplay, toDisplay);
+        // AI-written body content (FAQ answers, process steps, etc.) isn't
+        // read live the way the deterministic CTA buttons are — it's
+        // whatever text the writer generated at the time, which sometimes
+        // states the number in plain digits ("3303668873") rather than the
+        // client's exact stored display format. A real page found 21 such
+        // occurrences going unswapped (2026-12-24) while the 4 formatted
+        // ones worked fine. Second pass, same style the sentence already
+        // used (plain digits -> plain digits), so a swap never mixes an
+        // unformatted sentence with a suddenly-parenthesized number.
+        replaceTextNodes(digits(fromDisplay), digits(toDisplay));
+    }
+    var shownNumber = cfg.staticNumber;
+    if (cfg.dniEnabled) {
+        var active = cfg.dniNumber;
+        if (active) { setCookie(COOKIE, active, cfg.cookieDays); } else { active = getCookie(COOKIE); }
+        if (active) { swapNumber(cfg.staticNumber, active); shownNumber = active; }
+    }
+
+    // ---- Click tracking ----
+    if (!cfg.endpoint || !navigator.sendBeacon) return;
+    function send(eventType, numberShown) {
+        var body = JSON.stringify({page_id: cfg.pageId, event_type: eventType, token: cfg.token, number_shown: numberShown || ''});
+        // text/plain, not application/json — this is a CROSS-ORIGIN request
+        // (the client's own domain posting to app.pluscities.com), and
+        // application/json isn't one of the browser's CORS-safelisted
+        // "simple" content types. That forces a preflight OPTIONS request
+        // first, which admin/pluscities_track.php doesn't handle (it only
+        // answers POST) — the browser silently drops the real beacon when
+        // that preflight fails, so clicks never actually reached the server.
+        // text/plain avoids the preflight entirely; the server already
+        // json_decode()s the raw body regardless of what Content-Type says.
+        navigator.sendBeacon(cfg.endpoint, new Blob([body], {type: 'text/plain'}));
+    }
+    document.addEventListener('click', function(e) {
+        var el = e.target.closest ? e.target.closest('a[href^="tel:"]') : null;
+        if (el) { send('phone_click', shownNumber); return; }
+        el = e.target.closest ? e.target.closest('a.lpc-cta-button-secondary') : null;
+        if (el) { send('contact_click'); }
+    }, true);
+})();
+</script>
+            <?php
+        });
+    }
     get_header();
     echo '<div class="pluscities-page">' . $page['html'] . '</div>';
     get_footer();
