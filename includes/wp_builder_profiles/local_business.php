@@ -239,7 +239,7 @@ function wpb_lb_block_hero(array $d, array $ctx): string
         // Hero photo is the LCP element on every page that shows it (confirmed via PageSpeed
         // Insights) — fetchpriority="high" plus explicit dimensions here, unlike the other photo
         // slots below, which aren't the largest-contentful element.
-        ? wpb_image($heroPhotoUrl, strtolower($d['niche']) . ' service job site for ' . $d['business_name'] . ' in ' . $d['city'] . ', ' . $d['state'], '', 1536, 1024, 'fetchpriority="high"', $ctx['photos']['hero_mobile'] ?? '')
+        ? wpb_image($heroPhotoUrl, strtolower($d['niche']) . ' service job site for ' . $d['business_name'] . ' in ' . $d['city'] . ', ' . $d['state'], '', (int) ($ctx['photos']['hero_w'] ?? 0), (int) ($ctx['photos']['hero_h'] ?? 0), 'fetchpriority="high"', $ctx['photos']['hero_mobile'] ?? '')
         : '<div class="wpb-hero-split-placeholder"></div>';
     $out .= "</div><!-- /wp:column -->\n";
     $out .= "</div><!-- /wp:columns -->\n\n";
@@ -348,6 +348,8 @@ function wpb_lb_block_common_problems(array $d, array $ctx): string
     // evenly spread and symmetric rather than wrapping awkwardly around the image.
     $problemsPhotoUrl = $ctx['photos']['problems'] ?? '';
     $problemsPhotoMobileUrl = $ctx['photos']['problems_mobile'] ?? '';
+    $problemsPhotoW = (int) ($ctx['photos']['problems_w'] ?? 0);
+    $problemsPhotoH = (int) ($ctx['photos']['problems_h'] ?? 0);
     $problems = $d['common_problems_list'];
     $besideCount = $problemsPhotoUrl !== '' ? min(2, count($problems)) : 0;
     $beside = array_slice($problems, 0, $besideCount);
@@ -361,7 +363,8 @@ function wpb_lb_block_common_problems(array $d, array $ctx): string
         $srcset = $problemsPhotoMobileUrl !== ''
             ? ' srcset="' . h($problemsPhotoMobileUrl) . ' 768w, ' . h($problemsPhotoUrl) . ' 1536w" sizes="(max-width: 720px) 100vw, 50vw"'
             : '';
-        $html .= '<div class="wpb-problems-photo"><img src="' . h($problemsPhotoUrl) . '" alt="' . h(strtolower($d['niche']) . ' technician helping a satisfied customer, ' . $d['business_name']) . '" width="1536" height="1024"' . $srcset . '></div>';
+        $dims = ($problemsPhotoW > 0 && $problemsPhotoH > 0) ? ' width="' . $problemsPhotoW . '" height="' . $problemsPhotoH . '"' : '';
+        $html .= '<div class="wpb-problems-photo"><img src="' . h($problemsPhotoUrl) . '" alt="' . h(strtolower($d['niche']) . ' technician helping a satisfied customer, ' . $d['business_name']) . '"' . $dims . $srcset . '></div>';
         foreach ($beside as $problem) {
             $html .= '<div class="wpb-card"><h3>' . h($problem['name']) . '</h3><p>' . h($problem['description']) . '</p></div>';
         }
@@ -467,7 +470,7 @@ function wpb_lb_block_about(array $d, array $ctx): string
     }
     $out .= wpb_paragraph('Call us at ' . $d['phone'] . ' or email ' . $d['email'] . ' to get started.');
     $out .= "</div><!-- /wp:column --><!-- wp:column --><div class=\"wp-block-column\">";
-    $out .= wpb_image($aboutPhotoUrl, 'Team of ' . strtolower($d['niche']) . ' professionals at ' . $d['business_name'], '', 1536, 1024, '', $aboutPhotoMobileUrl);
+    $out .= wpb_image($aboutPhotoUrl, 'Team of ' . strtolower($d['niche']) . ' professionals at ' . $d['business_name'], '', (int) ($ctx['photos']['about_w'] ?? 0), (int) ($ctx['photos']['about_h'] ?? 0), '', $aboutPhotoMobileUrl);
     $out .= "</div><!-- /wp:column --></div><!-- /wp:columns -->\n\n";
     $out .= wpb_group_close();
     return $out;
@@ -605,12 +608,13 @@ function wpb_lb_block_privacy(array $d, array $ctx): string
 function wpb_lb_block_about_teaser(array $d, array $ctx): string
 {
     $photoUrl = $ctx['photos']['about'] ?? ($ctx['photos']['hero'] ?? '');
-    $photoMobileUrl = $ctx['photos']['about'] ?? false
-        ? ($ctx['photos']['about_mobile'] ?? '')
-        : ($ctx['photos']['hero_mobile'] ?? '');
+    $usingAbout = $ctx['photos']['about'] ?? false;
+    $photoMobileUrl = $usingAbout ? ($ctx['photos']['about_mobile'] ?? '') : ($ctx['photos']['hero_mobile'] ?? '');
+    $photoW = $usingAbout ? ($ctx['photos']['about_w'] ?? 0) : ($ctx['photos']['hero_w'] ?? 0);
+    $photoH = $usingAbout ? ($ctx['photos']['about_h'] ?? 0) : ($ctx['photos']['hero_h'] ?? 0);
     $out = wpb_group_open('wpb-section');
     $out .= '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">';
-    $out .= wpb_image($photoUrl, 'Team of ' . strtolower($d['niche']) . ' professionals at ' . $d['business_name'], '', 1536, 1024, '', $photoMobileUrl);
+    $out .= wpb_image($photoUrl, 'Team of ' . strtolower($d['niche']) . ' professionals at ' . $d['business_name'], '', (int) $photoW, (int) $photoH, '', $photoMobileUrl);
     $out .= "</div><!-- /wp:column --><!-- wp:column --><div class=\"wp-block-column\">";
     $out .= wpb_heading('About ' . $d['business_name'], 2);
     $out .= wpb_paragraph($d['business_name'] . ' is a locally owned ' . strtolower($d['niche']) . ' business proudly serving ' . $d['service_area_region'] . '.');

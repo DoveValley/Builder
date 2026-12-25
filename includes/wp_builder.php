@@ -374,6 +374,13 @@ function wpb_generate_ai_photo(string $prompt): array
  * if GD or the needed format support isn't available, leaving the original file untouched rather
  * than failing the whole upload over an optimization step.
  */
+/** Real on-disk pixel size of a local image file, or [0, 0] if it can't be read — used to reserve the correct aspect-ratio box instead of assuming every photo is the AI pipeline's fixed 1536x1024. */
+function wpb_photo_dims(string $path): array
+{
+    $info = @getimagesize($path);
+    return $info ? [(int) $info[0], (int) $info[1]] : [0, 0];
+}
+
 function wpb_shrink_photo_in_place(string $path, int $maxWidth = 1000, int $quality = 78): void
 {
     $info = @getimagesize($path);
@@ -430,10 +437,16 @@ function wpb_resolve_photos(array $profile, string $domain, array $files, array 
         $attachmentId = null;
         if ($tmpName !== '' && is_file($tmpName)) {
             wpb_shrink_photo_in_place($tmpName);
+            // A real upload can be any aspect ratio (shrink only caps width, it doesn't crop to
+            // 3:2) — probe its actual final size rather than assuming the AI-generated 1536x1024
+            // every block used to hardcode, which reserved the wrong aspect-ratio box (a real CLS
+            // regression) for any site using its own photos instead of AI generation.
+            [$photos[$shortKey . '_w'], $photos[$shortKey . '_h']] = wpb_photo_dims($tmpName);
             $photos[$shortKey] = wpb_upload_photo($domain, $tmpName, $files[$fieldName]['name'] ?? '', $attachmentId);
             $photos[$shortKey . '_id'] = $attachmentId ?? 0;
         } elseif (empty($existingPhotos[$shortKey]) && !empty($pCfg['ai_prompt'])) {
             [$aiPath, $aiMobilePath] = wpb_generate_ai_photo(call_user_func($pCfg['ai_prompt'], $d));
+            [$photos[$shortKey . '_w'], $photos[$shortKey . '_h']] = $aiPath !== '' ? wpb_photo_dims($aiPath) : [0, 0];
             $photos[$shortKey] = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $shortKey . '-ai.webp', $attachmentId) : '';
             $photos[$shortKey . '_id'] = $attachmentId ?? 0;
             $mobileAttachmentId = null;
@@ -444,6 +457,8 @@ function wpb_resolve_photos(array $profile, string $domain, array $files, array 
             $photos[$shortKey] = $existingPhotos[$shortKey] ?? '';
             $photos[$shortKey . '_id'] = $existingPhotos[$shortKey . '_id'] ?? 0;
             $photos[$shortKey . '_mobile'] = $existingPhotos[$shortKey . '_mobile'] ?? '';
+            $photos[$shortKey . '_w'] = $existingPhotos[$shortKey . '_w'] ?? 0;
+            $photos[$shortKey . '_h'] = $existingPhotos[$shortKey . '_h'] ?? 0;
         }
     }
     return $photos;
@@ -700,6 +715,11 @@ function wpb_update_site(string $domain, array $rawInput, array $files): array
     foreach (array_keys($profile['photos'] ?? []) as $shortKey) {
         $existingPhotos[$shortKey] = wpb_force_https($existing[$shortKey . '_photo_url'] ?? '');
         $existingPhotos[$shortKey . '_mobile'] = wpb_force_https($existing[$shortKey . '_mobile_photo_url'] ?? '');
+        // Legacy sites updated before this field existed have no stored dims — (int) on null/''
+        // from the ?? '' default is still a safe 0, same "unknown, omit the attribute" meaning
+        // wpb_image() already gives a [0,0] pair.
+        $existingPhotos[$shortKey . '_w'] = (int) ($existing[$shortKey . '_w_photo_url'] ?? 0);
+        $existingPhotos[$shortKey . '_h'] = (int) ($existing[$shortKey . '_h_photo_url'] ?? 0);
     }
 
     $d = wpb_normalize_for_profile($profile, $merged);
