@@ -96,6 +96,26 @@ function wpb_slug(string $text): string
     return trim($s, '-');
 }
 
+/** Normalizes a phone number to "NNN-NNN-NNNN" for display — handles plain 10-digit strings
+ *  (e.g. from a PlusCities hub synced without its own dashes) and 11-digit strings with a leading
+ *  US country code 1. Anything else (extensions, non-US numbers, already-formatted input) is
+ *  returned trimmed but otherwise untouched rather than mangled by a format this function doesn't
+ *  actually understand. Called once in wpb_lb_normalize() so every block/site_option/schema field
+ *  that reads $d['phone'] gets the formatted value for free, rather than reformatting at each
+ *  call site. */
+function wpb_format_phone(string $raw): string
+{
+    $raw = trim($raw);
+    $digits = preg_replace('/[^0-9]/', '', $raw);
+    if (strlen($digits) === 11 && $digits[0] === '1') {
+        $digits = substr($digits, 1);
+    }
+    if (strlen($digits) === 10) {
+        return substr($digits, 0, 3) . '-' . substr($digits, 3, 3) . '-' . substr($digits, 6);
+    }
+    return $raw;
+}
+
 function wpb_site_dir(string $domain): string
 {
     return '/home/' . LPC_DEMO_BOX_SITE_USER . '/web/' . $domain . '/public_html';
@@ -105,6 +125,30 @@ function wpb_wp_cli(string $domain, string $args): string
 {
     return 'sudo -u ' . escapeshellarg(LPC_DEMO_BOX_SITE_USER) . ' php ' . escapeshellarg(wpb_site_dir($domain) . '/wp-cli.phar')
         . ' ' . $args . ' --path=' . escapeshellarg(wpb_site_dir($domain));
+}
+
+/**
+ * The golden seed's siteurl/home options are stored as plain http://, and WP
+ * stamps that scheme onto every new attachment's guid at upload time — found
+ * 2026-12-25 across all 15 WP Builder sites (not a septicpartners.com-only
+ * bug), the hard way: Chrome auto-upgrades a plain http:// <img src> to https
+ * silently, but does NOT do that for a srcset candidate, so adding the new
+ * mobile-photo srcset just exposed it as an actual blocked image. Run before
+ * photos are (re)generated on both create and update, so this same call's
+ * own uploads already get a correct https guid instead of needing a second
+ * pass. Idempotent — safe to run on every update, same as the badge strip.
+ */
+function wpb_ensure_https_siteurl(string $domain): void
+{
+    $https = 'https://' . $domain;
+    lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update siteurl ' . escapeshellarg($https)) . ' 2>&1');
+    lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update home ' . escapeshellarg($https)) . ' 2>&1');
+}
+
+/** A photo URL stored before wpb_ensure_https_siteurl() existed still carries the old http:// guid scheme — rewrite it on the way back out rather than requiring every such slot to be re-uploaded. */
+function wpb_force_https(string $url): string
+{
+    return $url !== '' ? preg_replace('#^http://#', 'https://', $url) : $url;
 }
 
 /** Copy a local file onto the box over scp, returning the remote path it landed at. */
@@ -140,7 +184,7 @@ function wpb_upload_photo(string $domain, string $localTmpPath, string $origName
     $outId = (int) $id;
 
     $urlR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post get ' . escapeshellarg($id) . ' --field=guid') . ' 2>&1');
-    return wpb_last_line($urlR['output']);
+    return wpb_force_https(wpb_last_line($urlR['output']));
 }
 
 /**
@@ -269,16 +313,101 @@ function wpb_normalize_for_profile(array $profile, array $rawInput): array
  * fatal — a missing AI photo just means that slot stays empty, same as a
  * site built before this existed).
  */
-function wpb_generate_ai_photo(string $prompt): string
+/**
+ * Generation quality/compression/mobile-variant values all reused directly from
+ * pluscities_images.php's own proven constants (not re-derived here) — found live, 2026-12-25
+ * (PageSpeed Insights): this profile's own old 'high' quality + no mobile variant shipped
+ * ~1.3-1.5MB per photo, displayed at ~574px, which alone accounted for ~2.9MB of a ~3.1MB page
+ * and was the dominant cause of a 65 Performance score (9.4s LCP). PlusCities' own pipeline
+ * already solved this (medium generation quality, a real separate smaller mobile file instead of
+ * CSS-scaling one large file down) — reusing it is the real fix, not re-tuning numbers from
+ * scratch. Returns [desktopPath, mobilePath] — mobilePath is '' if the source wasn't wide enough
+ * to need one.
+ */
+function wpb_generate_ai_photo(string $prompt): array
 {
-    $r = openai_images_generate($prompt, ['size' => '1536x1024', 'quality' => 'high', 'output_format' => 'webp']);
+    require_once __DIR__ . '/pluscities_images.php';
+    $r = openai_images_generate($prompt, [
+        'size' => PLUSCITIES_SERVICE_PHOTO_GEN_SIZE, 'quality' => PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY, 'output_format' => 'webp',
+    ]);
     if (empty($r['ok']) || empty($r['bytes'])) {
         error_log('wp_builder: AI photo generation failed: ' . ($r['error'] ?? 'unknown'));
-        return '';
+        return ['', ''];
     }
-    $tmp = tempnam(sys_get_temp_dir(), 'wpb_ai_') . '.webp';
-    file_put_contents($tmp, $r['bytes']);
-    return $tmp;
+    $raw = tempnam(sys_get_temp_dir(), 'wpb_ai_raw_') . '.webp';
+    file_put_contents($raw, $r['bytes']);
+    $img = pluscities_load_image_any($raw);
+    @unlink($raw);
+    if (!$img) return ['', ''];
+
+    $desktop = tempnam(sys_get_temp_dir(), 'wpb_ai_') . '.webp';
+    imagewebp($img, $desktop, PLUSCITIES_SERVICE_PHOTO_DESKTOP_QUALITY);
+
+    $mobile = '';
+    $w = imagesx($img);
+    $h = imagesy($img);
+    if ($w > PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH) {
+        $mobileW = PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH;
+        $mobileH = (int) round($h * ($mobileW / $w));
+        $resized = imagescale($img, $mobileW, $mobileH);
+        if ($resized) {
+            $mobile = tempnam(sys_get_temp_dir(), 'wpb_ai_m_') . '.webp';
+            imagewebp($resized, $mobile, PLUSCITIES_SERVICE_PHOTO_MOBILE_QUALITY);
+            imagedestroy($resized);
+        }
+    }
+    imagedestroy($img);
+    return [$desktop, $mobile];
+}
+
+/**
+ * Resizes + recompresses an image file in place — found live, 2026-12-25 (PageSpeed Insights):
+ * OpenAI's own "high quality" 1536x1024 output was shipping at ~1.3-1.5MB per photo, displayed at
+ * only ~574px wide, which alone accounted for ~2.9MB of a ~3.1MB total page weight and was the
+ * dominant cause of a 65 Performance score (9.4s LCP). No UI ever displays these above roughly
+ * 700px wide on this profile's layouts, so resizing to a max of 1000px (comfortably covers
+ * standard + retina at that display width) and recompressing is a real fix, not a quality
+ * compromise anyone will actually see. Handles jpeg/png/webp (gif deliberately skipped — animated
+ * GIFs break under single-frame resample, and this profile never generates/expects one) and keeps
+ * the original format rather than force-converting, so an uploaded PNG logo keeps its
+ * transparency. GD only (no Imagick on this box, confirmed before writing this) — silently no-ops
+ * if GD or the needed format support isn't available, leaving the original file untouched rather
+ * than failing the whole upload over an optimization step.
+ */
+function wpb_shrink_photo_in_place(string $path, int $maxWidth = 1000, int $quality = 78): void
+{
+    $info = @getimagesize($path);
+    if (!$info) return;
+    $mime = $info['mime'] ?? '';
+    $src = match ($mime) {
+        'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
+        'image/jpeg' => function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($path) : false,
+        'image/png'  => function_exists('imagecreatefrompng') ? @imagecreatefrompng($path) : false,
+        default => false,
+    };
+    if (!$src) return;
+    $w = imagesx($src);
+    $h = imagesy($src);
+    if ($w <= $maxWidth) {
+        imagedestroy($src);
+        return;
+    }
+    $newW = $maxWidth;
+    $newH = (int) round($h * ($maxWidth / $w));
+    $dst = imagecreatetruecolor($newW, $newH);
+    if ($mime === 'image/png') {
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+    }
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $w, $h);
+    match ($mime) {
+        'image/webp' => imagewebp($dst, $path, $quality),
+        'image/jpeg' => imagejpeg($dst, $path, $quality),
+        'image/png'  => imagepng($dst, $path, 6),
+        default => null,
+    };
+    imagedestroy($src);
+    imagedestroy($dst);
 }
 
 /**
@@ -300,16 +429,21 @@ function wpb_resolve_photos(array $profile, string $domain, array $files, array 
         $tmpName = $files[$fieldName]['tmp_name'] ?? '';
         $attachmentId = null;
         if ($tmpName !== '' && is_file($tmpName)) {
+            wpb_shrink_photo_in_place($tmpName);
             $photos[$shortKey] = wpb_upload_photo($domain, $tmpName, $files[$fieldName]['name'] ?? '', $attachmentId);
             $photos[$shortKey . '_id'] = $attachmentId ?? 0;
         } elseif (empty($existingPhotos[$shortKey]) && !empty($pCfg['ai_prompt'])) {
-            $aiPath = wpb_generate_ai_photo(call_user_func($pCfg['ai_prompt'], $d));
+            [$aiPath, $aiMobilePath] = wpb_generate_ai_photo(call_user_func($pCfg['ai_prompt'], $d));
             $photos[$shortKey] = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $shortKey . '-ai.webp', $attachmentId) : '';
             $photos[$shortKey . '_id'] = $attachmentId ?? 0;
+            $mobileAttachmentId = null;
+            $photos[$shortKey . '_mobile'] = $aiMobilePath !== '' ? wpb_upload_photo($domain, $aiMobilePath, $shortKey . '-ai-mobile.webp', $mobileAttachmentId) : '';
             if ($aiPath !== '') @unlink($aiPath);
+            if ($aiMobilePath !== '') @unlink($aiMobilePath);
         } else {
             $photos[$shortKey] = $existingPhotos[$shortKey] ?? '';
             $photos[$shortKey . '_id'] = $existingPhotos[$shortKey . '_id'] ?? 0;
+            $photos[$shortKey . '_mobile'] = $existingPhotos[$shortKey . '_mobile'] ?? '';
         }
     }
     return $photos;
@@ -380,11 +514,31 @@ function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, ar
     }
     lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update page_for_posts ' . $pageId));
 
-    $heroId = (int) ($photos['hero_id'] ?? 0);
+    // Each sample can name which photo slot it wants (e.g. 'problems', 'about') so real posts
+    // don't all end up with the exact same picture — falls back to hero for anything that
+    // doesn't care (the generic placeholder posts) or names a slot this profile doesn't have.
     $samples = !empty($pt['samples']) ? call_user_func($pt['samples'], $d) : [];
     foreach ($samples as $sample) {
         $postSlug = wpb_slug($sample['title']);
-        wpb_write_single_page($domain, $helperRemote, $postSlug, $sample['title'], wpb_paragraph($sample['body']), '', '', 0, 'post', $sample['category'], $heroId);
+        $photoKey = $sample['photo'] ?? 'hero';
+        $photoUrl = $photos[$photoKey] ?? ($photos['hero'] ?? '');
+        $photoMobileUrl = $photos[$photoKey . '_mobile'] ?? ($photos['hero_mobile'] ?? '');
+        $thumbnailId = (int) ($photos[$photoKey . '_id'] ?? $photos['hero_id'] ?? 0);
+        // Embedded directly in the post body (not just set as the featured-image attachment)
+        // so the photo is guaranteed visible in the post content itself regardless of whether
+        // the active theme/template even renders a featured image above the content.
+        $body = $photoUrl !== '' ? wpb_image($photoUrl, $sample['title'], '', 1536, 1024, '', $photoMobileUrl) : '';
+        foreach ((array) ($sample['paragraphs'] ?? [$sample['body'] ?? '']) as $para) {
+            if ($para !== '') $body .= wpb_paragraph($para);
+        }
+        // Every post was previously written with a blank SEO title/meta description (found
+        // 2026-12-25 auditing real pages) — fell back to WordPress's own raw "{title} – {site}"
+        // title format and no description at all, unlike every other page this tool writes.
+        // Derived from the post's own first real paragraph rather than left blank or guessed.
+        $firstPara = (string) (($sample['paragraphs'] ?? [$sample['body'] ?? ''])[0] ?? '');
+        $metaDesc = strlen($firstPara) > 155 ? rtrim(substr($firstPara, 0, 155), " \t\n") . '...' : $firstPara;
+        $seoTitle = $sample['title'] . ' | ' . $d['business_name'];
+        wpb_write_single_page($domain, $helperRemote, $postSlug, $sample['title'], $body, $metaDesc, $seoTitle, 0, 'post', $sample['category'], $thumbnailId);
     }
 
     return $pageId;
@@ -403,7 +557,7 @@ function wpb_write_profile_pages(string $profileKey, array $profile, string $dom
             continue;
         }
 
-        $ctx = ['photos' => $photos, 'page' => $pageKey];
+        $ctx = ['photos' => $photos, 'page' => $pageKey, 'domain' => $domain];
         $content = '';
         foreach ($pt['blocks'] as $blockKey) {
             $fn = wpb_get_block($profileKey, $blockKey);
@@ -496,6 +650,7 @@ function wpb_create_site(string $profileKey, string $domain, array $rawInput, ar
     // Wipe the seed's own leftover pages before writing this profile's own.
     lpc_demo_box_ssh(wpb_wp_cli($domain, 'post delete $(' . wpb_wp_cli($domain, 'post list --post_type=page --format=ids') . ') --force') . ' 2>&1');
 
+    wpb_ensure_https_siteurl($domain);
     $d = wpb_normalize_for_profile($profile, $rawInput);
     wpb_deploy_profile_chrome($domain, $profile);
     $photos = wpb_resolve_photos($profile, $domain, $files, $d);
@@ -543,11 +698,24 @@ function wpb_update_site(string $domain, array $rawInput, array $files): array
 
     $existingPhotos = [];
     foreach (array_keys($profile['photos'] ?? []) as $shortKey) {
-        $existingPhotos[$shortKey] = $existing[$shortKey . '_photo_url'] ?? '';
+        $existingPhotos[$shortKey] = wpb_force_https($existing[$shortKey . '_photo_url'] ?? '');
+        $existingPhotos[$shortKey . '_mobile'] = wpb_force_https($existing[$shortKey . '_mobile_photo_url'] ?? '');
     }
 
     $d = wpb_normalize_for_profile($profile, $merged);
     wpb_deploy_profile_chrome($domain, $profile);
+    // Same strip_internal_badges check wpb_create_site() runs — but that one only ever fires at
+    // clone time, so any site created before this check existed (or before its profile opted in)
+    // never got cleaned up. Found 2026-12-25: this exact badge, linking to the real internal admin
+    // host, was live on multiple real production domains, not just rehearsal ones. Re-checked on
+    // every update now, not just creation, so an existing site fixes itself the next time it's
+    // touched instead of needing a separate one-off cleanup pass.
+    if (!empty($profile['strip_internal_badges'])) {
+        lpc_demo_box_ssh('rm -f ' . escapeshellarg(wpb_site_dir($domain) . '/wp-content/mu-plugins/demo-site-back-link.php'));
+    }
+    // Same http:// siteurl/guid bug as the badge above — re-run unconditionally (not gated by a
+    // profile flag, since every profile is affected) so any site fixes itself on its next touch.
+    wpb_ensure_https_siteurl($domain);
     $photos = wpb_resolve_photos($profile, $domain, $files, $d, $existingPhotos);
     $siteTitle = wpb_apply_site_options($domain, $profile, $d, $photos);
     $pageIds = wpb_write_profile_pages($profileKey, $profile, $domain, $d, $photos);
