@@ -563,10 +563,19 @@ function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, ar
             $photoW = (int) ($photos[$photoKey . '_w'] ?? $photos['hero_w'] ?? 0);
             $photoH = (int) ($photos[$photoKey . '_h'] ?? $photos['hero_h'] ?? 0);
         } else {
-            $prompt = 'Photorealistic professional photograph illustrating: ' . $sample['title']
-                . ', in the context of ' . strtolower($d['niche']) . ' work. Shows a technician actively '
-                . 'performing hands-on work, no visible text, logos, or signage, natural lighting, high '
-                . 'quality commercial photography style, 3:2 landscape composition.';
+            // "Depict the specific scenario" (not just "illustrate the title" generically) added
+            // 2026-12-25 after a storm/hail-damage post came back as a generic water-extraction
+            // photo with no hail, storm, or damage visible at all -- technically "about" the right
+            // niche but not actually recognizable as that post's own topic. Naming the concrete
+            // visual elements a reader would expect (the damage itself, not just a technician)
+            // gets a much closer match than leaving that inference to the model.
+            $prompt = 'Photorealistic professional photograph depicting the specific scenario described by '
+                . 'this blog post title: "' . $sample['title'] . '" (a ' . strtolower($d['niche']) . ' topic). '
+                . 'Show the actual damage, condition, or situation the title refers to, not just a generic '
+                . 'technician at work -- a reader should recognize this exact topic from the image alone. '
+                . 'A technician may be present performing hands-on work, no visible text, logos, or '
+                . 'signage, natural lighting, high quality commercial photography style, 3:2 landscape '
+                . 'composition.';
             [$aiPath, $aiMobilePath] = wpb_generate_ai_photo($prompt);
             [$photoW, $photoH] = $aiPath !== '' ? wpb_photo_dims($aiPath) : [0, 0];
             $attachmentId = null;

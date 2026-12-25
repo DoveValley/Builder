@@ -172,12 +172,23 @@ function wpb_lb_normalize(array $post): array
         foreach ($chunks as $chunk) {
             $chunk = trim($chunk);
             if ($chunk === '') continue;
-            $paras = preg_split('/\n\s*\n/', $chunk);
-            $first = array_shift($paras);
+            // The title/category line is split off by its own single newline, not the blank-line
+            // paragraph splitter below — found 2026-12-25: content written with no blank line
+            // between "Title | Category" and the first paragraph (an easy mistake, not an
+            // unreasonable format) merged the entire first paragraph into $category, which then
+            // corrupted the shell argument that carries it to wp_builder_create_page.php and
+            // crashed the script before it reached set_post_thumbnail(). Splitting on the first
+            // "\n" here instead means both styles of input parse correctly.
+            [$first, $rest] = array_pad(explode("\n", $chunk, 2), 2, '');
             $parts = array_map('trim', explode('|', $first, 2));
             $title = $parts[0] ?? '';
             $category = $parts[1] ?? 'Tips & Guides';
-            $paragraphs = array_values(array_filter(array_map('trim', $paras)));
+            // Belt-and-suspenders: $category becomes a raw shell argument downstream, so a
+            // newline in it must never reach that call regardless of how it got there.
+            if ($category === '' || str_contains($category, "\n")) {
+                $category = 'Tips & Guides';
+            }
+            $paragraphs = array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/', trim($rest)))));
             if ($title !== '' && $paragraphs) {
                 $parsed[] = ['title' => $title, 'category' => $category, 'paragraphs' => $paragraphs];
             }

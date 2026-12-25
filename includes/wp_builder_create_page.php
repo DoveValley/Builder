@@ -89,7 +89,17 @@ if ( $seoTitle !== '' ) {
 }
 if ( $postType === 'post' && $category !== '' ) {
 	$term = get_term_by( 'name', $category, 'category' );
-	$termId = $term ? $term->term_id : ( wp_insert_term( $category, 'category' )['term_id'] ?? 0 );
+	// wp_insert_term() returns WP_Error (e.g. a slug collision with another taxonomy's term), not
+	// an array, on failure — found 2026-12-25 as a fatal "Cannot use object of type WP_Error as
+	// array" that killed the whole script before it ever reached set_post_thumbnail() below, so a
+	// malformed $category (the actual root cause that day was a caller bug, not this file) silently
+	// cost every later step in the script, not just the category assignment.
+	if ( $term ) {
+		$termId = $term->term_id;
+	} else {
+		$inserted = wp_insert_term( $category, 'category' );
+		$termId = is_wp_error( $inserted ) ? 0 : ( $inserted['term_id'] ?? 0 );
+	}
 	if ( $termId ) {
 		wp_set_post_categories( $postId, [ $termId ], false );
 	}
