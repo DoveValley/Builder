@@ -345,8 +345,14 @@ function wpb_normalize_for_profile(array $profile, array $rawInput): array
 function wpb_generate_ai_photo(string $prompt): array
 {
     require_once __DIR__ . '/pluscities_images.php';
+    // 'low' quality, not PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY ('medium') — explicit request
+    // 2026-12-25 ("make all these pictures low resolution"/"these can be low quality pictures,
+    // they still look good"). Deliberately NOT changed in the shared pluscities_images.php
+    // constants: that file is reused fleet-wide by the separate PlusCities system, and this
+    // request was specifically about WP Builder's own photos, not every live PlusCities site's.
+    // Same $size (dimensions), ~4x cheaper per image, same aspect ratio/srcset pipeline.
     $r = openai_images_generate($prompt, [
-        'size' => PLUSCITIES_SERVICE_PHOTO_GEN_SIZE, 'quality' => PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY, 'output_format' => 'webp',
+        'size' => PLUSCITIES_SERVICE_PHOTO_GEN_SIZE, 'quality' => 'low', 'output_format' => 'webp',
     ]);
     if (empty($r['ok']) || empty($r['bytes'])) {
         error_log('wp_builder: AI photo generation failed: ' . ($r['error'] ?? 'unknown'));
