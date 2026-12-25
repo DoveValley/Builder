@@ -116,7 +116,7 @@ add_action( 'wp_head', function () {
 		}
 		.wpb-logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.7rem; color: #1f2937; text-decoration: none; }
 		.wpb-logo-icon { width: 28px; height: 28px; flex-shrink: 0; color: var(--wpb-accent); }
-		.wpb-logo-img { height: 110px; width: auto; flex-shrink: 0; display: block; }
+		.wpb-logo-img { height: 66px; width: auto; flex-shrink: 0; display: block; }
 		.wpb-nav a { color: #374151; text-decoration: none; margin-left: 22px; font-size: 1.1rem; font-weight: 700; }
 		.wpb-nav a:hover { color: var(--wpb-accent); }
 		.wpb-nav-toggle { display: none; background: none; border: none; cursor: pointer; padding: 8px; color: #1f2937; }
@@ -259,7 +259,7 @@ add_action( 'wp_head', function () {
 			/* Logo shrunk specifically so it fits on the SAME line as the hamburger button instead
 			   of pushing it down to its own row — at the desktop size (110px image, 1.7rem text)
 			   the two together were wider than a phone screen. */
-			.wpb-logo-img { height: 46px; }
+			.wpb-logo-img { height: 28px; }
 			.wpb-logo-icon { width: 22px; height: 22px; }
 			.wpb-logo { font-size: 1.15rem; gap: 6px; }
 			/* Trust bar: the desktop 56px gap became a huge vertical gap once items wrap to their

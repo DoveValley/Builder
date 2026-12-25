@@ -701,14 +701,17 @@ function wpb_lb_seo(array $d, string $page): array
 function wpb_lb_blog_sample_posts(array $d): array
 {
     if (!empty($d['blog_posts_list'])) {
-        $photoCycle = ['problems', 'about', 'hero'];
         $out = [];
-        foreach ($d['blog_posts_list'] as $i => $post) {
+        foreach ($d['blog_posts_list'] as $post) {
             $out[] = [
                 'title'      => $post['title'],
                 'category'   => $post['category'],
                 'paragraphs' => $post['paragraphs'],
-                'photo'      => $photoCycle[$i % count($photoCycle)],
+                // No 'photo' key here on purpose — wpb_write_blog_page() generates a real photo
+                // tied to THIS post's own title instead of cycling through site-wide hero/about/
+                // problems slots. Found 2026-12-25: a hail-damage post showing the generic
+                // about-page team photo reads as unrelated stock art, not a real illustration of
+                // what the post is actually about.
             ];
         }
         return $out;
@@ -811,9 +814,13 @@ wpb_register_profile(WPB_LB, [
         'hero'  => ['field' => 'hero_photo', 'label' => 'Hero / Home Photo', 'required_ui' => false, 'hint' => 'blank = AI-generated',
             'ai_prompt' => fn(array $d) => "Photorealistic professional photograph representing a $d[niche] business exterior or job site in $d[city], $d[state]. Natural daylight, clean and trustworthy composition, no visible text or logos, no close-up faces, high quality commercial photography style."],
         'about' => ['field' => 'about_photo', 'label' => 'About Photo', 'required_ui' => false, 'hint' => 'blank = AI-generated',
-            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph of a small team of $d[niche] technicians standing together, smiling, at a job site representing $d[business_name] in $d[city], $d[state]. Natural lighting, friendly and trustworthy team feel, high quality commercial photography style, no visible text or logos."],
+            // "professional and friendly but not physically affectionate" added 2026-12-25 after
+            // the default came back posed arm-in-arm, pally rather than professional.
+            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph of a small team of $d[niche] technicians standing together, smiling, at a job site representing $d[business_name] in $d[city], $d[state]. Professional and friendly but not physically affectionate with each other -- no arms around shoulders, no hugging, each person in their own space. Natural lighting, trustworthy team feel, high quality commercial photography style, no visible text or logos."],
         'problems' => ['field' => 'problems_photo', 'label' => 'Common Problems Photo', 'required_ui' => false, 'hint' => 'blank = AI-generated',
-            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph of a $d[niche] technician and a customer smiling together at a residential property in $d[city], $d[state], both looking satisfied with the completed work. Natural daylight, warm and trustworthy mood, high quality commercial photography style, no visible text or logos."],
+            // Same "not touching" note as the about photo above, plus "talking" so the pose reads
+            // as a real conversation rather than a static posed photo.
+            'ai_prompt' => fn(array $d) => "Photorealistic professional photograph of a $d[niche] technician and a customer standing apart and talking with each other at a residential property in $d[city], $d[state], not touching, both looking satisfied with the completed work. Natural daylight, warm and trustworthy mood, high quality commercial photography style, no visible text or logos."],
         // No 'ai_prompt' — a logo is a precise brand mark, not something to auto-generate; blank
         // just means no uploaded logo, and the header falls back to logo_icon/text-only, same as
         // before this slot existed.

@@ -547,20 +547,40 @@ function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, ar
     }
     lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update page_for_posts ' . $pageId));
 
-    // Each sample can name which photo slot it wants (e.g. 'problems', 'about') so real posts
-    // don't all end up with the exact same picture — falls back to hero for anything that
-    // doesn't care (the generic placeholder posts) or names a slot this profile doesn't have.
+    // A sample can name an existing site-wide photo slot (e.g. the generic placeholder posts all
+    // say 'hero', since there's nothing real to illustrate yet). A REAL post — one with no 'photo'
+    // key at all — gets its own fresh AI photo generated from its own title instead, so a hail-
+    // damage post doesn't show the generic about-page team photo just because that's what the
+    // hero/about/problems cycle happened to land on (found 2026-12-25).
     $samples = !empty($pt['samples']) ? call_user_func($pt['samples'], $d) : [];
     foreach ($samples as $sample) {
         $postSlug = wpb_slug($sample['title']);
-        $photoKey = $sample['photo'] ?? 'hero';
-        $photoUrl = $photos[$photoKey] ?? ($photos['hero'] ?? '');
-        $photoMobileUrl = $photos[$photoKey . '_mobile'] ?? ($photos['hero_mobile'] ?? '');
-        $thumbnailId = (int) ($photos[$photoKey . '_id'] ?? $photos['hero_id'] ?? 0);
+        if (!empty($sample['photo'])) {
+            $photoKey = $sample['photo'];
+            $photoUrl = $photos[$photoKey] ?? ($photos['hero'] ?? '');
+            $photoMobileUrl = $photos[$photoKey . '_mobile'] ?? ($photos['hero_mobile'] ?? '');
+            $thumbnailId = (int) ($photos[$photoKey . '_id'] ?? $photos['hero_id'] ?? 0);
+            $photoW = (int) ($photos[$photoKey . '_w'] ?? $photos['hero_w'] ?? 0);
+            $photoH = (int) ($photos[$photoKey . '_h'] ?? $photos['hero_h'] ?? 0);
+        } else {
+            $prompt = 'Photorealistic professional photograph illustrating: ' . $sample['title']
+                . ', in the context of ' . strtolower($d['niche']) . ' work. Shows a technician actively '
+                . 'performing hands-on work, no visible text, logos, or signage, natural lighting, high '
+                . 'quality commercial photography style, 3:2 landscape composition.';
+            [$aiPath, $aiMobilePath] = wpb_generate_ai_photo($prompt);
+            [$photoW, $photoH] = $aiPath !== '' ? wpb_photo_dims($aiPath) : [0, 0];
+            $attachmentId = null;
+            $photoUrl = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $postSlug . '-ai.webp', $attachmentId) : ($photos['hero'] ?? '');
+            $thumbnailId = (int) ($attachmentId ?? ($photos['hero_id'] ?? 0));
+            $mobileAttachmentId = null;
+            $photoMobileUrl = $aiMobilePath !== '' ? wpb_upload_photo($domain, $aiMobilePath, $postSlug . '-ai-mobile.webp', $mobileAttachmentId) : ($photos['hero_mobile'] ?? '');
+            if ($aiPath !== '') @unlink($aiPath);
+            if ($aiMobilePath !== '') @unlink($aiMobilePath);
+        }
         // Embedded directly in the post body (not just set as the featured-image attachment)
         // so the photo is guaranteed visible in the post content itself regardless of whether
         // the active theme/template even renders a featured image above the content.
-        $body = $photoUrl !== '' ? wpb_image($photoUrl, $sample['title'], '', 1536, 1024, '', $photoMobileUrl) : '';
+        $body = $photoUrl !== '' ? wpb_image($photoUrl, $sample['title'], '', $photoW, $photoH, '', $photoMobileUrl) : '';
         foreach ((array) ($sample['paragraphs'] ?? [$sample['body'] ?? '']) as $para) {
             if ($para !== '') $body .= wpb_paragraph($para);
         }
