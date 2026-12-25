@@ -533,6 +533,48 @@ function wpb_write_single_page(string $domain, string $helperRemote, string $slu
  * reuses the site's own hero photo as every sample post's featured image, so
  * the archive isn't empty-looking at launch without a new upload step.
  */
+/**
+ * A real post's already-generated photo, if one exists — looked up fresh from WordPress itself
+ * (blog posts have no entry in the WP Builder registry the way hero/about/problems photos do).
+ * Added 2026-12-25 after a plain heading-text edit silently re-generated (and re-billed) both of
+ * a site's real blog-post photos — wpb_write_blog_page() previously had no way to tell "this post
+ * already has a real photo" from "this is the first time," so every update regenerated every real
+ * post's photo regardless of what actually changed. Returns ['', '', 0, 0, 0] if nothing usable is
+ * on record yet. The desktop/mobile dims are hardcoded to the AI pipeline's fixed output size
+ * (1536x1024 / 768-wide) rather than probed remotely — true for every photo this function would
+ * ever find, since this path only ever reuses a prior AI generation, never a user upload.
+ */
+function wpb_existing_post_photo(string $domain, string $postSlug): array
+{
+    $postIdR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post list --post_type=post --name=' . escapeshellarg($postSlug) . ' --field=ID') . ' 2>&1');
+    $postId = wpb_last_line($postIdR['output']);
+    if (!ctype_digit($postId) || (int) $postId === 0) return ['', '', 0, 0, 0];
+
+    $thumbR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post meta get ' . (int) $postId . ' _thumbnail_id') . ' 2>&1');
+    $thumbId = wpb_last_line($thumbR['output']);
+    if (!ctype_digit($thumbId) || (int) $thumbId === 0) return ['', '', 0, 0, 0];
+
+    $urlR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post get ' . (int) $thumbId . ' --field=guid') . ' 2>&1');
+    $url = wpb_force_https(wpb_last_line($urlR['output']));
+    if ($url === '') return ['', '', 0, 0, 0];
+
+    // Can't look this up by an exact --name= match: wpb_upload_photo() stages every file as
+    // wpb_photo_{random-hex}_{filename}, and wp media import derives the attachment's own slug
+    // from that staged name — so the real post_name is wpb_photo_{hash}_{postSlug}-ai-mobile, a
+    // different random hash every upload, not a predictable slug. List and match by suffix instead.
+    $mobR = lpc_demo_box_ssh(wpb_wp_cli($domain, 'post list --post_type=attachment --fields=post_name,guid --format=csv') . ' 2>&1');
+    $mobileUrl = '';
+    foreach (explode("\n", trim($mobR['output'])) as $line) {
+        $cols = str_getcsv($line);
+        if (count($cols) === 2 && str_ends_with($cols[0], $postSlug . '-ai-mobile')) {
+            $mobileUrl = wpb_force_https($cols[1]);
+            break;
+        }
+    }
+
+    return [$url, $mobileUrl, (int) $thumbId, 1536, 1024];
+}
+
 function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, array $d, array $photos): int
 {
     $slug = $pt['slug'] ?? 'blog';
@@ -563,28 +605,31 @@ function wpb_write_blog_page(string $domain, string $helperRemote, array $pt, ar
             $photoW = (int) ($photos[$photoKey . '_w'] ?? $photos['hero_w'] ?? 0);
             $photoH = (int) ($photos[$photoKey . '_h'] ?? $photos['hero_h'] ?? 0);
         } else {
-            // "Depict the specific scenario" (not just "illustrate the title" generically) added
-            // 2026-12-25 after a storm/hail-damage post came back as a generic water-extraction
-            // photo with no hail, storm, or damage visible at all -- technically "about" the right
-            // niche but not actually recognizable as that post's own topic. Naming the concrete
-            // visual elements a reader would expect (the damage itself, not just a technician)
-            // gets a much closer match than leaving that inference to the model.
-            $prompt = 'Photorealistic professional photograph depicting the specific scenario described by '
-                . 'this blog post title: "' . $sample['title'] . '" (a ' . strtolower($d['niche']) . ' topic). '
-                . 'Show the actual damage, condition, or situation the title refers to, not just a generic '
-                . 'technician at work -- a reader should recognize this exact topic from the image alone. '
-                . 'A technician may be present performing hands-on work, no visible text, logos, or '
-                . 'signage, natural lighting, high quality commercial photography style, 3:2 landscape '
-                . 'composition.';
-            [$aiPath, $aiMobilePath] = wpb_generate_ai_photo($prompt);
-            [$photoW, $photoH] = $aiPath !== '' ? wpb_photo_dims($aiPath) : [0, 0];
-            $attachmentId = null;
-            $photoUrl = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $postSlug . '-ai.webp', $attachmentId) : ($photos['hero'] ?? '');
-            $thumbnailId = (int) ($attachmentId ?? ($photos['hero_id'] ?? 0));
-            $mobileAttachmentId = null;
-            $photoMobileUrl = $aiMobilePath !== '' ? wpb_upload_photo($domain, $aiMobilePath, $postSlug . '-ai-mobile.webp', $mobileAttachmentId) : ($photos['hero_mobile'] ?? '');
-            if ($aiPath !== '') @unlink($aiPath);
-            if ($aiMobilePath !== '') @unlink($aiMobilePath);
+            [$photoUrl, $photoMobileUrl, $thumbnailId, $photoW, $photoH] = wpb_existing_post_photo($domain, $postSlug);
+            if ($photoUrl === '') {
+                // "Depict the specific scenario" (not just "illustrate the title" generically) added
+                // 2026-12-25 after a storm/hail-damage post came back as a generic water-extraction
+                // photo with no hail, storm, or damage visible at all -- technically "about" the right
+                // niche but not actually recognizable as that post's own topic. Naming the concrete
+                // visual elements a reader would expect (the damage itself, not just a technician)
+                // gets a much closer match than leaving that inference to the model.
+                $prompt = 'Photorealistic professional photograph depicting the specific scenario described by '
+                    . 'this blog post title: "' . $sample['title'] . '" (a ' . strtolower($d['niche']) . ' topic). '
+                    . 'Show the actual damage, condition, or situation the title refers to, not just a generic '
+                    . 'technician at work -- a reader should recognize this exact topic from the image alone. '
+                    . 'A technician may be present performing hands-on work, no visible text, logos, or '
+                    . 'signage, natural lighting, high quality commercial photography style, 3:2 landscape '
+                    . 'composition.';
+                [$aiPath, $aiMobilePath] = wpb_generate_ai_photo($prompt);
+                [$photoW, $photoH] = $aiPath !== '' ? wpb_photo_dims($aiPath) : [0, 0];
+                $attachmentId = null;
+                $photoUrl = $aiPath !== '' ? wpb_upload_photo($domain, $aiPath, $postSlug . '-ai.webp', $attachmentId) : ($photos['hero'] ?? '');
+                $thumbnailId = (int) ($attachmentId ?? ($photos['hero_id'] ?? 0));
+                $mobileAttachmentId = null;
+                $photoMobileUrl = $aiMobilePath !== '' ? wpb_upload_photo($domain, $aiMobilePath, $postSlug . '-ai-mobile.webp', $mobileAttachmentId) : ($photos['hero_mobile'] ?? '');
+                if ($aiPath !== '') @unlink($aiPath);
+                if ($aiMobilePath !== '') @unlink($aiMobilePath);
+            }
         }
         // Embedded directly in the post body (not just set as the featured-image attachment)
         // so the photo is guaranteed visible in the post content itself regardless of whether

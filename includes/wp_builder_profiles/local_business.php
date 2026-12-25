@@ -277,8 +277,11 @@ function wpb_lb_block_trust_bar(array $d, array $ctx): string
 
 function wpb_lb_block_why_us(array $d, array $ctx): string
 {
+    // Plain "Why Choose Us" (not "Why {city} Chooses Us") — every site in this profile serves a
+    // multi-city region, not just its one hub city, so naming a single city here was the same
+    // overreach the hero headline already avoids (found 2026-12-25 on premiermedspas.com).
     $out = wpb_group_open('wpb-section wpb-section-alt');
-    $out .= wpb_heading('Why ' . $d['city'] . ' Chooses Us', 2);
+    $out .= wpb_heading('Why Choose Us', 2);
     $out .= '<!-- wp:group {"className":"wpb-grid3"} --><div class="wp-block-group wpb-grid3">';
     foreach ($d['why_us_points_list'] as $point) {
         $out .= '<div>' . wpb_heading($point['title'], 3) . wpb_paragraph($point['body']) . '</div>';
