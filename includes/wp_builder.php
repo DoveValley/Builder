@@ -145,6 +145,24 @@ function wpb_ensure_https_siteurl(string $domain): void
     lpc_demo_box_ssh(wpb_wp_cli($domain, 'option update home ' . escapeshellarg($https)) . ' 2>&1');
 }
 
+/**
+ * Found 2026-12-25 on every one of the 6 real Dove Valley sites: a frozen, placeholder-era copy of
+ * the About page's raw Gutenberg markup sitting inside WordPress's native Additional-CSS slot
+ * (`<style id="wp-custom-css">` in every page's head). Each site's copy is unique and dated from
+ * before real business data was filled in ("TBD, TX", "000-000-0000") — almost certainly a one-off
+ * debug script from each site's original build session that passed rendered HTML to
+ * `wp_update_custom_css_post()` by mistake, not anything this codebase's current code path writes
+ * (confirmed: zero references anywhere in includes/, and the seed site this tool clones from has
+ * none). Harmless to browsers (invalid CSS just gets ignored) but real dead weight on every page
+ * and an unprofessional thing to find via "view source." Cleared unconditionally on every
+ * create/update, same self-healing pattern as the badge/HTTPS fixes above, since the exact
+ * mechanism that wrote it isn't in any code path we can disable at the source.
+ */
+function wpb_clear_stray_custom_css(string $domain): void
+{
+    lpc_demo_box_ssh(wpb_wp_cli($domain, "eval \"wp_update_custom_css_post('', ['stylesheet' => get_stylesheet()]);\"") . ' 2>&1');
+}
+
 /** A photo URL stored before wpb_ensure_https_siteurl() existed still carries the old http:// guid scheme — rewrite it on the way back out rather than requiring every such slot to be re-uploaded. */
 function wpb_force_https(string $url): string
 {
@@ -666,6 +684,7 @@ function wpb_create_site(string $profileKey, string $domain, array $rawInput, ar
     lpc_demo_box_ssh(wpb_wp_cli($domain, 'post delete $(' . wpb_wp_cli($domain, 'post list --post_type=page --format=ids') . ') --force') . ' 2>&1');
 
     wpb_ensure_https_siteurl($domain);
+    wpb_clear_stray_custom_css($domain);
     $d = wpb_normalize_for_profile($profile, $rawInput);
     wpb_deploy_profile_chrome($domain, $profile);
     $photos = wpb_resolve_photos($profile, $domain, $files, $d);
@@ -736,6 +755,7 @@ function wpb_update_site(string $domain, array $rawInput, array $files): array
     // Same http:// siteurl/guid bug as the badge above — re-run unconditionally (not gated by a
     // profile flag, since every profile is affected) so any site fixes itself on its next touch.
     wpb_ensure_https_siteurl($domain);
+    wpb_clear_stray_custom_css($domain);
     $photos = wpb_resolve_photos($profile, $domain, $files, $d, $existingPhotos);
     $siteTitle = wpb_apply_site_options($domain, $profile, $d, $photos);
     $pageIds = wpb_write_profile_pages($profileKey, $profile, $domain, $d, $photos);
