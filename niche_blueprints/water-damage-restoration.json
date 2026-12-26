@@ -7,8 +7,24 @@
     "seasonal_calendar": "Spring storms and hurricane season drive the heaviest call volume; winter brings burst-pipe emergencies",
     "blocks_off": [],
     "service_blocks_off": [],
-    "cited_expert_guidance_default_topic": "mold_prevention",
+    "cited_expert_guidance_default_topic": "water_damage_restoration_standard",
     "cited_expert_guidance_topic_catalog": {
+        "water_damage_restoration_standard": {
+            "query": "IICRC S500 water damage restoration standard guidance",
+            "claim_hint": "What does a recognized industry standard (e.g. the IICRC S500) recommend or require for inspecting, drying, and restoring a water-damaged structure?"
+        },
+        "fire_smoke_restoration_guidance": {
+            "query": "IICRC fire and smoke damage restoration guidance NFPA",
+            "claim_hint": "What does a recognized authority (e.g. the IICRC or NFPA) recommend regarding the safe cleanup and restoration of fire or smoke damage?"
+        },
+        "sewage_biohazard_cleanup_guidance": {
+            "query": "EPA IICRC S540 sewage biohazard cleanup guidance",
+            "claim_hint": "What does a recognized authority (e.g. the EPA or the IICRC S540 standard) recommend for safely cleaning up sewage or category 3 contaminated water?"
+        },
+        "storm_flood_preparedness_guidance": {
+            "query": "FEMA NOAA storm flood damage preparedness guidance homeowners",
+            "claim_hint": "What does a recognized authority (e.g. FEMA or NOAA) recommend to homeowners regarding storm or flood damage preparedness and response?"
+        },
         "mold_prevention": {
             "query": "EPA mold prevention moisture control after water damage",
             "claim_hint": "What does a recognized authority (e.g. the EPA) recommend for preventing mold growth after water damage or flooding?"
@@ -28,7 +44,18 @@
                 "checked_at": "2026-11-26T16:05:31+00:00"
             },
             "secondary_keywords": [],
-            "main": true
+            "main": true,
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_water-damage-restoration_941b2d.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_water-damage-restoration_e1b2b7.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_water-damage-restoration_a48bcf.webp"
+                }
+            }
         },
         {
             "slug": "fire-damage-restoration",
@@ -42,7 +69,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:31+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_fire-damage-restoration_efd3fc.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_fire-damage-restoration_df45da.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_fire-damage-restoration_df50e7.webp"
+                }
+            }
         },
         {
             "slug": "smoke-damage-cleaning",
@@ -56,7 +94,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:31+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_smoke-damage-cleaning_a13125.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_smoke-damage-cleaning_d8038e.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_smoke-damage-cleaning_63c8d5.webp"
+                }
+            }
         },
         {
             "slug": "mold-remediation",
@@ -70,7 +119,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:40+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_mold-remediation_faaa13.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_mold-remediation_830a47.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_mold-remediation_d46d12.webp"
+                }
+            }
         },
         {
             "slug": "sewage-cleanup",
@@ -84,7 +144,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:40+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_sewage-cleanup_fc3430.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_sewage-cleanup_ce9bc9.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_sewage-cleanup_d16008.webp"
+                }
+            }
         },
         {
             "slug": "basement-waterproofing",
@@ -98,7 +169,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:45+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_basement-waterproofing_56f964.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_basement-waterproofing_6c995d.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_basement-waterproofing_92a74f.webp"
+                }
+            }
         },
         {
             "slug": "storm-damage-restoration",
@@ -112,7 +194,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:46+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_storm-damage-restoration_3b804b.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_storm-damage-restoration_37cb36.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_storm-damage-restoration_c5b81e.webp"
+                }
+            }
         },
         {
             "slug": "burst-pipe-cleanup",
@@ -126,7 +219,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:48+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_burst-pipe-cleanup_2b392e.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_burst-pipe-cleanup_4061fc.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_burst-pipe-cleanup_aa74a5.webp"
+                }
+            }
         },
         {
             "slug": "water-damage-inspection",
@@ -140,7 +244,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:58+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_water-damage-inspection_50efe2.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_water-damage-inspection_753602.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_water-damage-inspection_90a3bd.webp"
+                }
+            }
         },
         {
             "slug": "toilet-overflow-cleanup",
@@ -154,7 +269,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:59+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_toilet-overflow-cleanup_15f923.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_toilet-overflow-cleanup_44f618.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_toilet-overflow-cleanup_0e6cdf.webp"
+                }
+            }
         },
         {
             "slug": "crawl-space-encapsulation",
@@ -168,7 +294,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T16:05:59+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_hero_crawl-space-encapsulation_a6e827.webp"
+                },
+                "overview": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_overview_crawl-space-encapsulation_21bc19.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/water-damage-restoration/water-damage-restoration_svc_how_it_works_crawl-space-encapsulation_7af17c.webp"
+                }
+            }
         }
     ],
     "approved_sources_extra": [],
@@ -282,16 +419,12 @@
         }
     ],
     "climate_chart_ids": [
-        "rainfall_vs_average",
-        "avg_temp_monthly",
         "freeze_days",
-        "wet_days",
         "heavy_rain_days",
-        "flood_decades",
-        "homes_by_decade"
+        "flood_decades"
     ],
     "niche_id": "water-damage-restoration",
-    "updated_at": "2026-12-22T22:34:42+00:00",
+    "updated_at": "2026-12-26T19:07:45+00:00",
     "created_at": "2026-11-21T22:53:29+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 9999,
@@ -309,13 +442,65 @@
     "happy_path_city_blocks": [
         "seasonal_guide",
         "hazards",
-        "reviews_from_city"
+        "reviews_from_city",
+        "permits"
     ],
     "happy_path_service_blocks": [
         "cited_expert_guidance",
+        "niche_data_table",
         "cost_factors",
-        "why_choose_us"
+        "why_choose_us",
+        "maintenance",
+        "service_gallery",
+        "how_it_works"
     ],
-    "climate_chart_service_captions": [],
-    "niche_rev": 3
+    "climate_chart_service_captions": {
+        "freeze_days": {
+            "water-damage-restoration": "A hard freeze is one of the most common triggers for sudden water damage — a frozen supply line or fitting can split without warning the moment it thaws, often while no one is home to catch it early.",
+            "fire-damage-restoration": "Freeze days don't cause fires directly, but they do raise the odds of one indirectly — more space heaters and heating systems running hard through the coldest stretch of the year, often unattended overnight.",
+            "smoke-damage-cleaning": "The same cold-weather heater and fireplace use that raises fire risk also raises smoke-damage risk — more days a heating appliance runs, more days smoke residue can spread through a home's HVAC system.",
+            "mold-remediation": "A freeze followed by a thaw is a classic setup for hidden water intrusion — and mold needs only 24-48 hours of dampness in a wall cavity to start growing, often before anyone notices a problem.",
+            "sewage-cleanup": "Frozen ground movement can crack or shift an aging sewer lateral, and the backup it causes often isn't discovered until well after the ground has thawed.",
+            "basement-waterproofing": "Repeated freeze-thaw cycles are one of the main ways small cracks in a foundation wall widen over time, turning a dry basement into one that lets water in with the next heavy rain.",
+            "storm-damage-restoration": "A winter storm that drops freezing rain or ice is its own category of storm damage — ice-loaded tree limbs and roofing are a real local risk during the coldest stretch of the year.",
+            "burst-pipe-cleanup": "This is the single biggest reason burst pipes happen — water expands as it freezes, and an unprotected pipe in an exterior wall or crawl space is the most common point of failure.",
+            "water-damage-inspection": "An inspection timed before the hardest freeze days of the year can catch an unprotected pipe or an insulation gap before it becomes an emergency call.",
+            "toilet-overflow-cleanup": "Frozen or partially blocked vent stacks and lines are a less obvious cause of toilet backups during the coldest stretch of the year.",
+            "crawl-space-encapsulation": "An unencapsulated crawl space gives cold air direct access to the pipes running through it — sealing that space off is one of the most effective ways to prevent a freeze-related burst."
+        },
+        "heavy_rain_days": {
+            "water-damage-restoration": "Heavy rain is one of the most common real-world triggers for a water damage call — a roof, window, or foundation that was barely holding on often fails during the heaviest rain events of the year.",
+            "mold-remediation": "Heavy rain is the single biggest driver of the hidden moisture that leads to mold — a roof or foundation leak often isn't obvious until mold has already started.",
+            "sewage-cleanup": "Heavy rain can overwhelm a municipal or septic system faster than it can drain, which is one of the most common real causes of a sewage backup into a home.",
+            "basement-waterproofing": "This is the exact condition a basement waterproofing system is built to handle — the heaviest rain days of the year are the real stress test for any existing or new system.",
+            "storm-damage-restoration": "Heavy rain days are effectively a proxy for storm frequency in this area — more of them generally means more real storm-damage risk to a roof, siding, or windows.",
+            "burst-pipe-cleanup": "Less of a direct cause than a hard freeze, but saturated ground during a heavy rain stretch can shift or stress a buried supply line enough to start a leak.",
+            "water-damage-inspection": "An inspection after a heavy rain stretch shows how a home actually performs under real stress, not just on a dry day.",
+            "toilet-overflow-cleanup": "Heavy rain can raise groundwater and strain a home's drain line faster than it can clear, making a backup more likely right after the heaviest rain days.",
+            "crawl-space-encapsulation": "Heavy rain is the most common way water finds its way into an unencapsulated crawl space — the standing water and humidity it creates are exactly what a vapor barrier is built to stop."
+        },
+        "flood_decades": {
+            "water-damage-restoration": "A home's real flood history over the decades is one of the clearest signals of its actual water-damage risk — more telling than any single year's weather.",
+            "mold-remediation": "An area with a real history of flooding also has a real history of the widespread mold problems that follow a flood — this is long-run risk, not a one-time event.",
+            "sewage-cleanup": "A neighborhood's flood history often tracks its sewage-backup history too — the same storms that flood a street can overwhelm the sewer lines underneath it.",
+            "basement-waterproofing": "This is the single most relevant data point for whether a basement needs real waterproofing — a home in an area with a real flood history is a home that will see water again.",
+            "storm-damage-restoration": "An area's real flood history is the clearest long-run evidence of how much storm risk it actually carries, beyond what any one season suggests.",
+            "water-damage-inspection": "A home's flood history is exactly the kind of long-run risk an inspection is meant to catch before it becomes an emergency.",
+            "crawl-space-encapsulation": "A crawl space in an area with a real flood history is a crawl space that will take on water again without a real vapor barrier in place."
+        }
+    },
+    "niche_rev": 7,
+    "cited_expert_guidance_topics": {
+        "water-damage-restoration": "water_damage_restoration_standard",
+        "burst-pipe-cleanup": "water_damage_restoration_standard",
+        "water-damage-inspection": "water_damage_restoration_standard",
+        "toilet-overflow-cleanup": "water_damage_restoration_standard",
+        "fire-damage-restoration": "fire_smoke_restoration_guidance",
+        "smoke-damage-cleaning": "fire_smoke_restoration_guidance",
+        "sewage-cleanup": "sewage_biohazard_cleanup_guidance",
+        "storm-damage-restoration": "storm_flood_preparedness_guidance",
+        "basement-waterproofing": "storm_flood_preparedness_guidance",
+        "crawl-space-encapsulation": "storm_flood_preparedness_guidance",
+        "mold-remediation": "mold_prevention"
+    }
 }
