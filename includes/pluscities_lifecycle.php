@@ -46,6 +46,33 @@ function pluscities_client_load(string $client_id): ?array
 }
 
 /**
+ * Canonical "XXX-XXX-XXXX" display format for a US phone number — found live
+ * 2026-12-26: a client's hub phone is stored and used completely raw
+ * (whatever an admin typed, e.g. "7193999600") everywhere across this
+ * engine — the AI writer states it verbatim as a client fact, the hero/CTA-
+ * band buttons print it unformatted, and the plugin-sync DNI fallback
+ * forwards the same raw string. Nothing anywhere ever formatted it; the
+ * live site's nicely-formatted header number comes from a completely
+ * separate WordPress-side setting, not from this value at all — hence the
+ * same business showing two different-looking phone numbers on one page.
+ * Applied at SAVE time (not at every render site) so the stored value
+ * itself is always the canonical display string and every consumer — new
+ * or already-written — just works without remembering to format anything.
+ * A non-US-shaped input (not exactly 10 digits, or 11 digits not starting
+ * with a US '1') is returned trimmed but otherwise untouched rather than
+ * mangled — this engine has no real international clients today, but
+ * guessing at a format that doesn't apply would be worse than leaving it.
+ */
+function pluscities_format_phone(string $raw): string
+{
+    $raw = trim($raw);
+    $digits = preg_replace('/\D/', '', $raw);
+    if (strlen($digits) === 11 && $digits[0] === '1') $digits = substr($digits, 1);
+    if (strlen($digits) !== 10) return $raw;
+    return substr($digits, 0, 3) . '-' . substr($digits, 3, 3) . '-' . substr($digits, 6, 4);
+}
+
+/**
  * Permanently removes a client from every list/access-check — but soft,
  * not a true wipe (added 2026-11-26, closing the gap found during the
  * panel-coverage walkthrough's Session 5). Moves pluscities_clients/{id}.json

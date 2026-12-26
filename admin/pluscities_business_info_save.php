@@ -24,7 +24,7 @@ $client  = $clients[$clientId];
 $client['identity']['business_name'] = trim((string) ($_POST['business_name'] ?? ''));
 $client['identity']['hubs'][0] = [
     'address' => trim((string) ($_POST['hub_address'] ?? '')),
-    'phone'   => trim((string) ($_POST['hub_phone'] ?? '')),
+    'phone'   => pluscities_format_phone((string) ($_POST['hub_phone'] ?? '')),
 ];
 $client['years_in_business'] = trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'];
 $client['contact_us_url'] = sanitize_url(trim((string) ($_POST['contact_us_url'] ?? '')));

@@ -121,7 +121,7 @@ if ($action === 'create') {
     $agencyId     = trim((string) ($_POST['agency_id'] ?? ''));
     $nicheId      = trim((string) ($_POST['niche_id'] ?? ''));
     $hubAddress   = trim((string) ($_POST['hub_address'] ?? ''));
-    $hubPhone     = trim((string) ($_POST['hub_phone'] ?? ''));
+    $hubPhone     = pluscities_format_phone((string) ($_POST['hub_phone'] ?? ''));
     // One unified city/service picker, 2026-11-29 — previously a "Single
     // city"/"Multiple cities" radio chose between two different code paths
     // up front. Now there's just one list of cities and one list of
