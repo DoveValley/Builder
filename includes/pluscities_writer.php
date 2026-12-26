@@ -29,8 +29,24 @@ function pluscities_keyword_focus_instruction(array $context): string
 {
     $primary = trim((string) ($context['primary_keyword'] ?? ''));
     if ($primary === '') return '';
-    $instruction = " Primary keyword this section must stay focused on: \"$primary\" — it should read as "
-        . "the clear, central subject throughout, not just mentioned once and dropped.";
+    // Tightened 2026-12-26 — a live page was found repeating the exact
+    // primary-keyword phrase ~75 times across its ~17 blocks (a reviewer's
+    // 10-15/page guideline), because "central subject throughout" had no cap
+    // on literal repetition. The same pressure also produced an ungrammatical
+    // opening sentence ("A failing septic system repair isn't something you
+    // can postpone") — forcing the literal phrase into a sentence slot built
+    // for the thing that breaks, when the phrase itself already names the fix
+    // (repair/cleanup/installation), reads backwards. Both bugs share one
+    // cause, so one instruction fixes both: stay on-topic, but say so like a
+    // person would, not by repeating the keyword.
+    $instruction = " This section's subject is \"$primary\" — stay focused on it throughout, but use "
+        . "that exact phrase sparingly: once near the start of the section is usually enough, and "
+        . "never more than twice. Everywhere else, refer to it naturally — a shorter form, a pronoun "
+        . "(\"it\", \"this\"), or the general subject (\"your system\", \"this problem\", \"the repair\") "
+        . "the way a real person would talk about it, not a repeated keyword. Never force the exact "
+        . "phrase into a sentence where it reads awkwardly or backwards (e.g. treating a repair/cleanup/"
+        . "installation-type keyword as if it were the thing that breaks, rather than the fix for what "
+        . "breaks) — rephrase naturally instead.";
     $secondary = array_values(array_filter(array_map('trim', (array) ($context['secondary_keywords'] ?? []))));
     if ($secondary) {
         // Tightened 2026-12-22 — real pages were independently stuffing the

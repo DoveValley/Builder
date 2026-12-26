@@ -565,6 +565,20 @@ function pluscities_delivery_output_page($page) {
         $parts = ['title' => $page['head']['title'] ?? $parts['title']];
         return $parts;
     });
+    // wp-builder-site.php (the sibling mu-plugin every WP Builder site also
+    // ships) answers the EARLIER 'pre_get_document_title' filter at priority
+    // 20 — since a PlusCities URL isn't a real registered post/page, its
+    // is_home()-fallback lookup resolves to the site's Blog page and returns
+    // THAT page's saved title, short-circuiting wp_get_document_title()
+    // before document_title_parts above is ever consulted. Found live
+    // 2026-12-26: a real service page showed "Blog | {business}" in the
+    // <title> tag while meta description/OG were correct (those come from
+    // the wp_head echo below, unaffected by this). Hooking the same filter
+    // at a later priority — not editing wp-builder-site.php — keeps each
+    // plugin answering only for requests it actually owns.
+    add_filter('pre_get_document_title', function ($title) use ($page) {
+        return $page['head']['title'] ?? $title;
+    }, 30);
     add_action('wp_head', function () use ($page) {
         if (!empty($page['head']['meta_description'])) {
             echo '<meta name="description" content="' . esc_attr($page['head']['meta_description']) . '">' . "\n";
