@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/infra/lib/keywords.php'; // infra_kw_fetch()/infra_kw_score() — validate_keyword action
+require_once __DIR__ . '/../includes/openai_images.php'; // openai_images_generate() — generate_service_photo action
 
 if (empty($_SESSION['admin_logged_in'])) { header('Location: login.php'); exit; }
 if (lpc_current_actor_role() !== 'super_admin') {
@@ -291,6 +292,67 @@ if ($action === 'upload_service_photo') {
 
     pluscities_niche_save($nicheId, $niche);
     pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_service_photo', 'niche:' . $nicheId . ' / ' . $blockType . ' / ' . $svcSlug, '');
+    echo json_encode(['ok' => true, 'path' => '/' . ltrim($saved, '/'), 'msg' => '']); exit;
+}
+
+/**
+ * AI-generate a service's photo/diagram in place of the manual-upload-only
+ * flow above — same destination shape (services[].photos[blockType].
+ * default_image_path), same niche_default_images/{niche_id}/ directory, same
+ * JSON response contract (so the front-end swap is identical either way).
+ * No free-text prompt field on purpose: the prompt is built from the
+ * service's own label + the niche's service_noun, with the same explicit
+ * no-logo/no-brand-name/no-text/no-people constraint every other AI image in
+ * this engine uses (docs/pluscities-building-a-niche-blueprint.md step 3 —
+ * an unqualified prompt once reproduced a real competitor's logo/livery).
+ */
+if ($action === 'generate_service_photo') {
+    header('Content-Type: application/json');
+    $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
+    $svcSlug = (string) ($_POST['service_slug'] ?? '');
+    $blockType = (string) ($_POST['block_type'] ?? 'hero');
+    if (!preg_match('/^[a-z][a-z0-9_]*$/', $blockType)) $blockType = 'hero';
+
+    $niche = pluscities_niche_load($nicheId);
+    if (!$niche) { echo json_encode(['ok' => false, 'msg' => 'Niche not found.']); exit; }
+
+    $svc = null;
+    foreach ($niche['services'] as $s) { if ($s['slug'] === $svcSlug) { $svc = $s; break; } }
+    if (!$svc) { echo json_encode(['ok' => false, 'msg' => 'Service not found.']); exit; }
+
+    $ready = openai_images_ready();
+    if (!$ready['ok']) { echo json_encode(['ok' => false, 'msg' => $ready['error']]); exit; }
+
+    $noBrand = 'No logos, no brand names, no text or signage of any kind, no visible uniform branding. No people in the frame.';
+    $serviceNoun = trim((string) ($niche['service_noun'] ?? '')) ?: 'service';
+    if ($blockType === 'how_it_works') {
+        $prompt = "A simple, clean explanatory diagram or illustration showing how {$svc['label']} works, "
+            . "in a professional style appropriate to a {$serviceNoun} business. $noBrand";
+    } else {
+        $prompt = "A realistic, softly lit photo representing {$svc['label']} for a {$serviceNoun} business, "
+            . "in a clean, professional setting appropriate to the industry. $noBrand";
+    }
+
+    $r = openai_images_generate($prompt, ['size' => '1536x1024', 'quality' => 'medium', 'output_format' => 'webp', 'n' => 1]);
+    if (!$r['ok']) { echo json_encode(['ok' => false, 'msg' => 'Generation failed: ' . $r['error']]); exit; }
+
+    $dir = BASE_DIR . '/niche_default_images/' . $nicheId . '/';
+    if (!is_dir($dir)) mkdir($dir, 0775, true);
+    $filename = $nicheId . '_svc_' . $blockType . '_' . $svcSlug . '_' . substr(md5($svcSlug . microtime()), 0, 6) . '.webp';
+    if (file_put_contents($dir . $filename, $r['bytes']) === false) {
+        echo json_encode(['ok' => false, 'msg' => 'Generated OK but could not save the file.']); exit;
+    }
+    $saved = 'niche_default_images/' . $nicheId . '/' . $filename;
+
+    $found = false;
+    foreach ($niche['services'] as &$svcRef) {
+        if ($svcRef['slug'] === $svcSlug) { $svcRef['photos'][$blockType]['default_image_path'] = $saved; $found = true; break; }
+    }
+    unset($svcRef);
+    if (!$found) { echo json_encode(['ok' => false, 'msg' => 'Service not found.']); exit; }
+
+    pluscities_niche_save($nicheId, $niche);
+    pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'generate_service_photo', 'niche:' . $nicheId . ' / ' . $blockType . ' / ' . $svcSlug, '');
     echo json_encode(['ok' => true, 'path' => '/' . ltrim($saved, '/'), 'msg' => '']); exit;
 }
 

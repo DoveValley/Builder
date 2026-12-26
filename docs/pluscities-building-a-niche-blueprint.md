@@ -63,6 +63,22 @@ the niche went through authoring, keyword validation, and a full 15-page real cl
 nothing flagging that `image_slots.hero` had no actual file behind it, until a published page was
 visually inspected and had no hero photo.
 
+**Update, 2026-12-25**: `dental-practice` taken from its original 2-service shell (`teeth-cleaning`,
+`emergency-dental`, neither keyword-validated, zero real clients) to a genuinely built-out 9-service
+niche, relabeled "High-Value Dental (Implants, Emergency, Dentures)" to match the real research behind
+it. `teeth-cleaning` dropped (commodity pricing doesn't fit this niche's per-patient-value pitch);
+`dental-implants` (main), `all-on-4-dental-implants`, `implant-supported-dentures`, `emergency-dental`
+kept/added first, then `root-canal`, `wisdom-teeth-removal`, `tooth-extraction`, `bone-grafting`,
+`gum-disease-treatment` added after a real competitive check against 12 real DFW implant/oral-surgery
+practices confirmed the lineup matches what the market actually offers (and surfaced the 2 that were
+missing — bone grafting and periodontal treatment both appeared in several of those 12 practices'
+own service menus). All 9 got real per-service photos via the new Generate AI Photo button (step 1b).
+First real client built in this niche: `apex-dental-institute` (`apexdentalinstitute.com`, agency
+`scotts-agency`), 9 Raleigh-Durham Triangle cities × the first 4 services = 12 pages, city research run
+for real. Keyword validation is still genuinely blocked for this niche (and project-wide) — no
+DataForSEO/Ahrefs credentials exist anywhere in this environment, confirmed by checking for the actual
+config file, not assumed.
+
 **Update, 2026-11-29**: the SAME `foundation-repair` niche turned out to have a second, separate
 silent gap — this one in `climate_chart_ids`, not `image_slots` — found a day later while reviewing a
 live page and noticing zero chart images rendered anywhere. Added as a new required step (step 4)
@@ -194,14 +210,24 @@ destroys the whole batch if it happens.
    pick exactly one service as `main` — it gets the larger page-recipe target (more blocks, more
    words) than every other ("secondary") service; `pluscities_niche_validate_main_service()` refuses
    a save with zero or 2+ services marked `main` the moment the niche has any services at all.
-1b. **Give every service its own photo (required, not optional — reversed 2026-11-29).** Drag a real,
-   service-specific photo onto that service's box in the Niche Library — AI-generated is fine (same
-   `openai_images_generate()` discipline as any other niche-default image: explicit no-logo/no-brand-
-   name/no-text in the prompt, inspect every result before saving) or real stock, but it has to be
-   that service's OWN photo, not left sharing the niche-wide default. The niche-wide fallback still
-   exists and still renders if a photo is genuinely missing (never a broken page), but the Build
-   Checklist fails this niche until every service has one — a niche isn't "done" with shared generic
-   photos everywhere. **The "deliberately reviewed diagram choice" half of this step, present when it
+1b. **Give every service its own photo (required, not optional — reversed 2026-11-29).** As of
+   2026-12-25, click **Generate AI Photo** directly on that service's box in the Niche Library — no
+   free-text prompt field; the prompt is built automatically from the service's own label + the
+   niche's `service_noun`, with the same explicit no-logo/no-brand-name/no-text/no-people constraint
+   every other niche-default image in this engine uses (`admin/pluscities_niches_save.php`'s
+   `generate_service_photo` action). Dragging/uploading a real stock photo instead still works exactly
+   as before (`upload_service_photo`) — generate is a second option, not a replacement. It has to be
+   that service's OWN photo either way, not left sharing the niche-wide default. The niche-wide
+   fallback still exists and still renders if a photo is genuinely missing (never a broken page), but
+   the Build Checklist fails this niche until every service has one — a niche isn't "done" with shared
+   generic photos everywhere. **A real bug found building this, 2026-12-25**: the Build Checklist's
+   "Per-service photos" item only ever read the legacy singular `services[].photo.default_image_path`
+   field — a photo set via either `upload_service_photo` or the new `generate_service_photo` (both
+   write the current `services[].photos.hero.default_image_path` shape) rendered correctly on the page
+   but still showed as "fail" on the checklist. Fixed in `pluscities_niche_build_checklist()`
+   (`includes/pluscities_niche_library.php`) to check both shapes, same precedence the admin UI's own
+   render already used — don't be surprised if an older niche still carries the legacy singular field
+   on some services; both are read correctly now. **The "deliberately reviewed diagram choice" half of this step, present when it
    was written, is gone as of 2026-12-05** — it depended on the now-deleted `chosen_visual_drivers`
    dropdown; the Build Checklist's matching "Diagram choice reviewed" item was removed the same day
    (9 items down to 8). Which chart(s) a service's pages show is no longer a per-service choice to

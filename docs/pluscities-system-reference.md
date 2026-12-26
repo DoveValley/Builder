@@ -27,6 +27,22 @@ Full history of the LPC→PlusCities discovery and rehoming work is in memory
 (`project_lpc_to_pluscities_migration`), not repeated here — this doc is the current-state reference, that
 memory is the narrative of how we got here.
 
+**Update, 2026-12-25** (not yet folded into the sections below): `dental-practice` (medical-wellness)
+taken from a 2-service, zero-real-client stub to a real 9-service niche — `teeth-cleaning` dropped,
+`dental-implants`/`all-on-4-dental-implants`/`implant-supported-dentures`/`emergency-dental` kept/added
+first, then `root-canal`/`wisdom-teeth-removal`/`tooth-extraction`/`bone-grafting`/`gum-disease-treatment`
+added after a real competitive check against 12 real DFW implant/oral-surgery practices. First real
+client: `apex-dental-institute` (`apexdentalinstitute.com`, agency `scotts-agency`), 9 Raleigh-Durham NC
+cities × the first 4 services = 12 pages (3 live). Also shipped: a new **Generate AI Photo** button in
+Niche Library (`admin/pluscities_niches_save.php`'s `generate_service_photo` action) — a real gap closed,
+not just this niche's own photos; and a real bug fix in `pluscities_niche_build_checklist()`'s
+"Per-service photos" check, which only ever read the legacy singular `services[].photo` field, not the
+current `services[].photos.hero` shape both the upload and new generate actions write. A real scoping gap
+was also found, not fixed: auto-research (`pluscities_research_launch()`) asks all 6 catalog topics for
+every city regardless of niche, but `medical-wellness`'s own resolved city-block pool only ever uses 1-2
+of those 6 — most research spend against this niche can never back a real block. See the Platform Info
+panel's Building a Niche Blueprint / Research / Plugin tabs for the full account of each.
+
 **Update, 2026-12-01** (not yet folded into the sections below — read this first, then the per-topic docs
 named for full detail; everything here was verified by direct PHP/CLI function calls and SQL queries
 against the live system, **not** a real browser session):
@@ -62,7 +78,8 @@ against the live system, **not** a real browser session):
   niches that predate that rule. `med-spa`, `water-damage-restoration`, `hvac`, and `dental-practice` all
   had zero services marked `main`, meaning any further admin edit to any of those 4 niches would hard-fail
   outright. Fixed as pure metadata (one `main: true` flag each) — zero content/page impact.
-  `dental-practice` was also confirmed to have zero real clients.
+  `dental-practice` was also confirmed to have zero real clients at the time. **No longer true as of
+  2026-12-25** — see the dated update block below.
 - **A real SQLite concurrency bug, root-caused and fixed in code**: running the 2026-11-30 "Research
   selected cities" job (restored after §2.3k's revert — see the Platform Info panel's "Research" tab,
   not yet its own numbered section here) concurrently with a bulk page-build job against the same client

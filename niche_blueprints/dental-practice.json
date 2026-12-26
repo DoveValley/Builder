@@ -1,13 +1,17 @@
 {
     "family_id": "medical-wellness",
-    "label": "Dental Practice",
+    "label": "High-Value Dental (Implants, Emergency, Dentures)",
     "schema_subtype": "Dentist",
-    "service_noun": "dental care",
-    "local_angle": "Same-week appointments for new patients in the area.",
-    "seasonal_calendar": "Back-to-school checkups (Aug-Sep), New Year insurance resets (Jan).",
+    "service_noun": "implant and restorative dental care",
+    "local_angle": "Same-week consultations for new implant and emergency patients in the area.",
+    "seasonal_calendar": "Year-end insurance-maximum resets and FSA/HSA spend-downs (Nov-Dec) often drive timing decisions for larger elective procedures like implants and all-on-4; emergency dental demand is not seasonal.",
     "blocks_off": [],
     "cited_expert_guidance_default_topic": "oral_health_guidance",
     "cited_expert_guidance_topic_catalog": {
+        "dental_implant_guidance": {
+            "query": "ADA American Dental Association dental implant guidance recommendation",
+            "claim_hint": "What does a recognized authority (e.g. the ADA) say about dental implants as a tooth-replacement option — safety, candidacy, or best practice?"
+        },
         "oral_health_guidance": {
             "query": "CDC oral health care guidance recommendation",
             "claim_hint": "What does a recognized authority (e.g. the CDC) recommend regarding oral health and regular dental care?"
@@ -15,32 +19,194 @@
     },
     "services": [
         {
-            "slug": "teeth-cleaning",
-            "label": "Teeth Cleaning",
-            "primary_keyword": "dental cleaning",
+            "slug": "dental-implants",
+            "label": "Dental Implants",
+            "primary_keyword": "dental implants",
             "primary_keyword_data": null,
-            "secondary_keywords": [],
-            "main": true
+            "secondary_keywords": [
+                "dental implant dentist",
+                "affordable dental implants",
+                "same day dental implants",
+                "single tooth implant",
+                "best dental implants near me"
+            ],
+            "main": true,
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_dental-implants_b01ff1.webp"
+            }
+        },
+        {
+            "slug": "all-on-4-dental-implants",
+            "label": "All-on-4 Dental Implants",
+            "primary_keyword": "all on 4 dental implants",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "all on 4 dentures",
+                "full mouth dental implants",
+                "full arch implants",
+                "all on 4 cost"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_all-on-4-dental-implants_4cd6ae.webp"
+            }
+        },
+        {
+            "slug": "implant-supported-dentures",
+            "label": "Implant-Supported Dentures",
+            "primary_keyword": "implant supported dentures",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "snap-in dentures",
+                "implant dentures",
+                "permanent dentures",
+                "overdenture"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_implant-supported-dentures_ce1f8f.webp"
+            }
         },
         {
             "slug": "emergency-dental",
             "label": "Emergency Dental Care",
             "primary_keyword": "emergency dentist",
             "primary_keyword_data": null,
-            "secondary_keywords": []
+            "secondary_keywords": [
+                "emergency tooth extraction",
+                "same day emergency dentist",
+                "dental emergency near me",
+                "broken tooth repair"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_emergency-dental_91fcd0.webp"
+            }
+        },
+        {
+            "slug": "root-canal",
+            "label": "Root Canal",
+            "primary_keyword": "root canal",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "root canal cost",
+                "root canal treatment",
+                "root canal near me",
+                "same day root canal"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_root-canal_005c22.webp"
+            },
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_hero_root-canal_57fe5c.webp"
+                }
+            }
+        },
+        {
+            "slug": "wisdom-teeth-removal",
+            "label": "Wisdom Teeth Removal",
+            "primary_keyword": "wisdom teeth removal",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "wisdom teeth removal cost",
+                "wisdom tooth extraction",
+                "wisdom teeth removal near me",
+                "impacted wisdom teeth"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_wisdom-teeth-removal_899c5d.webp"
+            }
+        },
+        {
+            "slug": "tooth-extraction",
+            "label": "Tooth Extraction",
+            "primary_keyword": "tooth extraction",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "tooth extraction cost",
+                "tooth extraction near me",
+                "simple tooth extraction",
+                "surgical tooth extraction"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_tooth-extraction_3829d0.webp"
+            }
+        },
+        {
+            "slug": "bone-grafting",
+            "label": "Bone Grafting",
+            "primary_keyword": "bone grafting",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "sinus lift",
+                "bone graft for dental implants",
+                "jaw bone graft",
+                "ridge augmentation"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_bone-grafting_a7bff6.webp"
+            }
+        },
+        {
+            "slug": "gum-disease-treatment",
+            "label": "Gum Disease Treatment",
+            "primary_keyword": "gum disease treatment",
+            "primary_keyword_data": null,
+            "secondary_keywords": [
+                "periodontal therapy",
+                "gum grafting",
+                "scaling and root planing",
+                "receding gums treatment"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_gum-disease-treatment_482ab2.webp"
+            }
         }
     ],
     "approved_sources_extra": [],
     "research_topics": [],
     "custom_research_fields": [],
-    "niche_table": null,
+    "niche_table": {
+        "title": "Tooth Replacement & Restoration Options Compared",
+        "columns": [
+            "Treatment",
+            "Typical Longevity",
+            "Recovery / Downtime"
+        ],
+        "rows": [
+            [
+                "Single-Tooth Dental Implant",
+                "Can last 15+ years, often decades, with proper care",
+                "Mild soreness for a few days; full bone integration takes several months"
+            ],
+            [
+                "All-on-4 Full-Arch Implants",
+                "Long-term, often decades, with routine maintenance",
+                "Days to roughly two weeks of swelling and soreness during initial healing"
+            ],
+            [
+                "Implant-Supported / Snap-In Dentures",
+                "Typically 10+ years before a reline or replacement is needed",
+                "A short adjustment period, typically days to a few weeks, while learning to wear them"
+            ],
+            [
+                "Emergency Dental Care",
+                "Addresses an urgent, acute problem rather than a long-term restoration",
+                "Varies by issue, from same-day relief for a toothache to a longer recovery after an extraction"
+            ]
+        ],
+        "source_topic": null
+    },
     "radius_minutes_override": null,
     "compliance_preset_override": null,
-    "trust_bar_items": [],
+    "trust_bar_items": [
+        "Board-Certified Implant & Restorative Dentists",
+        "Advanced 3D Imaging & Guided Implant Surgery",
+        "Sedation Options Available",
+        "Flexible Financing Available"
+    ],
     "blog_topics": [],
     "match_keywords": [],
     "niche_id": "dental-practice",
-    "updated_at": "2026-12-22T22:34:42+00:00",
+    "updated_at": "2026-12-25T22:10:16+00:00",
     "created_at": "2026-11-23T01:10:36+00:00",
     "image_slots": [
         {
@@ -60,7 +226,48 @@
         "cost_factors",
         "why_choose_us"
     ],
-    "safety_toolkit_items": [],
+    "safety_toolkit_items": [
+        {
+            "id": "ada",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z\"/><path d=\"M9 12l2 2 4-4\"/></svg>",
+            "heading": "American Dental Association",
+            "text": "The national professional association for dentists, setting real clinical and ethical standards for the field.",
+            "btn_text": "Find a Dentist",
+            "link": "https://www.ada.org/"
+        },
+        {
+            "id": "aaid",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 3\"/></svg>",
+            "heading": "American Academy of Implant Dentistry",
+            "text": "A real credentialing and education body specifically for dental implant practice -- a relevant credential to ask about before an implant procedure.",
+            "btn_text": "Learn More",
+            "link": "https://www.aaid.com/"
+        },
+        {
+            "id": "icoi",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.6l-6.3 4.4 2.3-7.2-6-4.4h7.6z\"/></svg>",
+            "heading": "International Congress of Oral Implantologists",
+            "text": "A real professional organization specifically for implant dentistry, offering its own fellowship and diplomate credentials.",
+            "btn_text": "Visit ICOI",
+            "link": "https://www.icoi.org/"
+        },
+        {
+            "id": "aaoms",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18\"/></svg>",
+            "heading": "American Association of Oral and Maxillofacial Surgeons",
+            "text": "The real professional association for oral surgeons -- relevant for full-arch or more involved implant and extraction cases.",
+            "btn_text": "Visit AAOMS",
+            "link": "https://www.aaoms.org/"
+        },
+        {
+            "id": "healthgrades",
+            "icon": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z\"/></svg>",
+            "heading": "Healthgrades",
+            "text": "A real platform for verified patient reviews and provider backgrounds -- a genuine way to check a dentist out before booking.",
+            "btn_text": "Read Reviews",
+            "link": "https://www.healthgrades.com/"
+        }
+    ],
     "climate_chart_ids": [],
     "climate_chart_service_captions": [],
     "wants_soil_snapshot": false,
@@ -68,5 +275,5 @@
     "city_tier_large_min": null,
     "city_tier_small_services": [],
     "city_tier_medium_services": [],
-    "niche_rev": 3
+    "niche_rev": 11
 }

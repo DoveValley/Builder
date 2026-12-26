@@ -1,0 +1,111 @@
+{
+    "client_id": "apex-dental-institute",
+    "agency_id": "scotts-agency",
+    "niche_id": "dental-practice",
+    "domain": "apexdentalinstitute.com",
+    "site_rev": 17,
+    "plugin_rev": 0,
+    "plugin_version": "0.3.8",
+    "last_seen_at": "2026-12-26T17:44:08+00:00",
+    "class_prefix": "lpc-apexdentalinstitute",
+    "radius_minutes": 30,
+    "identity": {
+        "business_name": "Apex Dental Institute",
+        "hubs": [
+            {
+                "address": "Raleigh, NC",
+                "phone": "555-0100"
+            }
+        ]
+    },
+    "licenses": [],
+    "years_in_business": null,
+    "hours": {
+        "mon_fri": "",
+        "sat": "",
+        "sun": ""
+    },
+    "banned_phrases": [],
+    "photos_by_city": [],
+    "reviews_by_city": [],
+    "price_ranges": null,
+    "billing": {
+        "tier": "50",
+        "custom_override": null
+    },
+    "requires_client_approval": false,
+    "status": "active",
+    "canceled_at": null,
+    "services": [
+        "dental-implants",
+        "all-on-4-dental-implants",
+        "implant-supported-dentures",
+        "emergency-dental"
+    ],
+    "target_cities": [
+        {
+            "city_id": "durham-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "cary-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "apex-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "chapel-hill-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "wake-forest-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "garner-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "holly-springs-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "morrisville-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "raleigh-nc",
+            "drive_minutes": 20,
+            "confirmed_by_client": false
+        }
+    ],
+    "url_base_path": "service-area",
+    "branding": {
+        "logo_url": "",
+        "brand_color": "",
+        "accent_override": null,
+        "dark_override": null,
+        "detected_accent": null,
+        "detected_dark": null,
+        "colors_detected_at": null
+    },
+    "images": [],
+    "hub_content": {
+        "top_text": "",
+        "footer_text": "",
+        "hub_city_format": "simple",
+        "hub_city_format_custom": ""
+    },
+    "theme": "Astra",
+    "seo_plugin": "none"
+}

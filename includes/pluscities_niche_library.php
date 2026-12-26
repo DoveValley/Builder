@@ -581,7 +581,17 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
     // service can realistically have its own real photo — see docs/pluscities-niche-to-page-
     // architecture.md). A service still falls back to the niche-wide default at render time if
     // its own photo is missing, so this is a completeness gate, not a rendering requirement.
-    $withPhoto = array_filter($n['services'], fn($s) => !empty($s['photo']['default_image_path']) && file_exists(BASE_DIR . '/' . ltrim($s['photo']['default_image_path'], '/')));
+    // Checks both shapes a service's hero photo can live in: the current
+    // services[].photos.hero.default_image_path (what upload_service_photo/
+    // generate_service_photo both write) and the legacy singular
+    // services[].photo.default_image_path a few older niches still carry —
+    // same precedence the admin UI's own render already uses (admin/
+    // pluscities_niches.php), so this check never disagrees with what a
+    // human actually sees on the page.
+    $withPhoto = array_filter($n['services'], function ($s) {
+        $path = $s['photos']['hero']['default_image_path'] ?? $s['photo']['default_image_path'] ?? '';
+        return $path !== '' && file_exists(BASE_DIR . '/' . ltrim($path, '/'));
+    });
     $items[] = ['id' => 'service_photos', 'label' => 'Per-service photos', 'status' => ($n['services'] && count($withPhoto) === count($n['services'])) ? 'pass' : 'fail',
         'detail' => count($withPhoto) . ' of ' . count($n['services']) . ' services have their own photo (required — the niche-wide default is a page-render fallback, not an acceptable finished state).'];
 

@@ -435,6 +435,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                     <?php endif; ?>
                 </div>
                 <div class="caption"><strong><?= h($svc['label']) ?></strong> — <?= $svcImgUrl ? 'set' : 'not set' ?></div>
+                <button type="button" class="btn-sm-outline pc-generate-photo-btn" style="margin-top:4px;">Generate AI Photo</button>
             </div>
             <?php endforeach; ?>
         </div>
@@ -445,6 +446,47 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             var nicheId = <?= json_encode($editingNiche['niche_id']) ?>;
             var csrf = <?= json_encode($csrf) ?>;
             var blockType = <?= json_encode($slotBlockType) ?>;
+
+            function applyResult(tile, data) {
+                var zone = tile.querySelector('.pc-dropzone');
+                zone.style.padding = '0';
+                zone.style.borderStyle = 'solid';
+                zone.innerHTML = '<img src="' + data.path + '" alt="">';
+                var caption = tile.querySelector('.caption');
+                if (caption) caption.innerHTML = caption.querySelector('strong').outerHTML + ' — set';
+            }
+
+            grid.querySelectorAll('.pc-generate-photo-btn').forEach(function(btn) {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var tile = btn.closest('.pc-photo-tile');
+                    btn.disabled = true;
+                    var originalText = btn.textContent;
+                    btn.textContent = 'Generating…';
+                    var fd = new FormData();
+                    fd.append('csrf_token', csrf);
+                    fd.append('action', 'generate_service_photo');
+                    fd.append('niche_id', nicheId);
+                    fd.append('block_type', blockType);
+                    fd.append('service_slug', tile.dataset.serviceSlug);
+                    fetch('pluscities_niches_save.php', { method: 'POST', body: fd })
+                        .then(function(r) { return r.json(); })
+                        .then(function(data) {
+                            btn.disabled = false;
+                            btn.textContent = originalText;
+                            if (!data || !data.ok) {
+                                alert((data && data.msg) || 'Could not generate a photo — try again.');
+                                return;
+                            }
+                            applyResult(tile, data);
+                        })
+                        .catch(function() {
+                            btn.disabled = false;
+                            btn.textContent = originalText;
+                            alert('Could not generate a photo — try again.');
+                        });
+                });
+            });
 
             function upload(zone, file) {
                 zone.classList.add('is-uploading');
@@ -463,11 +505,7 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
                             alert((data && data.msg) || 'Could not save that photo — try again.');
                             return;
                         }
-                        zone.style.padding = '0';
-                        zone.style.borderStyle = 'solid';
-                        zone.innerHTML = '<img src="' + data.path + '" alt="">';
-                        var caption = zone.closest('.pc-photo-tile').querySelector('.caption');
-                        if (caption) caption.innerHTML = caption.querySelector('strong').outerHTML + ' — set';
+                        applyResult(zone.closest('.pc-photo-tile'), data);
                     })
                     .catch(function() {
                         zone.classList.remove('is-uploading');

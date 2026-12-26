@@ -424,10 +424,12 @@ plus 7 furniture pieces.
 Different shape from the other 3 families — a much smaller city pool (3 types total vs. 9), and the
 only family where `housing_stock` is NOT in the always-on set (demoted back to pickable 2026-11-26
 after a direct content-fit review found no real tie-in between Census home-value stats and a dental
-visit — see `docs/pluscities-system-reference.md` §2.3a). Has one real niche in progress
-(`dental-practice`, created 2026-11-23) but it's a stub with no real pages yet either — same
-no-empirical-data caveat as `legal`/`professional-services` applies here too, though the
-`housing_stock` finding above is itself real signal from a direct review, not a guess.
+visit — see `docs/pluscities-system-reference.md` §2.3a). **Update, 2026-12-25: no longer a
+no-empirical-data family.** `med-spa` already has 3 real clients (`lumina-med-spa`, `premier-med-spa`,
+`complete-beauty-medical-spa-and-salon`). `dental-practice` (the niche this section was originally
+written against as a stub) was taken from 2 unvalidated services with zero clients to 9 real services
+and its own first real client, `apex-dental-institute` (9 Raleigh-Durham NC cities, 12 real pages, 3
+already live) — the "stub with no real pages" framing below is historical, not current.
 
 **City pool ranking** (pool of only 2 after always-on subtraction — `neighborhoods` is the only
 always-on city block for this family; pick target **1, not 3** — a pool of 2 can't support a 3-pick
@@ -482,14 +484,16 @@ service_area
 
 **Totals:** 4 spine + 3 always-on (1 city + 2 service, vs. the other 3 families' 5) + 4 happy-path
 picks (1 city + 3 service) = 11 content blocks, plus 5 furniture pieces (no Housing Snapshot/Climate
-Chart by default). Noticeably lighter than the other 3 families' 15-block/7-furniture shape — worth
-revisiting once `dental-practice` gets real pages: this family may warrant its own target word/block
-count rather than the shared ~12-16 block / ~1,200-1,800-word target set at the top of this doc for
-the other 3.
+Chart by default). Noticeably lighter than the other 3 families' 15-block/7-furniture shape — now
+worth actually revisiting: both real niches in this family have real pages (`med-spa` with 3 clients,
+`dental-practice` with its first), so whether this family warrants its own target word/block count
+rather than the shared ~12-16 block / ~1,200-1,800-word target set at the top of this doc is a
+decision that can be made against real page content now, not deferred for lack of data.
 
-**Status:** design locked 2026-11-26, lowest-confidence of the 4 families — smallest pool, no
-empirical data, and a genuinely different shape from the other 3 rather than a smaller copy of the
-same pattern.
+**Status:** design locked 2026-11-26. No longer the lowest-confidence family by lack of empirical
+data — both real niches now have real clients and real pages — but the design itself (smallest pool,
+genuinely different shape from the other 3 rather than a smaller copy) hasn't been re-reviewed against
+that real data yet.
 
 ---
 
