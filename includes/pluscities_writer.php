@@ -698,9 +698,38 @@ function pluscities_write_niche_data_table_block(array $niche): array
  * Insured") — never a specific number like years-in-business or a review
  * count, since those vary per client and this one bar is shared by every
  * client in the niche.
+ *
+ * $client, added 2026-12-26, is used only to DROP items that "generically
+ * true for any client" turns out not to actually be for every client:
+ * - A "licensed"/"insured"-type claim is the business's own claim about
+ *   itself — wrong on a referral-model client (business_model=referral),
+ *   where independent providers hold the license, not the site itself. Found
+ *   live on a real client: a "Licensed & Insured" badge sitting directly
+ *   above a footer disclaimer saying the site is a referral service.
+ * - A "reviews"-type claim with zero real reviews on file is an empty
+ *   promise, not a fact — found live on the same client (zero rows in
+ *   reviews_by_city across every city).
+ * Every other item (niche-wide, not a claim about THIS business specifically
+ * — "Rapid Emergency Response", "Locally Owned & Operated") is untouched;
+ * $client === null (the two admin-preview callers that don't have one handy)
+ * falls back to the old unconditional behavior.
  */
-function pluscities_render_trust_bar(array $items): string
+function pluscities_render_trust_bar(array $items, ?array $client = null): string
 {
+    if ($client !== null) {
+        $isReferral = ($client['business_model'] ?? 'company') === 'referral';
+        $hasReviews = false;
+        foreach (($client['reviews_by_city'] ?? []) as $cityReviews) {
+            if (!empty($cityReviews)) { $hasReviews = true; break; }
+        }
+        $items = array_values(array_filter($items, function ($item) use ($isReferral, $hasReviews) {
+            $lower = strtolower($item);
+            if ($isReferral && (str_contains($lower, 'licens') || str_contains($lower, 'insur'))) return false;
+            if (!$hasReviews && str_contains($lower, 'review')) return false;
+            return true;
+        }));
+    }
+    if (!$items) return '';
     $html = '<div class="lpc-trust-bar lpc-fullbleed"><div class="lpc-band-inner"><ul>';
     foreach ($items as $item) {
         $html .= '<li>&#10003; ' . htmlspecialchars($item) . '</li>';

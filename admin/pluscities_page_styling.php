@@ -116,7 +116,7 @@ function pluscities_page_styling_build_sections(array $blockRows, array $client,
             }
         }
         if ($row['block_type'] === 'hero' && !empty($niche['trust_bar_items'])) {
-            $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Trust bar', 'html' => pluscities_render_trust_bar($niche['trust_bar_items'])];
+            $sections[] = ['id' => 'blk-' . $i++, 'label' => 'Trust bar', 'html' => pluscities_render_trust_bar($niche['trust_bar_items'], $client)];
         }
         // City Info + Area Map — only resolvable for a REAL page (needs a
         // real city_id); the demo page (every block type, no specific city)

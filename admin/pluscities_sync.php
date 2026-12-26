@@ -193,7 +193,7 @@ if ($action === 'page') {
         // (generically true for any real client in the niche), not a page
         // block of its own.
         if ($b['block_type'] === 'hero' && !empty($niche['trust_bar_items'])) {
-            $html .= pluscities_render_trust_bar($niche['trust_bar_items']);
+            $html .= pluscities_render_trust_bar($niche['trust_bar_items'], $client);
         }
         // City Info (real photo + narrative) and Area Map both sit right
         // after the Service Area block — City Info first, matching the
