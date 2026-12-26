@@ -899,9 +899,77 @@ function pluscities_block_current_input_hash(array $block, array $client, array 
     return ['hash' => null, 'has_facts' => false]; // client-supplied, service_area, automatic, niche_data_table
 }
 
+/**
+ * Real mutual exclusion (an OS file lock), not a timing-based retry — added
+ * 2026-12-26 after confirming live that several blocks for the SAME client
+ * regenerating concurrently (includes/pluscities_bulk_action_cli.php's
+ * pluscities_run_blocks_concurrently(), new as of the same session) can hit
+ * SQLite "database is locked" even with a few retry attempts and jitter:
+ * the 15s busy_timeout pragma (admin/infra/lib/pluscities_db.php) didn't
+ * reliably prevent it under this specific same-process-set write pattern.
+ * A flock() held only around the actual write (never around the slow AI
+ * call that produces the content) serializes just the brief moment that
+ * needed it, so concurrent workers still get the real speedup — they just
+ * take turns, briefly, when writing.
+ */
+function pluscities_acquire_client_write_lock(string $client_id)
+{
+    $dir = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id;
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    $fh = fopen($dir . '/.block_write.lock', 'c');
+    if ($fh) flock($fh, LOCK_EX);
+    return $fh;
+}
+
+function pluscities_release_client_write_lock($fh): void
+{
+    if ($fh) { flock($fh, LOCK_UN); fclose($fh); }
+}
+
+/**
+ * Runs $fn with the client's write lock held, guaranteed released even if
+ * $fn throws — found live 2026-12-26: the original acquire-write-release
+ * call sequence had no try/finally, so a write that itself threw (the exact
+ * "database is locked" case this lock exists to prevent) left that lock
+ * UNRELEASED. The outer worker's own retry loop (includes/pluscities_
+ * regenerate_block_cli.php) then called pluscities_regenerate_block() again
+ * in the SAME process, which tried to acquire a lock that process itself
+ * was still silently holding via a leaked file handle — fighting its own
+ * earlier failure instead of cleanly retrying.
+ */
+function pluscities_with_client_write_lock(string $client_id, callable $fn)
+{
+    $fh = pluscities_acquire_client_write_lock($client_id);
+    try {
+        return $fn();
+    } finally {
+        pluscities_release_client_write_lock($fh);
+    }
+}
+
+/**
+ * Applies one block's write that pluscities_regenerate_block() computed but
+ * didn't perform (called with $defer_write=true) — the content/citation work
+ * (the slow part) already happened in a worker process; this just runs the
+ * actual UPDATE/touch/log, meant to be called ONLY from the single parent
+ * process that owns a bulk job, one pending write at a time. No locking
+ * needed here: a single process doing its own writes serially can't collide
+ * with itself, which is the whole point of deferring writes to it instead of
+ * letting N worker processes write concurrently.
+ */
+function pluscities_apply_pending_block_write(int $block_id, array $pending, string $page_id, string $actor): void
+{
+    pluscities_db()->prepare($pending['sql'])->execute($pending['params']);
+    pluscities_touch_page($page_id);
+    pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
+}
+
 /** Regenerate: unlocked blocks only, re-runs the writer against the block's
- *  current fact cards/dataset. */
-function pluscities_regenerate_block(int $block_id, string $actor, bool $force = false): array
+ *  current fact cards/dataset. $defer_write=true (bulk CLI concurrent path
+ *  only) returns the write descriptor instead of performing it — see
+ *  pluscities_apply_pending_block_write(). Default false preserves today's
+ *  exact behavior for every other caller (single-page regenerate, etc). */
+function pluscities_regenerate_block(int $block_id, string $actor, bool $force = false, bool $defer_write = false): array
 {
     $db = pluscities_db();
     $st = $db->prepare('SELECT b.*, p.city_id, p.service_key, p.client_id FROM blocks b JOIN pages p ON p.page_id = b.page_id WHERE b.id = ?');
@@ -909,6 +977,23 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     $block = $st->fetch(PDO::FETCH_ASSOC);
     if (!$block) return ['ok' => false, 'msg' => 'Block not found.'];
     if ((int) $block['locked'] === 1) return ['ok' => false, 'msg' => 'This block is locked — unlock it first.'];
+
+    // Every write site below goes through this instead of writing directly —
+    // $defer_write=true (the concurrent bulk CLI path) hands the write back
+    // as a plain descriptor instead of performing it, so N worker processes
+    // never touch the database at all; $defer_write=false (every other
+    // caller, unchanged) performs it immediately, same as always.
+    $doWrite = function (string $sql, array $params) use ($defer_write, $block, $actor, $block_id) {
+        if ($defer_write) {
+            return ['ok' => true, 'msg' => '', 'pending_write' => ['sql' => $sql, 'params' => $params], 'page_id' => $block['page_id']];
+        }
+        pluscities_with_client_write_lock($block['client_id'], function () use ($sql, $params, $block, $actor, $block_id) {
+            pluscities_db()->prepare($sql)->execute($params);
+            pluscities_touch_page($block['page_id']);
+            pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
+        });
+        return ['ok' => true, 'msg' => ''];
+    };
     // ok => true, not false — this isn't an error, it's the correct outcome
     // for this block type (reviews_from_city/service_gallery read live data,
     // never AI-written). Confirmed live 2026-12-23: a bulk regenerate across
@@ -986,10 +1071,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         if (!$force && $newJson === $block['content_json']) {
             return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
         }
-        $db->prepare('UPDATE blocks SET content_json = ? WHERE id = ?')->execute([$newJson, $block_id]);
-        pluscities_touch_page($block['page_id']);
-        pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
-        return ['ok' => true, 'msg' => ''];
+        return $doWrite('UPDATE blocks SET content_json = ? WHERE id = ?', [$newJson, $block_id]);
     }
 
     if ($block['block_type'] === 'faq') {
@@ -1001,11 +1083,10 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
-        pluscities_touch_page($block['page_id']);
-        pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
-        return ['ok' => true, 'msg' => ''];
+        return $doWrite(
+            'UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?',
+            [json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]
+        );
     }
 
     // Items-shaped blocks (Tier 2, 2026-11-25/26): a list of {heading, body}
@@ -1068,11 +1149,10 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
-        pluscities_touch_page($block['page_id']);
-        pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
-        return ['ok' => true, 'msg' => ''];
+        return $doWrite(
+            'UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?',
+            [json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]
+        );
     }
 
     if ($block['classification'] === 'editable') {
@@ -1108,6 +1188,24 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
+        // Citation-style blocks whose whole point is restating a real
+        // researched fact (hazards/climate_data/permits/hoa_rules/utilities/
+        // cost_factors/maintenance/cited_expert_guidance) have nothing honest
+        // to say once $facts is empty — client facts alone (a phone number, a
+        // business name) don't justify a "what does research say" section.
+        // hero/overview/neighborhoods are excluded: those are ALWAYS fact-
+        // card-empty by design (client-facts-only sections above), not "not
+        // yet researched." Found live 2026-12-26: without this, the writer
+        // was asked to write "an authority says X" (or "this city's climate
+        // affects X") with zero real facts to cite — the prompt already
+        // tells it to fall back to plain, unattributed text in that case,
+        // but it sometimes invents a plausible-looking fact_id instead, which
+        // then burns a second retry call before failing anyway with a less
+        // honest "the writer hallucinated" message instead of the real
+        // "nothing researched yet" one.
+        if (!$facts && !in_array($block['block_type'], ['hero', 'overview', 'neighborhoods'], true)) {
+            return ['ok' => false, 'msg' => 'No researched fact available for this topic yet — skipped rather than asking the writer to cite something that does not exist.'];
+        }
         $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];
         if (!$force && $inputHash === ($block['input_hash'] ?? '')) {
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
@@ -1128,8 +1226,10 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             // text — see Niche Library) — title-cased only here, for the H1.
             $result['content']['heading'] = pluscities_title_case($primaryKeyword) . ' in ' . $context['city_label'];
         }
-        $db->prepare('UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?')
-           ->execute([json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]);
+        return $doWrite(
+            'UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?',
+            [json_encode($result['content']), json_encode($result['fact_ids']), $inputHash, gmdate('c'), $block_id]
+        );
     } elseif ($block['block_type'] === 'niche_data_table') {
         // Niche-wide, not city-specific — the same reference table every
         // client in this niche shares, so there's no per-city dataset to
@@ -1141,8 +1241,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         if (!$force && $newJson === $block['content_json']) {
             return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
         }
-        $db->prepare('UPDATE blocks SET content_json = ?, origin = "data" WHERE id = ?')
-           ->execute([$newJson, $block_id]);
+        return $doWrite('UPDATE blocks SET content_json = ?, origin = "data" WHERE id = ?', [$newJson, $block_id]);
     } else { // automatic
         $refs    = json_decode($block['dataset_refs'], true) ?: [];
         $dataset = $refs ? pluscities_dataset_get($refs[0]['city_id'], $refs[0]['provider']) : null;
@@ -1163,12 +1262,8 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
         }
         $result  = pluscities_write_automatic_block($block['block_type'], $dataset ?? [], $context);
-        $db->prepare('UPDATE blocks SET content_json = ?, input_hash = ?, origin = "data" WHERE id = ?')
-           ->execute([json_encode($result['content']), $inputHash, $block_id]);
+        return $doWrite('UPDATE blocks SET content_json = ?, input_hash = ?, origin = "data" WHERE id = ?', [json_encode($result['content']), $inputHash, $block_id]);
     }
-    pluscities_touch_page($block['page_id']);
-    pluscities_log_event($actor, 'regenerate_block', 'block:' . $block_id, '');
-    return ['ok' => true, 'msg' => ''];
 }
 
 /** Swap: unlocked blocks only, changes block_type within the same pool.
