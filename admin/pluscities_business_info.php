@@ -65,6 +65,8 @@ lpc_admin_open('pluscities_clients', 'Business Info');
    is that shared rule. Found during a 2026-12-23 dedup pass. */
 .pc-form-row .fg{flex:1;min-width:220px;}
 .pc-form-row textarea{width:100%;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;font-family:inherit;min-height:60px;}
+.pc-info-btn{background:none;border:none;color:#2563eb;font-size:1rem;cursor:pointer;padding:0 0 0 4px;vertical-align:middle;}
+.pc-info-popup{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin:6px 0 12px;font-size:.8rem;line-height:1.6;color:#1e3a5f;}
 </style>
 
 <?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
@@ -154,6 +156,31 @@ lpc_admin_open('pluscities_clients', 'Business Info');
 <div class="pc-card">
     <h3 style="margin-top:0;">Content Rules &amp; Pricing</h3>
     <div class="pc-form-row">
+        <div class="fg"><label>Business Voice/Tone
+            <button type="button" class="pc-info-btn" onclick="pcBizToggleInfo('pc-info-voice')" title="How this works">&#9432;</button>
+        </label>
+            <select name="business_model">
+                <option value="company" <?= ($client['business_model'] ?? 'company') === 'company' ? 'selected' : '' ?>>Direct Business ("our team," "our technicians")</option>
+                <option value="referral" <?= ($client['business_model'] ?? 'company') === 'referral' ? 'selected' : '' ?>>Referral / Lead-Gen (neutral — independent providers)</option>
+            </select>
+        </div>
+    </div>
+    <div id="pc-info-voice" class="pc-info-popup" style="display:none;">
+        <strong>Functionally:</strong> controls whether generated page copy can say "our team"/"our
+        technicians" (Direct Business) or must stay neutral — "a qualified technician," "the professional
+        handling your job" (Referral/Lead-Gen). Matters most for a referral-model site, where a hardcoded
+        legal disclaimer already states independent providers do the work — AI copy saying "our technicians"
+        directly contradicts that disclaimer.<br><br>
+        <strong>Technically:</strong> stored as <code>business_model</code> on this client's record
+        (default <code>company</code> — nothing changes for a client that never touches this). Every AI
+        writer prompt already carries a small context block (city, service, keywords); this value rides
+        along in that same block and is read by one shared instruction function
+        (<code>pluscities_keyword_focus_instruction()</code>'s sibling in <code>includes/pluscities_writer.php</code>).
+        For Direct Business it adds no instruction at all (today's behavior, unchanged). For Referral/
+        Lead-Gen it tells the writer explicitly not to imply in-house staff. Only affects <em>future</em>
+        AI writing — existing page content doesn't change until a block is next regenerated.
+    </div>
+    <div class="pc-form-row">
         <div class="fg" style="flex-basis:100%;"><label>Banned Phrases (comma-separated — on top of whatever the niche's compliance preset already bans)</label>
             <input type="text" name="banned_phrases" value="<?= h(implode(', ', $client['banned_phrases'] ?? [])) ?>"></div>
         <div class="fg" style="flex-basis:100%;"><label>Price Ranges — one per line (e.g. "AC Repair: $150-$400")</label>
@@ -173,5 +200,11 @@ lpc_admin_open('pluscities_clients', 'Business Info');
 
 <button type="submit" class="btn-open">Save Business Info</button>
 </form>
+<script>
+function pcBizToggleInfo(id) {
+    var el = document.getElementById(id);
+    el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+}
+</script>
 <?php endif; ?>
 <?php lpc_admin_close(); ?>

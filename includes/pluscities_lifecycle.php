@@ -1068,6 +1068,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         'business_name' => $client['identity']['business_name'] ?? '',
         'primary_keyword' => $primaryKeyword,
         'secondary_keywords' => $secondaryKeywords,
+        'business_model' => $client['business_model'] ?? 'company',
     ];
     // A per-service "angle" content-writing hint used to be set here, sourced
     // from the retired driver system's authored angles (docs/pluscities-
@@ -2411,6 +2412,7 @@ function pluscities_page_research_status(array $page, array $blocks): array
         'business_name' => $client['identity']['business_name'] ?? '',
         'primary_keyword' => $primaryKeyword,
         'secondary_keywords' => $secondaryKeywords,
+        'business_model' => $client['business_model'] ?? 'company',
     ];
     $clientFacts = pluscities_client_facts_for_writer($client);
 

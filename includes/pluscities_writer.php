@@ -67,6 +67,27 @@ function pluscities_keyword_focus_instruction(array $context): string
 }
 
 /**
+ * Sibling of pluscities_keyword_focus_instruction() — same $context, same
+ * call sites, same "empty string when there's nothing to say" contract. Added
+ * 2026-12-26 after a live audit found a client's AI-written copy saying "our
+ * technicians"/"our team" on a site whose own legal disclaimer (hardcoded in
+ * the WP Builder template) says it's a referral service connecting homeowners
+ * to INDEPENDENT providers — a direct, visible contradiction on the same
+ * site. $context['business_model'] defaults to 'company' (today's behavior,
+ * unchanged) via the two call sites below; only 'referral' adds an
+ * instruction at all.
+ */
+function pluscities_voice_tone_instruction(array $context): string
+{
+    if (($context['business_model'] ?? 'company') !== 'referral') return '';
+    return " This business connects homeowners with independent local providers — it does not perform "
+        . "the work itself. Never say \"our technicians\", \"our team performs\", \"our crew\", or anything "
+        . "implying in-house staff. Use neutral phrasing instead: \"a qualified technician\", \"the "
+        . "professional handling your job\", \"your service provider\", or just describe what gets done "
+        . "without naming who does it.";
+}
+
+/**
  * The standard client-profile facts a spine block may state directly (per
  * spec Section 4's "client profile" allowed source) — one place, so every
  * block that needs them builds the same list the same way.
@@ -248,6 +269,7 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "this section's own heading must be genuinely different and specific to ITS OWN topic above, "
         . "not a restatement of that headline or of what another section on this same page would say."
         . pluscities_keyword_focus_instruction($context)
+        . pluscities_voice_tone_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
         . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
@@ -335,6 +357,7 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
     $prompt = "$items_instruction "
         . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
         . pluscities_keyword_focus_instruction($context)
+        . pluscities_voice_tone_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
         . "\n\n"
         . "Two kinds of facts are available, used differently:\n"
@@ -562,7 +585,8 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
 
     $prompt = "Write 3 short FAQ question/answer pairs for a local-service landing page. "
         . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
-        . pluscities_keyword_focus_instruction($context) . "\n\n"
+        . pluscities_keyword_focus_instruction($context)
+        . pluscities_voice_tone_instruction($context) . "\n\n"
         . "These questions must read as genuinely specific to THIS city and THIS service — not generic "
         . "text that could apply to any city or any service with just the name swapped in. This page "
         . "already has dedicated sections covering cost factors, the step-by-step process, and common "

@@ -27,6 +27,7 @@ $client['identity']['hubs'][0] = [
     'phone'   => pluscities_format_phone((string) ($_POST['hub_phone'] ?? '')),
 ];
 $client['years_in_business'] = trim((string) ($_POST['years_in_business'] ?? '')) === '' ? null : (int) $_POST['years_in_business'];
+$client['business_model'] = in_array($_POST['business_model'] ?? '', ['company', 'referral'], true) ? $_POST['business_model'] : 'company';
 $client['contact_us_url'] = sanitize_url(trim((string) ($_POST['contact_us_url'] ?? '')));
 if (trim((string) ($_POST['radius_minutes'] ?? '')) !== '') {
     $client['radius_minutes'] = max(0, (int) $_POST['radius_minutes']);
