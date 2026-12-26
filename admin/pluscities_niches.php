@@ -316,6 +316,24 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
         </div>
         <?php endif; ?>
 
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Niche Research Topics (for block types outside the universal 6-topic city catalog)</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            The platform's universal city research (permits, HOA, seasons, hazards, neighborhoods,
+            utilities) doesn't cover block types like <code>cost_factors</code>, <code>maintenance</code>,
+            or <code>climate_data</code> — those vary by NICHE (a septic repair and a dental crown don't
+            cost the same thing), not safely shared as a generic city fact. One per line, topic key must
+            match a block type exactly: <code>topic_key|search query to find a real source|what claim to
+            look for</code>. Niche-wide, not per-city — research still has to be run before a citation
+            appears on a page, same as Authority Guidance above.
+        </p>
+        <div class="fg" style="flex-basis:100%;">
+            <textarea name="niche_research_topics_lines" style="min-height:60px;" placeholder="cost_factors|average septic repair cost|What does a typical septic repair cost, and what affects that price?"><?php
+                foreach (($editingNiche['niche_research_topic_catalog'] ?? []) as $key => $t) {
+                    echo h($key . '|' . ($t['query'] ?? '') . '|' . ($t['claim_hint'] ?? '')) . "\n";
+                }
+            ?></textarea>
+        </div>
+
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"
                 value="<?= h(implode(', ', $editingNiche['trust_bar_items'] ?? [])) ?>"></div>

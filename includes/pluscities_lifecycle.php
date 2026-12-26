@@ -1212,6 +1212,16 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             require_once __DIR__ . '/../admin/infra/lib/cities.php';
             $facts = [];
             $editableClientFacts = array_merge($clientFacts, pluscities_local_area_client_facts($block['city_id'], (string) $block['service_key'], $context['city_label']));
+        } elseif (isset($niche['niche_research_topic_catalog'][$factTopic])) {
+            // Same reasoning as cited_expert_guidance above: a topic the niche
+            // has configured in its OWN research catalog (cost_factors,
+            // maintenance, climate_data, etc.) is niche-wide, not a per-city
+            // fact — the 6 universal city topics (permits, hoa, seasons,
+            // hazards, neighborhoods, utilities) are the only ones safe to
+            // share across every niche as a generic city fact. Added
+            // 2026-12-26 after these block types were found permanently
+            // skipping regeneration with no mechanism to ever populate them.
+            $facts = pluscities_fact_card_get_active('niche', (string) ($client['niche_id'] ?? ''), $factTopic);
         } else {
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);

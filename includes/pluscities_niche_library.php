@@ -298,6 +298,19 @@ function pluscities_niche_defaults(): array
         'happy_path_service_blocks' => null,
         'approved_sources_extra' => [],   // on top of the family baseline
         'research_topics'        => [],   // subset of the family's relevant topics this niche actually uses
+        // {topic: {query, claim_hint}} — same shape/mechanism as
+        // cited_expert_guidance_topic_catalog below, for citation-style block
+        // types (cost_factors, maintenance, climate_data, etc.) whose real
+        // topic isn't one of the 6 universal city-research topics. These
+        // facts are niche-wide (scope='niche'), not per-city, same reasoning
+        // as cited_expert_guidance: a repair's typical cost doesn't reliably
+        // vary city-to-city the way a permit requirement does, so it isn't
+        // safe to share across niches as a generic city fact either (a
+        // dental crown and a septic repair don't cost the same thing).
+        // Added 2026-12-26 after a live audit found these 3 block types
+        // permanently skipping regeneration — "No researched fact available"
+        // — because no mechanism existed to ever populate them.
+        'niche_research_topic_catalog' => [],
         'custom_research_fields' => [],   // [{key, ask}] — same shape generate.py's niche_research_fields() already reads
         'niche_table'            => null, // {columns:[...], rows:[[...]], source_topic: null} or null — one real reference table per niche, shared by every page (spec Section 5's "niche data table" service-pool block)
         'radius_minutes_override' => null,

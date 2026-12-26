@@ -226,6 +226,19 @@ if ($action === 'save_niche') {
         if ($topic !== '' && isset($authorityTopicCatalog[$topic])) $serviceTopics[$slug] = $topic;
     }
 
+    // Niche Research Topics: same "topic_key|query|claim_hint" shape as
+    // Authority Guidance above, for citation-style block types (cost_factors,
+    // maintenance, climate_data) outside the universal 6-topic city catalog.
+    $nicheResearchTopicCatalog = [];
+    foreach (explode("\n", (string) ($_POST['niche_research_topics_lines'] ?? '')) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $parts = array_map('trim', explode('|', $line, 3));
+        $key = $parts[0] ?? '';
+        if ($key === '') continue;
+        $nicheResearchTopicCatalog[$key] = ['query' => $parts[1] ?? '', 'claim_hint' => $parts[2] ?? ''];
+    }
+
     pluscities_niche_save($nicheId, [
         'family_id'         => trim($_POST['family_id'] ?? ''),
         'label'              => trim($_POST['label'] ?? ''),
@@ -249,6 +262,7 @@ if ($action === 'save_niche') {
         'cited_expert_guidance_topic_catalog' => $authorityTopicCatalog,
         'cited_expert_guidance_default_topic' => $defaultAuthorityTopic,
         'cited_expert_guidance_topics'        => $serviceTopics,
+        'niche_research_topic_catalog'        => $nicheResearchTopicCatalog,
         'safety_toolkit_items'    => $safetyToolkitItems,
         // Fields still not exposed in the form keep their existing value
         // rather than getting silently cleared on every save. (climate_chart_

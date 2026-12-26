@@ -485,7 +485,7 @@
         }
     },
     "niche_id": "septic-services",
-    "updated_at": "2026-12-22T22:53:17+00:00",
+    "updated_at": "2026-12-26T23:02:00+00:00",
     "created_at": "2026-12-18T05:25:46+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 9999,
@@ -512,7 +512,7 @@
         "service_gallery",
         "how_it_works"
     ],
-    "niche_rev": 25,
+    "niche_rev": 26,
     "climate_chart_service_captions": {
         "heavy_rain_days": {
             "septic-tank-pumping": "Heavy rain raises the water table around your tank, which can trigger a backup if it is already due for pumping — getting ahead of pumping before the rainy season gives a saturated system the room it needs.",
@@ -541,6 +541,20 @@
             "septic-tank-locating": "Locating a tank is far easier before the ground freezes — frozen soil makes probing and excavation much slower.",
             "septic-system-services": "The freeze calendar is one of the biggest reasons to plan septic service early in the fall rather than waiting.",
             "septic-system-maintenance": "Fall maintenance timed before the freeze is the single best way to avoid a mid-winter system failure."
+        }
+    },
+    "niche_research_topic_catalog": {
+        "cost_factors": {
+            "query": "average septic system repair cost",
+            "claim_hint": "What does a typical septic system repair cost, and what factors affect that price?"
+        },
+        "maintenance": {
+            "query": "septic system maintenance schedule recommendations",
+            "claim_hint": "How often should a septic system be inspected or maintained to avoid problems?"
+        },
+        "climate_data": {
+            "query": "how weather and climate affect septic system performance",
+            "claim_hint": "How do seasonal weather patterns (rain, freeze/thaw, drought) affect septic system performance or failure risk?"
         }
     }
 }
