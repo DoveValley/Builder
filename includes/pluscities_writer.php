@@ -1827,9 +1827,15 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         if (!empty($content['main_service_url'])) {
             $links[] = ['url' => $content['main_service_url'], 'label' => 'More About This Service'];
         }
+        // 'in This City' was a literal, never-substituted placeholder — found
+        // live 2026-12-26 via an SEO audit reading as exactly that on a real
+        // page ("septic-tank-pumping in This City"). $city_id is already a
+        // param of this function; falls back to the old literal text only
+        // if it's somehow unavailable, rather than rendering an empty suffix.
+        $cityLabelForLinks = $city_id ? pluscities_city_label($city_id) : 'This City';
         foreach ($content['other_services_this_city'] ?? [] as $link) {
             if (empty($link['url']) || empty($link['label'])) continue;
-            $links[] = ['url' => $link['url'], 'label' => $link['label'] . ' in This City'];
+            $links[] = ['url' => $link['url'], 'label' => $link['label'] . ' in ' . $cityLabelForLinks];
         }
         // Whether this link shows at all, its URL, and its label are all
         // decided fresh here from the client's LIVE settings — not from
