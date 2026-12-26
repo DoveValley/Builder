@@ -268,9 +268,18 @@ function pluscities_fetch_page_text(string $sourceUrl): array
  * see spec Section 3's source-priority rule, which this still enforces, it
  * just doesn't yet choose the URL on its own).
  *
+ * $deferWrite=true skips the INSERT and returns the computed card instead —
+ * added 2026-12-26 for pluscities_research_city_cli.php's parallel workers,
+ * same "compute here, write once in the parent" split that already fixed
+ * block regeneration's SQLite write collisions (see pluscities_regenerate_
+ * block_cli.php's own doc comment for the full history). The slow part
+ * here (page fetch + AI extraction) is exactly what parallelizing helps;
+ * the actual INSERT is one line and stays serial, applied by
+ * pluscities_apply_pending_fact_card() in the parent process.
+ *
  * @return array{ok:bool,msg:string,card:?array}
  */
-function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint): array
+function pluscities_research_run(string $scope, string $scope_key, string $topic, string $sourceUrl, string $claimHint, bool $deferWrite = false): array
 {
     $page = pluscities_fetch_page_text($sourceUrl);
     if (!$page['ok']) return ['ok' => false, 'msg' => $page['msg'], 'card' => null];
@@ -329,6 +338,20 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         'source_url' => $sourceUrl, 'source_title' => $sourceTitle, 'quote' => $quote,
         'checked_at' => $checkedAt, 'expires_at' => $expiresAt, 'status' => 'active',
     ];
+    if (!$deferWrite) {
+        pluscities_apply_pending_fact_card($card);
+    }
+    return ['ok' => true, 'msg' => '', 'card' => $card];
+}
+
+/** The actual write pluscities_research_run() above does inline when not
+ *  deferred — pulled into its own function so a parallel worker's parent
+ *  process can call exactly this, once per result, after every worker has
+ *  finished computing. $deactivateIds (old cards this new one supersedes)
+ *  applied in the SAME call so the two writes for one topic never interleave
+ *  with another worker's. */
+function pluscities_apply_pending_fact_card(array $card, array $deactivateIds = []): void
+{
     pluscities_db()->prepare(
         'INSERT INTO fact_cards (id, scope, scope_key, topic, claim, value_json, source_url, source_title,
                                    quote, checked_at, expires_at, status)
@@ -338,7 +361,9 @@ function pluscities_research_run(string $scope, string $scope_key, string $topic
         json_encode($card['value']), $card['source_url'], $card['source_title'], $card['quote'],
         $card['checked_at'], $card['expires_at'], $card['status'],
     ]);
-    return ['ok' => true, 'msg' => '', 'card' => $card];
+    foreach ($deactivateIds as $oldId) {
+        pluscities_fact_card_deactivate($oldId, 'superseded');
+    }
 }
 
 /** Marks a card inactive — expiry, Platform Owner rejection, or an agency
@@ -459,7 +484,7 @@ function pluscities_research_niche_all_topics(string $niche_id, bool $force = fa
     return $results;
 }
 
-function pluscities_research_city_topic(string $city_id, string $topic, bool $force = false): array
+function pluscities_research_city_topic(string $city_id, string $topic, bool $force = false, bool $deferWrite = false): array
 {
     $catalog = pluscities_research_catalog();
     $entry = $catalog[$topic] ?? null;
@@ -497,9 +522,13 @@ function pluscities_research_city_topic(string $city_id, string $topic, bool $fo
     foreach ($candidates as $candidate) {
         $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
         if ($resolvedUrl === null) continue;
-        $res = pluscities_research_run('city', $city_id, $topic, $resolvedUrl, $placeCheckedHint);
+        $res = pluscities_research_run('city', $city_id, $topic, $resolvedUrl, $placeCheckedHint, $deferWrite);
         if ($res['ok']) {
-            foreach ($existing as $old) pluscities_fact_card_deactivate($old['id'], 'superseded');
+            if ($deferWrite) {
+                $res['deactivate_ids'] = array_column($existing, 'id');
+            } else {
+                foreach ($existing as $old) pluscities_fact_card_deactivate($old['id'], 'superseded');
+            }
             return $res;
         }
         $lastMsg = $res['msg'];
@@ -601,9 +630,18 @@ function pluscities_research_city_landmarks(string $city_id, bool $force = false
  * per city — acceptable for an explicit action with its own progress
  * feedback, which is exactly why this is never called from a build path.
  *
+ * $deferWrite=true skips the fact_cards write for each of the 6 catalog
+ * topics (used by pluscities_research_city_cli.php's parallel workers — see
+ * pluscities_research_run()'s own doc comment for why), returning
+ * 'pending_card'/'deactivate_ids' instead of writing directly. zip_codes/
+ * landmarks write directly either way: zip_codes is a single upsert to a
+ * different table with no AI cost at all, and landmarks' one upsert per city
+ * is low enough collision risk on its own not to need the same treatment as
+ * 6 topics' worth of fact_cards inserts.
+ *
  * @return array<string, array{ok:bool,msg:string,skipped:bool}> keyed by topic
  */
-function pluscities_research_city_all_topics(string $city_id, bool $force = false): array
+function pluscities_research_city_all_topics(string $city_id, bool $force = false, bool $deferWrite = false): array
 {
     $results = [];
     foreach (array_keys(pluscities_research_catalog()) as $topic) {
@@ -611,8 +649,11 @@ function pluscities_research_city_all_topics(string $city_id, bool $force = fals
             $results[$topic] = ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true];
             continue;
         }
-        $r = pluscities_research_city_topic($city_id, $topic, $force);
-        $results[$topic] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
+        $r = pluscities_research_city_topic($city_id, $topic, $force, $deferWrite);
+        $results[$topic] = $deferWrite
+            ? ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false,
+               'pending_card' => $r['card'] ?? null, 'deactivate_ids' => $r['deactivate_ids'] ?? []]
+            : ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
     }
 
     // zip_codes: deterministic government data, no SERP/AI cost — a single

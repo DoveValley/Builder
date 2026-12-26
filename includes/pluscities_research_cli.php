@@ -127,13 +127,106 @@ if ($mode === 'auto') {
     }
 }
 
-foreach ($cityIds as $cityId) {
-  try {
-    if ($mode === 'manual') {
-        // Manual mode is always a deliberate override — supersede whatever
-        // was already active rather than leaving two active rows for the
-        // same city/topic, same discipline pluscities_research_city_topic()'s
-        // own $force path uses in auto mode.
+/**
+ * Runs pluscities_research_city_cli.php for each city id, up to $concurrency
+ * real OS processes at once, instead of one city after another in this same
+ * process. Added 2026-12-26: a multi-city run was fully sequential, each
+ * city doing up to 8 real SERP+fetch+AI round trips of its own — a real
+ * 9-city run (apex-dental-institute, confirmed in this session's own
+ * history) would have taken many minutes end to end. Same pattern that
+ * already fixed block regeneration's speed (pluscities_run_blocks_
+ * concurrently(), includes/pluscities_bulk_action_cli.php): every city
+ * still goes through the exact same pluscities_research_city_all_topics(),
+ * same catalog, same skip-if-already-researched cache; only how many run at
+ * once changed. Writes still land exactly once each, applied serially here
+ * in the parent via pluscities_apply_pending_fact_card() — never two
+ * processes writing fact_cards at the same time.
+ *
+ * @return array<string, array{status:string,msg:string}> keyed by city_id, same shape the old sequential loop produced
+ */
+function pluscities_run_city_research_concurrently(array $cityIds, bool $force, int $concurrency = 5): array
+{
+    $results = [];
+    $queue = array_values($cityIds);
+    $running = [];
+    $script = __DIR__ . '/pluscities_research_city_cli.php';
+
+    $launch = function (string $cityId) use (&$running, $script, $force) {
+        $cmd = [PHP_BINARY, $script, $cityId];
+        if ($force) $cmd[] = '--force';
+        $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($proc)) {
+            $running[] = ['city_id' => $cityId, 'proc' => null, 'pipes' => null, 'buf' => '', 'dead' => true];
+            return;
+        }
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $running[] = ['city_id' => $cityId, 'proc' => $proc, 'pipes' => $pipes, 'buf' => '', 'dead' => false];
+    };
+
+    while (count($running) < $concurrency && $queue) $launch(array_shift($queue));
+
+    while ($running) {
+        foreach ($running as $k => &$r) {
+            if ($r['dead']) {
+                $results[$r['city_id']] = ['status' => 'failed', 'msg' => 'Could not spawn worker process.'];
+                unset($running[$k]);
+                if ($queue) $launch(array_shift($queue));
+                continue;
+            }
+            do { $e = @fread($r['pipes'][2], 8192); } while ($e !== false && $e !== '');
+            $chunk = @fread($r['pipes'][1], 8192);
+            if ($chunk !== false && $chunk !== '') $r['buf'] .= $chunk;
+            $status = proc_get_status($r['proc']);
+            if (!$status['running']) {
+                $chunk = @fread($r['pipes'][1], 8192);
+                if ($chunk !== false) $r['buf'] .= $chunk;
+                fclose($r['pipes'][1]); fclose($r['pipes'][2]);
+                proc_close($r['proc']);
+                $parsed = json_decode(trim($r['buf']), true);
+                $cityId = $r['city_id'];
+                if (!is_array($parsed)) {
+                    $results[$cityId] = ['status' => 'failed', 'msg' => 'Worker produced no usable output.'];
+                } else {
+                    $okTopics = 0; $failedTopics = []; $skippedTopics = 0;
+                    foreach ((array) ($parsed['topics'] ?? []) as $t => $tr) {
+                        if (!empty($tr['skipped'])) { $skippedTopics++; continue; }
+                        if (!empty($tr['ok'])) {
+                            if (!empty($tr['pending_card'])) {
+                                try {
+                                    pluscities_apply_pending_fact_card($tr['pending_card'], $tr['deactivate_ids'] ?? []);
+                                    $okTopics++;
+                                } catch (\Throwable $ex) {
+                                    $failedTopics[] = $t . ' (write failed)';
+                                }
+                            } else {
+                                $okTopics++;
+                            }
+                        } else {
+                            $failedTopics[] = $t;
+                        }
+                    }
+                    $msg = $okTopics . ' topic(s) researched';
+                    if ($skippedTopics) $msg .= ', ' . $skippedTopics . ' already done';
+                    if ($failedTopics) $msg .= ', ' . count($failedTopics) . ' failed (' . implode(', ', $failedTopics) . ')';
+                    if (!empty($parsed['error'])) $msg .= ' — ' . $parsed['error'];
+                    $results[$cityId] = ['status' => ($failedTopics && !$okTopics) ? 'failed' : 'ok', 'msg' => $msg . '.'];
+                }
+                unset($running[$k]);
+                if ($queue) $launch(array_shift($queue));
+            }
+        }
+        usleep(50000);
+    }
+    return $results;
+}
+
+if ($mode === 'manual') {
+    // Manual mode is always a single city/topic/URL override — no benefit
+    // from the concurrent path above, which is built for the auto, grab-
+    // everything-per-city case.
+    $cityId = $cityIds[0] ?? '';
+    try {
         $existing = pluscities_fact_card_get_active('city', $cityId, $topic);
         $r = pluscities_research_run('city', $cityId, $topic, $sourceUrl, $claimHint);
         if ($r['ok']) {
@@ -143,28 +236,19 @@ foreach ($cityIds as $cityId) {
             $msg = $r['msg'];
         }
         $results[] = ['city_id' => $cityId, 'status' => $r['ok'] ? 'ok' : 'failed', 'msg' => $msg];
-    } else {
-        $topicResults = pluscities_research_city_all_topics($cityId, $force);
-        $okTopics = 0; $failedTopics = []; $skippedTopics = 0;
-        foreach ($topicResults as $t => $tr) {
-            if (!empty($tr['skipped'])) { $skippedTopics++; continue; }
-            if ($tr['ok']) $okTopics++; else $failedTopics[] = $t;
-        }
-        $msg = $okTopics . ' topic(s) researched';
-        if ($skippedTopics) $msg .= ', ' . $skippedTopics . ' already done';
-        if ($failedTopics) $msg .= ', ' . count($failedTopics) . ' failed (' . implode(', ', $failedTopics) . ')';
-        $status = ($failedTopics && !$okTopics) ? 'failed' : 'ok';
-        $results[] = ['city_id' => $cityId, 'status' => $status, 'msg' => $msg . '.'];
+    } catch (\Throwable $e) {
+        $results[] = ['city_id' => $cityId, 'status' => 'failed', 'msg' => 'Unexpected error: ' . $e->getMessage()];
     }
-  } catch (\Throwable $e) {
-      // Same reasoning as pluscities_bulk_pages_cli.php's matching catch,
-      // 2026-12-01 — a concurrent build job for the same client can collide
-      // on the shared SQLite file long enough to throw; this city fails, the
-      // rest of the run continues instead of the whole job dying silently.
-      $results[] = ['city_id' => $cityId, 'status' => 'failed', 'msg' => 'Unexpected error: ' . $e->getMessage()];
-  }
     pluscities_log_event($actor, 'research_run', 'city:' . $cityId, end($results)['msg']);
-    $writeStatus('running', $results);   // after EVERY city, not just at the end
+    $writeStatus('done', $results);
+} else {
+    $cityResults = pluscities_run_city_research_concurrently($cityIds, $force, 5);
+    foreach ($cityIds as $cityId) {
+        $r = $cityResults[$cityId] ?? ['status' => 'failed', 'msg' => 'No result returned.'];
+        $results[] = ['city_id' => $cityId, 'status' => $r['status'], 'msg' => $r['msg']];
+        pluscities_log_event($actor, 'research_run', 'city:' . $cityId, $r['msg']);
+    }
+    $writeStatus('running', $results);   // one update after the whole batch — per-city progress now comes from several processes at once, not one at a time
 }
 
 $failedCount = count(array_filter($results, fn($r) => $r['status'] === 'failed'));
