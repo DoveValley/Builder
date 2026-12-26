@@ -298,18 +298,19 @@ function pluscities_niche_defaults(): array
         'happy_path_service_blocks' => null,
         'approved_sources_extra' => [],   // on top of the family baseline
         'research_topics'        => [],   // subset of the family's relevant topics this niche actually uses
-        // {topic: {query, claim_hint}} — same shape/mechanism as
-        // cited_expert_guidance_topic_catalog below, for citation-style block
-        // types (cost_factors, maintenance, climate_data, etc.) whose real
-        // topic isn't one of the 6 universal city-research topics. These
-        // facts are niche-wide (scope='niche'), not per-city, same reasoning
-        // as cited_expert_guidance: a repair's typical cost doesn't reliably
-        // vary city-to-city the way a permit requirement does, so it isn't
-        // safe to share across niches as a generic city fact either (a
-        // dental crown and a septic repair don't cost the same thing).
-        // Added 2026-12-26 after a live audit found these 3 block types
-        // permanently skipping regeneration — "No researched fact available"
-        // — because no mechanism existed to ever populate them.
+        // {topic: {query, claim_hint}} — every niche-wide (not per-city)
+        // researchable fact this niche has: both cited_expert_guidance's
+        // authority topics (picked per-service via cited_expert_guidance_
+        // default_topic/cited_expert_guidance_topics below) and facts for
+        // citation-style block types outside the 6 universal city-research
+        // topics (cost_factors, maintenance, climate_data, etc. — these vary
+        // by niche, not safely shared as a generic city fact; a dental crown
+        // and a septic repair don't cost the same thing). One catalog, two
+        // ways a topic gets picked: exact block-type-name match, or the
+        // per-service assignment below. Was two separate catalogs
+        // (cited_expert_guidance_topic_catalog + this field) until merged
+        // 2026-12-26 — same data, same lookup, the split added a UI section
+        // with no real behavioral difference.
         'niche_research_topic_catalog' => [],
         'custom_research_fields' => [],   // [{key, ask}] — same shape generate.py's niche_research_fields() already reads
         'niche_table'            => null, // {columns:[...], rows:[[...]], source_topic: null} or null — one real reference table per niche, shared by every page (spec Section 5's "niche data table" service-pool block)
@@ -708,14 +709,23 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
     // researches any newly-configured topic automatically, but a niche
     // authored before that existed, or whose catalog was hand-edited outside
     // the save path, still needs this to actually catch it.
+    // Only the topics cited_expert_guidance can actually reach (its own
+    // default + any per-service assignment) — niche_research_topic_catalog
+    // also holds OTHER niches' cost_factors/maintenance-style topics since
+    // the two catalogs merged 2026-12-26, which have nothing to do with this
+    // block and would falsely count as "configured" if checked directly.
     $usesExpertGuidance = in_array('cited_expert_guidance', array_merge($n['city_blocks'] ?? [], $n['service_blocks'] ?? [], $n['always_city_blocks'] ?? [], $n['always_service_blocks'] ?? []), true);
-    $catalogTopics = array_keys($n['cited_expert_guidance_topic_catalog'] ?? []);
+    $assignedTopics = array_values(array_unique(array_filter(array_merge(
+        [(string) ($n['cited_expert_guidance_default_topic'] ?? '')],
+        array_values($n['cited_expert_guidance_topics'] ?? [])
+    ))));
+    $catalogTopics = array_values(array_intersect($assignedTopics, array_keys($n['niche_research_topic_catalog'] ?? [])));
     if (!$usesExpertGuidance) {
         $items[] = ['id' => 'authority_research', 'label' => 'Authority research run', 'status' => 'pass',
             'detail' => 'N/A — cited_expert_guidance is not in this niche\'s resolved block pool.'];
     } elseif (!$catalogTopics) {
         $items[] = ['id' => 'authority_research', 'label' => 'Authority research run', 'status' => 'fail',
-            'detail' => 'cited_expert_guidance is in this niche\'s pool but cited_expert_guidance_topic_catalog has no topics — the block can never cite a real source until this is configured (query + claim_hint per topic).'];
+            'detail' => 'cited_expert_guidance is in this niche\'s pool but has no assigned topic configured in niche_research_topic_catalog — the block can never cite a real source until this is configured (query + claim_hint per topic, assigned as the Default Topic or a per-service pick).'];
     } else {
         $st = pluscities_db()->prepare('SELECT COUNT(*) FROM fact_cards WHERE scope = "niche" AND scope_key = ? AND status = "active" AND topic = ?');
         $researchedTopics = 0;

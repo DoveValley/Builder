@@ -274,39 +274,44 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
              2026-12-05 — see docs/pluscities-block-library-redesign.md step 4. Per-service block
              control now lives on Block Library's Service Overrides section instead. -->
 
-        <h4 style="flex-basis:100%;margin:10px 0 0;">Authority Guidance (cited_expert_guidance block)</h4>
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Niche Research Topics</h4>
         <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
-            Real authority topics a page can cite (e.g. "what does the EPA say about X") — one per
-            line: <code>topic_key|search query to find a real source|what claim to look for</code>.
-            Each service below is assigned one; a service with no assignment falls back to the
-            Default Topic. Research still has to be run per topic (niche-wide, not per-city) before
-            a citation actually appears on a page.
+            Real, niche-wide (not per-city) facts a page can cite — authority guidance (e.g. "what does
+            the EPA say about X") for the <code>cited_expert_guidance</code> block, and facts for block
+            types the universal 6-topic city catalog doesn't cover (<code>cost_factors</code>,
+            <code>maintenance</code>, <code>climate_data</code> — these vary by niche, not safely shared
+            as a generic city fact; a septic repair and a dental crown don't cost the same thing). One
+            per line: <code>topic_key|search query to find a real source|what claim to look for</code>.
+            A topic whose key matches a block type (e.g. <code>cost_factors</code>) is picked up
+            automatically by that block; any other topic is available below for
+            <code>cited_expert_guidance</code> to assign per service. Research still has to be run per
+            topic before a citation actually appears on a page.
         </p>
         <div class="fg" style="flex-basis:100%;">
-            <textarea name="authority_topics_lines" style="min-height:70px;" placeholder="pumping_interval|CDC recommended septic pumping interval|What does a recognized authority recommend for how often to pump a tank?"><?php
-                foreach (($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key => $t) {
+            <textarea name="niche_research_topics_lines" style="min-height:80px;" placeholder="pumping_interval|CDC recommended septic pumping interval|What does a recognized authority recommend for how often to pump a tank?&#10;cost_factors|average septic repair cost|What does a typical septic repair cost, and what affects that price?"><?php
+                foreach (($editingNiche['niche_research_topic_catalog'] ?? []) as $key => $t) {
                     echo h($key . '|' . ($t['query'] ?? '') . '|' . ($t['claim_hint'] ?? '')) . "\n";
                 }
             ?></textarea>
         </div>
-        <div class="fg" style="flex-basis:50%;"><label>Default Topic (used when a service has no assignment below)</label>
+        <div class="fg" style="flex-basis:50%;"><label>Default Authority Topic (used by <code>cited_expert_guidance</code> when a service has no assignment below)</label>
             <select name="default_authority_topic">
                 <option value="">— none —</option>
-                <?php foreach (array_keys($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key): ?>
+                <?php foreach (array_keys($editingNiche['niche_research_topic_catalog'] ?? []) as $key): ?>
                     <option value="<?= h($key) ?>" <?= ($editingNiche['cited_expert_guidance_default_topic'] ?? '') === $key ? 'selected' : '' ?>><?= h($key) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <?php if (!empty($editingNiche['services'])): ?>
         <div class="fg" style="flex-basis:100%;">
-            <label>Per-Service Topic Assignment</label>
+            <label>Per-Service Authority Topic Assignment</label>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
                 <?php foreach ($editingNiche['services'] as $svc): ?>
                 <div style="flex-basis:220px;">
                     <label style="font-size:.78rem;font-weight:600;"><?= h($svc['label'] ?: $svc['slug']) ?></label>
                     <select name="service_topic[<?= h($svc['slug']) ?>]">
                         <option value="">— use Default —</option>
-                        <?php foreach (array_keys($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key): ?>
+                        <?php foreach (array_keys($editingNiche['niche_research_topic_catalog'] ?? []) as $key): ?>
                             <option value="<?= h($key) ?>" <?= ($editingNiche['cited_expert_guidance_topics'][$svc['slug']] ?? '') === $key ? 'selected' : '' ?>><?= h($key) ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -315,24 +320,6 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             </div>
         </div>
         <?php endif; ?>
-
-        <h4 style="flex-basis:100%;margin:10px 0 0;">Niche Research Topics (for block types outside the universal 6-topic city catalog)</h4>
-        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
-            The platform's universal city research (permits, HOA, seasons, hazards, neighborhoods,
-            utilities) doesn't cover block types like <code>cost_factors</code>, <code>maintenance</code>,
-            or <code>climate_data</code> — those vary by NICHE (a septic repair and a dental crown don't
-            cost the same thing), not safely shared as a generic city fact. One per line, topic key must
-            match a block type exactly: <code>topic_key|search query to find a real source|what claim to
-            look for</code>. Niche-wide, not per-city — research still has to be run before a citation
-            appears on a page, same as Authority Guidance above.
-        </p>
-        <div class="fg" style="flex-basis:100%;">
-            <textarea name="niche_research_topics_lines" style="min-height:60px;" placeholder="cost_factors|average septic repair cost|What does a typical septic repair cost, and what affects that price?"><?php
-                foreach (($editingNiche['niche_research_topic_catalog'] ?? []) as $key => $t) {
-                    echo h($key . '|' . ($t['query'] ?? '') . '|' . ($t['claim_hint'] ?? '')) . "\n";
-                }
-            ?></textarea>
-        </div>
 
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"

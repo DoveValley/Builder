@@ -93,14 +93,19 @@ if ($mode === 'manual' && ($topic === '' || $sourceUrl === '' || $claimHint === 
 
 $results = [];
 
-// Niche-wide authority-topic research (cited_expert_guidance's real facts) —
-// once per JOB, not once per city, since this guidance doesn't vary by city
+// Niche-wide research (niche_research_topic_catalog — covers both
+// cited_expert_guidance's authority facts, picked per-service, and fixed
+// block types like cost_factors/maintenance/climate_data matched by topic
+// name) — once per JOB, not once per city, since none of it varies by city
 // (see pluscities_research_niche_topic()'s own doc comment). There's no
 // separate "research this niche" button, so this piggybacks on whichever
 // city research job happens to run first for one of this niche's clients —
 // idempotent either way, since an already-active topic is skipped at zero
 // cost. Auto mode only; manual mode is a deliberate single city/topic/URL
-// override and has nothing to do with niche-wide facts.
+// override and has nothing to do with niche-wide facts. The two catalogs
+// this used to read separately (cited_expert_guidance_topic_catalog and
+// niche_research_topic_catalog) were merged into one 2026-12-26 — same
+// data, same lookup, just one list instead of two.
 if ($mode === 'auto') {
     $client = json_decode((string) @file_get_contents(PLUSCITIES_CLIENTS_DIR . $clientId . '.json'), true) ?: [];
     $nicheId = (string) ($client['niche_id'] ?? '');
@@ -112,32 +117,11 @@ if ($mode === 'auto') {
             if ($tr['ok']) $okT++; else $failedT[] = $t;
         }
         if ($nicheTopicResults) {
-            $msg = $okT . ' authority topic(s) researched';
+            $msg = $okT . ' niche research topic(s) researched';
             if ($skippedT) $msg .= ', ' . $skippedT . ' already done';
             if ($failedT) $msg .= ', ' . count($failedT) . ' failed (' . implode(', ', $failedT) . ')';
             $results[] = ['city_id' => '(niche-wide: ' . $nicheId . ')',
                 'status' => ($failedT && !$okT) ? 'failed' : 'ok', 'msg' => $msg . '.'];
-            $writeStatus('running', $results);
-        }
-
-        // Same piggyback, same reasoning, separate catalog (includes/
-        // pluscities_niche_library.php's niche_research_topic_catalog) — for
-        // citation-style block types (cost_factors, maintenance, climate_data)
-        // whose real topic isn't one of the 6 universal city-research topics,
-        // added 2026-12-26 after those 3 block types were found permanently
-        // skipping regeneration with no way to ever populate them.
-        $customTopicResults = pluscities_research_niche_all_topics($nicheId, $force, 'niche_research_topic_catalog');
-        $okC = 0; $failedC = []; $skippedC = 0;
-        foreach ($customTopicResults as $t => $tr) {
-            if (!empty($tr['skipped'])) { $skippedC++; continue; }
-            if ($tr['ok']) $okC++; else $failedC[] = $t;
-        }
-        if ($customTopicResults) {
-            $msg = $okC . ' niche research topic(s) researched';
-            if ($skippedC) $msg .= ', ' . $skippedC . ' already done';
-            if ($failedC) $msg .= ', ' . count($failedC) . ' failed (' . implode(', ', $failedC) . ')';
-            $results[] = ['city_id' => '(niche-wide: ' . $nicheId . ')',
-                'status' => ($failedC && !$okC) ? 'failed' : 'ok', 'msg' => $msg . '.'];
             $writeStatus('running', $results);
         }
     }

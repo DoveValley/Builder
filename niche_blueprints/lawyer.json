@@ -14,32 +14,6 @@
         "employment-law": "employment_law_basics",
         "business-law": "business_law_basics"
     },
-    "cited_expert_guidance_topic_catalog": {
-        "legal_aid_access": {
-            "query": "lsc.gov legal aid access to justice guidance",
-            "claim_hint": "What does a recognized federal authority (e.g. the Legal Services Corporation) say about access to legal help or legal aid?"
-        },
-        "bankruptcy_basics": {
-            "query": "uscourts.gov bankruptcy basics process",
-            "claim_hint": "What does a recognized authority (e.g. the federal courts, uscourts.gov) explain about how the bankruptcy process works?"
-        },
-        "immigration_process_basics": {
-            "query": "USCIS green card application process overview steps",
-            "claim_hint": "What does a recognized authority (e.g. USCIS) say about the green card or immigration application process — e.g. typical steps, timing, or who is eligible?"
-        },
-        "tax_law_basics": {
-            "query": "irs.gov tax law basics guidance",
-            "claim_hint": "What does a recognized authority (e.g. the IRS) explain about tax law or taxpayer obligations?"
-        },
-        "employment_law_basics": {
-            "query": "dol.gov employment law workplace rights guidance",
-            "claim_hint": "What does a recognized authority (e.g. the U.S. Department of Labor) say about workplace/employment law rights?"
-        },
-        "business_law_basics": {
-            "query": "sba.gov business law legal requirements starting a business",
-            "claim_hint": "What does a recognized authority (e.g. the SBA) say about the legal requirements of starting or running a business?"
-        }
-    },
     "services": [
         {
             "slug": "personal-injury",
@@ -431,5 +405,31 @@
         "why_choose_us"
     ],
     "climate_chart_service_captions": [],
-    "niche_rev": 4
+    "niche_rev": 4,
+    "niche_research_topic_catalog": {
+        "legal_aid_access": {
+            "query": "lsc.gov legal aid access to justice guidance",
+            "claim_hint": "What does a recognized federal authority (e.g. the Legal Services Corporation) say about access to legal help or legal aid?"
+        },
+        "bankruptcy_basics": {
+            "query": "uscourts.gov bankruptcy basics process",
+            "claim_hint": "What does a recognized authority (e.g. the federal courts, uscourts.gov) explain about how the bankruptcy process works?"
+        },
+        "immigration_process_basics": {
+            "query": "USCIS green card application process overview steps",
+            "claim_hint": "What does a recognized authority (e.g. USCIS) say about the green card or immigration application process — e.g. typical steps, timing, or who is eligible?"
+        },
+        "tax_law_basics": {
+            "query": "irs.gov tax law basics guidance",
+            "claim_hint": "What does a recognized authority (e.g. the IRS) explain about tax law or taxpayer obligations?"
+        },
+        "employment_law_basics": {
+            "query": "dol.gov employment law workplace rights guidance",
+            "claim_hint": "What does a recognized authority (e.g. the U.S. Department of Labor) say about workplace/employment law rights?"
+        },
+        "business_law_basics": {
+            "query": "sba.gov business law legal requirements starting a business",
+            "claim_hint": "What does a recognized authority (e.g. the SBA) say about the legal requirements of starting or running a business?"
+        }
+    }
 }

@@ -7,16 +7,6 @@
     "seasonal_calendar": "Year-end insurance-maximum resets and FSA/HSA spend-downs (Nov-Dec) often drive timing decisions for larger elective procedures like implants and all-on-4; emergency dental demand is not seasonal.",
     "blocks_off": [],
     "cited_expert_guidance_default_topic": "oral_health_guidance",
-    "cited_expert_guidance_topic_catalog": {
-        "dental_implant_guidance": {
-            "query": "ADA American Dental Association dental implant guidance recommendation",
-            "claim_hint": "What does a recognized authority (e.g. the ADA) say about dental implants as a tooth-replacement option — safety, candidacy, or best practice?"
-        },
-        "oral_health_guidance": {
-            "query": "CDC oral health care guidance recommendation",
-            "claim_hint": "What does a recognized authority (e.g. the CDC) recommend regarding oral health and regular dental care?"
-        }
-    },
     "services": [
         {
             "slug": "dental-implants",
@@ -275,5 +265,15 @@
     "city_tier_large_min": null,
     "city_tier_small_services": [],
     "city_tier_medium_services": [],
-    "niche_rev": 11
+    "niche_rev": 11,
+    "niche_research_topic_catalog": {
+        "dental_implant_guidance": {
+            "query": "ADA American Dental Association dental implant guidance recommendation",
+            "claim_hint": "What does a recognized authority (e.g. the ADA) say about dental implants as a tooth-replacement option — safety, candidacy, or best practice?"
+        },
+        "oral_health_guidance": {
+            "query": "CDC oral health care guidance recommendation",
+            "claim_hint": "What does a recognized authority (e.g. the CDC) recommend regarding oral health and regular dental care?"
+        }
+    }
 }

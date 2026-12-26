@@ -398,12 +398,12 @@ function pluscities_fact_card_deactivate(string $card_id, string $reason): void
  *
  * @return array{ok:bool,msg:string,card:?array}
  */
-function pluscities_research_niche_topic(string $niche_id, string $topic, bool $force = false, string $catalogField = 'cited_expert_guidance_topic_catalog'): array
+function pluscities_research_niche_topic(string $niche_id, string $topic, bool $force = false): array
 {
     $niche = pluscities_niche_resolved($niche_id) ?: [];
-    $entry = $niche[$catalogField][$topic] ?? null;
+    $entry = $niche['niche_research_topic_catalog'][$topic] ?? null;
     if ($entry === null) {
-        return ['ok' => false, 'msg' => "No query/claim hint configured for topic \"$topic\" in this niche's $catalogField.", 'card' => null];
+        return ['ok' => false, 'msg' => "No query/claim hint configured for topic \"$topic\" in this niche's niche_research_topic_catalog.", 'card' => null];
     }
 
     $existing = pluscities_fact_card_get_active('niche', $niche_id, $topic);
@@ -444,16 +444,16 @@ function pluscities_research_niche_topic(string $niche_id, string $topic, bool $
  *
  * @return array<string, array{ok:bool,msg:string,skipped:bool}> keyed by topic
  */
-function pluscities_research_niche_all_topics(string $niche_id, bool $force = false, string $catalogField = 'cited_expert_guidance_topic_catalog'): array
+function pluscities_research_niche_all_topics(string $niche_id, bool $force = false): array
 {
     $niche = pluscities_niche_resolved($niche_id) ?: [];
     $results = [];
-    foreach (array_keys($niche[$catalogField] ?? []) as $topic) {
+    foreach (array_keys($niche['niche_research_topic_catalog'] ?? []) as $topic) {
         if (!$force && pluscities_fact_card_get_active('niche', $niche_id, $topic)) {
             $results[$topic] = ['ok' => true, 'msg' => 'Already researched.', 'skipped' => true];
             continue;
         }
-        $r = pluscities_research_niche_topic($niche_id, $topic, $force, $catalogField);
+        $r = pluscities_research_niche_topic($niche_id, $topic, $force);
         $results[$topic] = ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false];
     }
     return $results;

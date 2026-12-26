@@ -203,32 +203,14 @@ if ($action === 'save_niche') {
         $nicheTable = ['title' => trim($_POST['niche_table_title'] ?? ''), 'columns' => $columns, 'rows' => $rows, 'source_topic' => null];
     }
 
-    // Authority guidance: "topic_key|query|claim_hint" per line -> the
-    // catalog; a plain select for the default; one select per service
-    // (posted as service_topic[slug]=topic_key, '' means "use Default").
-    // Real catalog keys only, not trusted blindly from the per-service
-    // selects — a stale option value from a half-submitted form could
-    // otherwise point a service at a topic that no longer exists.
-    $authorityTopicCatalog = [];
-    foreach (explode("\n", (string) ($_POST['authority_topics_lines'] ?? '')) as $line) {
-        $line = trim($line);
-        if ($line === '') continue;
-        $parts = array_map('trim', explode('|', $line, 3));
-        $key = $parts[0] ?? '';
-        if ($key === '') continue;
-        $authorityTopicCatalog[$key] = ['query' => $parts[1] ?? '', 'claim_hint' => $parts[2] ?? ''];
-    }
-    $defaultAuthorityTopic = trim((string) ($_POST['default_authority_topic'] ?? ''));
-    if (!isset($authorityTopicCatalog[$defaultAuthorityTopic])) $defaultAuthorityTopic = '';
-    $serviceTopics = [];
-    foreach ((array) ($_POST['service_topic'] ?? []) as $slug => $topic) {
-        $topic = trim((string) $topic);
-        if ($topic !== '' && isset($authorityTopicCatalog[$topic])) $serviceTopics[$slug] = $topic;
-    }
-
-    // Niche Research Topics: same "topic_key|query|claim_hint" shape as
-    // Authority Guidance above, for citation-style block types (cost_factors,
-    // maintenance, climate_data) outside the universal 6-topic city catalog.
+    // Niche Research Topics: "topic_key|query|claim_hint" per line -> one
+    // catalog shared by cited_expert_guidance (per-service assignment below)
+    // and any block type whose own name matches a topic key (cost_factors,
+    // maintenance, climate_data, etc.) — merged from two separate catalogs
+    // into one 2026-12-26. Real catalog keys only for the assignments below,
+    // not trusted blindly from the per-service selects — a stale option
+    // value from a half-submitted form could otherwise point a service at a
+    // topic that no longer exists.
     $nicheResearchTopicCatalog = [];
     foreach (explode("\n", (string) ($_POST['niche_research_topics_lines'] ?? '')) as $line) {
         $line = trim($line);
@@ -237,6 +219,13 @@ if ($action === 'save_niche') {
         $key = $parts[0] ?? '';
         if ($key === '') continue;
         $nicheResearchTopicCatalog[$key] = ['query' => $parts[1] ?? '', 'claim_hint' => $parts[2] ?? ''];
+    }
+    $defaultAuthorityTopic = trim((string) ($_POST['default_authority_topic'] ?? ''));
+    if (!isset($nicheResearchTopicCatalog[$defaultAuthorityTopic])) $defaultAuthorityTopic = '';
+    $serviceTopics = [];
+    foreach ((array) ($_POST['service_topic'] ?? []) as $slug => $topic) {
+        $topic = trim((string) $topic);
+        if ($topic !== '' && isset($nicheResearchTopicCatalog[$topic])) $serviceTopics[$slug] = $topic;
     }
 
     pluscities_niche_save($nicheId, [
@@ -259,7 +248,6 @@ if ($action === 'save_niche') {
         'custom_research_fields'  => $customResearchFields,
         'blog_topics'             => $blogTopics,
         'niche_table'             => $nicheTable,
-        'cited_expert_guidance_topic_catalog' => $authorityTopicCatalog,
         'cited_expert_guidance_default_topic' => $defaultAuthorityTopic,
         'cited_expert_guidance_topics'        => $serviceTopics,
         'niche_research_topic_catalog'        => $nicheResearchTopicCatalog,

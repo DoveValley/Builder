@@ -8,12 +8,6 @@
     "blocks_off": [],
     "service_blocks_off": [],
     "cited_expert_guidance_default_topic": "hvac_maintenance",
-    "cited_expert_guidance_topic_catalog": {
-        "hvac_maintenance": {
-            "query": "energy.gov HVAC system maintenance efficiency recommendation",
-            "claim_hint": "What does a recognized authority (e.g. the U.S. Department of Energy) recommend for maintaining an HVAC/heating-and-cooling system's efficiency?"
-        }
-    },
     "services": [
         {
             "slug": "ac-repair",
@@ -162,5 +156,11 @@
         "why_choose_us"
     ],
     "climate_chart_service_captions": [],
-    "niche_rev": 3
+    "niche_rev": 3,
+    "niche_research_topic_catalog": {
+        "hvac_maintenance": {
+            "query": "energy.gov HVAC system maintenance efficiency recommendation",
+            "claim_hint": "What does a recognized authority (e.g. the U.S. Department of Energy) recommend for maintaining an HVAC/heating-and-cooling system's efficiency?"
+        }
+    }
 }

@@ -8,28 +8,6 @@
     "blocks_off": [],
     "service_blocks_off": [],
     "cited_expert_guidance_default_topic": "water_damage_restoration_standard",
-    "cited_expert_guidance_topic_catalog": {
-        "water_damage_restoration_standard": {
-            "query": "IICRC S500 water damage restoration standard guidance",
-            "claim_hint": "What does a recognized industry standard (e.g. the IICRC S500) recommend or require for inspecting, drying, and restoring a water-damaged structure?"
-        },
-        "fire_smoke_restoration_guidance": {
-            "query": "IICRC fire and smoke damage restoration guidance NFPA",
-            "claim_hint": "What does a recognized authority (e.g. the IICRC or NFPA) recommend regarding the safe cleanup and restoration of fire or smoke damage?"
-        },
-        "sewage_biohazard_cleanup_guidance": {
-            "query": "EPA IICRC S540 sewage biohazard cleanup guidance",
-            "claim_hint": "What does a recognized authority (e.g. the EPA or the IICRC S540 standard) recommend for safely cleaning up sewage or category 3 contaminated water?"
-        },
-        "storm_flood_preparedness_guidance": {
-            "query": "FEMA NOAA storm flood damage preparedness guidance homeowners",
-            "claim_hint": "What does a recognized authority (e.g. FEMA or NOAA) recommend to homeowners regarding storm or flood damage preparedness and response?"
-        },
-        "mold_prevention": {
-            "query": "EPA mold prevention moisture control after water damage",
-            "claim_hint": "What does a recognized authority (e.g. the EPA) recommend for preventing mold growth after water damage or flooding?"
-        }
-    },
     "services": [
         {
             "slug": "water-damage-restoration",
@@ -505,5 +483,27 @@
         "basement-waterproofing": "storm_flood_preparedness_guidance",
         "crawl-space-encapsulation": "storm_flood_preparedness_guidance",
         "mold-remediation": "mold_prevention"
+    },
+    "niche_research_topic_catalog": {
+        "water_damage_restoration_standard": {
+            "query": "IICRC S500 water damage restoration standard guidance",
+            "claim_hint": "What does a recognized industry standard (e.g. the IICRC S500) recommend or require for inspecting, drying, and restoring a water-damaged structure?"
+        },
+        "fire_smoke_restoration_guidance": {
+            "query": "IICRC fire and smoke damage restoration guidance NFPA",
+            "claim_hint": "What does a recognized authority (e.g. the IICRC or NFPA) recommend regarding the safe cleanup and restoration of fire or smoke damage?"
+        },
+        "sewage_biohazard_cleanup_guidance": {
+            "query": "EPA IICRC S540 sewage biohazard cleanup guidance",
+            "claim_hint": "What does a recognized authority (e.g. the EPA or the IICRC S540 standard) recommend for safely cleaning up sewage or category 3 contaminated water?"
+        },
+        "storm_flood_preparedness_guidance": {
+            "query": "FEMA NOAA storm flood damage preparedness guidance homeowners",
+            "claim_hint": "What does a recognized authority (e.g. FEMA or NOAA) recommend to homeowners regarding storm or flood damage preparedness and response?"
+        },
+        "mold_prevention": {
+            "query": "EPA mold prevention moisture control after water damage",
+            "claim_hint": "What does a recognized authority (e.g. the EPA) recommend for preventing mold growth after water damage or flooding?"
+        }
     }
 }
