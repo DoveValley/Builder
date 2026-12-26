@@ -275,7 +275,13 @@ function wpb_clear_astra_demo_leftovers(string $domain): void
     $settings = $jsonStart !== false ? json_decode(substr($r['output'], $jsonStart), true) : null;
     if (!is_array($settings)) return; // no astra-settings option at all — nothing to clean
 
-    $leftoverKeys = ['footer-html-1', 'footer-html-2', 'header-button1-text'];
+    // footer-copyright-editor added 2026-12-26 — found live carrying a
+    // starter-template's own business name/brand ("...Powered by Dental
+    // Clinic") on an unrelated real client's site. Already sitting inside
+    // .site-footer (hidden via the CSS reset below), but still wrong text
+    // sitting in the page source — same "shouldn't exist at all" reasoning
+    // as the other three keys, not just a cosmetic quirk.
+    $leftoverKeys = ['footer-html-1', 'footer-html-2', 'header-button1-text', 'footer-copyright-editor'];
     $changed = false;
     foreach ($leftoverKeys as $key) {
         if (($settings[$key] ?? '') !== '') {

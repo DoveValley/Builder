@@ -500,6 +500,16 @@ function wpb_render_settings_page(): void {
  * custom title was actually saved, front page included.
  */
 add_filter( 'pre_get_document_title', function ( $title ) {
+	// A PlusCities URL (city/service page, hub page) isn't a real registered
+	// post/page, so WordPress's main query falls through to is_home() === true
+	// (nothing else to query by) — which made this function treat it as the
+	// Blog page and return THAT page's title here, before PlusCities' own
+	// later-priority title filter even ran. Found live 2026-12-26 on a real
+	// client site. get_query_var() is free/safe to call even if PlusCities'
+	// plugin isn't installed on a given site — it just returns ''/false.
+	if ( get_query_var( 'pluscities_slug' ) || get_query_var( 'pluscities_hub' ) ) {
+		return $title;
+	}
 	// The designated posts/blog page is NOT is_singular() (it's treated as a
 	// home/archive context even though it's a real 'page' with its own saved
 	// title/description) — found 2026-12-25 checking why /blog/ showed WordPress's
@@ -570,6 +580,14 @@ function wpb_build_schema( array $s ): array {
  * this for free; nothing here is local-business-specific.
  */
 add_action( 'wp_head', function () {
+	// Same PlusCities-route guard as the title filter above — without it,
+	// this echoed a second, WRONG meta description/og:title/og:url/schema
+	// block (the Blog page's) right after PlusCities' own correct ones on
+	// every city/service page, since is_home() resolves true here too. Found
+	// live 2026-12-26 via an SEO audit: a crawler read the second (wrong) set.
+	if ( get_query_var( 'pluscities_slug' ) || get_query_var( 'pluscities_hub' ) ) {
+		return;
+	}
 	// Same posts-page exception as the title filter above — is_singular() is
 	// false there, but it's a real page with its own saved SEO meta that
 	// should render here too, not just plain WP defaults.
