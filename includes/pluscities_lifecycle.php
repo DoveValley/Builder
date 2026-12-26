@@ -1221,7 +1221,19 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             // share across every niche as a generic city fact. Added
             // 2026-12-26 after these block types were found permanently
             // skipping regeneration with no mechanism to ever populate them.
-            $facts = pluscities_fact_card_get_active('niche', (string) ($client['niche_id'] ?? ''), $factTopic);
+            //
+            // A city CAN still have its own more-specific fact that overrides
+            // the niche-wide default — checked first, same 'city' scope every
+            // universal topic already uses, just keyed by this niche-specific
+            // topic name. Found live 2026-12-26: a niche-wide "maintenance"
+            // fact (a South Carolina agency's pumping-interval guidance)
+            // showed up on an Ohio client's page whose own city actually has a
+            // real, different local rule (Aurora's own cleaning-reimbursement
+            // ordinance) — this lets that one city get researched with its
+            // real local fact while every other city still gets the
+            // niche-wide default, same mechanism, no per-niche special case.
+            $facts = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic)
+                ?: pluscities_fact_card_get_active('niche', (string) ($client['niche_id'] ?? ''), $factTopic);
         } else {
             $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
