@@ -239,6 +239,13 @@ $assignedIds = $niche ? array_filter((array) ($niche['climate_chart_ids'] ?? [])
                         <input type="text" name="unit" value="<?= h($ownCopy['unit'] ?? '') ?>">
                         <label style="font-size:.78rem;font-weight:600;">Captions (one per line — rotated per client, so 2-4 is good)</label>
                         <textarea name="captions_lines" rows="4"><?= h(implode("\n", $ownCopy['captions'] ?? [])) ?></textarea>
+                        <label style="font-size:.78rem;font-weight:600;">Per-service captions — one per line: <code>slug|caption</code> (what THIS chart's data means for that specific service; a service left off just shows the chart with no caption)</label>
+                        <textarea name="service_captions_lines" rows="<?= max(4, count($niche['services'] ?? [])) ?>"><?php
+                            foreach (($niche['services'] ?? []) as $svc) {
+                                $cap = $niche['climate_chart_service_captions'][$chartId][$svc['slug']] ?? '';
+                                if ($cap !== '') echo h($svc['slug'] . '|' . $cap) . "\n";
+                            }
+                        ?></textarea>
                         <button type="submit" class="btn-sm-outline">Save this chart</button>
                     </form>
                 </div>

@@ -8,11 +8,13 @@
  * facing Add Page/New Client pickers already use — so this can't drift into
  * showing a block that doesn't really exist.
  *
- * Deliberately scoped to pool-block MEMBERSHIP only (is this block available to
- * this family at all) — NOT always-on/happy-path status, which stays edited on
- * the Niche Library's own family form, since changing those carries more
- * weight (always-on is forced on every page in the family) than a simple
- * available/not-available toggle. Saving here also keeps the always-on and
+ * Note: always-on/happy-path status for a FAMILY is a single 4-state dropdown
+ * per block right here (Off/Optional/Default/Always), not a separate toggle —
+ * admin/pluscities_niches.php's family form no longer has any block-pool
+ * fields at all (removed in the step-3 block-library redesign); this screen
+ * is the only writer of default_city_blocks/always_city_blocks/happy_path_
+ * city_blocks (and their service-pool equivalents) for every family. Saving
+ * here also keeps the always-on and
  * happy-path lists consistent: if a block is unchecked for a family, it's
  * removed from that family's always-on/happy-path lists too, so there's never
  * a stale "always on" entry for a block no longer in the pool at all.
@@ -51,11 +53,20 @@ $allNiches = array_filter(array_map('pluscities_niche_load', pluscities_niche_li
 $nichesByFamily = [];
 foreach ($allNiches as $n) $nichesByFamily[$n['family_id']][] = $n;
 
+// ?family=X deep-links straight to that family's tab (added so the Niche
+// Library screen can link here scoped to the niche someone's actually
+// working on, instead of always landing on whichever family happens to be
+// the hardcoded default below). Falls through to the old default when
+// absent or invalid.
+$requestedFamily = trim((string) ($_GET['family'] ?? ''));
+$defaultActiveFamily = isset($nichesByFamily[$requestedFamily]) ? $requestedFamily : null;
+
 // Land on whichever family has foundation-repair (the one fully-built niche)
 // if present, otherwise just the first family that actually has niches.
-$defaultActiveFamily = null;
-foreach ($allNiches as $n) {
-    if ($n['niche_id'] === 'foundation-repair') { $defaultActiveFamily = $n['family_id']; break; }
+if ($defaultActiveFamily === null) {
+    foreach ($allNiches as $n) {
+        if ($n['niche_id'] === 'foundation-repair') { $defaultActiveFamily = $n['family_id']; break; }
+    }
 }
 if ($defaultActiveFamily === null) {
     $famIdsWithNiches = array_keys($nichesByFamily);

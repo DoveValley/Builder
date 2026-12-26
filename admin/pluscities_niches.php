@@ -207,7 +207,10 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
     <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--pc-line,#e2e8f2);">
         <h4 style="margin:0 0 8px;">Build Checklist — <?= h($editingNiche['label'] ?: $editingNiche['niche_id']) ?></h4>
         <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 10px;">
-            Applies the same way to every real niche.
+            Applies the same way to every real niche. Climate charts and happy-path block selection
+            for this niche live on two other screens, not here —
+            <a href="pluscities_data_charts.php?niche_id=<?= h($editingNiche['niche_id']) ?>">Data Charts for this niche</a>
+            · <a href="pluscities_blocks.php?family=<?= h($editingNiche['family_id']) ?>">Block Library (<?= h($editingNiche['family_id']) ?> family)</a>.
         </p>
         <?php foreach ($pcChecklist as $pcItem): ?>
             <div class="pc-row">
@@ -239,10 +242,6 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
         <div class="fg"><label>Service Noun</label><input type="text" name="service_noun" value="<?= h($editingNiche['service_noun'] ?? '') ?>"></div>
         <div class="fg" style="flex-basis:100%;"><label>Local Angle</label><input type="text" name="local_angle" value="<?= h($editingNiche['local_angle'] ?? '') ?>"></div>
         <div class="fg" style="flex-basis:100%;"><label>Seasonal Calendar</label><input type="text" name="seasonal_calendar" value="<?= h($editingNiche['seasonal_calendar'] ?? '') ?>"></div>
-        <div class="fg" style="flex-basis:100%;"><label>Blocks Off (denylist against family's city pool, comma-separated)</label>
-            <input type="text" name="blocks_off" value="<?= h(implode(', ', $editingNiche['blocks_off'] ?? [])) ?>"></div>
-        <div class="fg" style="flex-basis:100%;"><label>Service Blocks Off (denylist against family's service pool, comma-separated)</label>
-            <input type="text" name="service_blocks_off" value="<?= h(implode(', ', $editingNiche['service_blocks_off'] ?? [])) ?>"></div>
 
         <h4 style="flex-basis:100%;margin:10px 0 0;">Services</h4>
         <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
@@ -275,11 +274,68 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
              2026-12-05 — see docs/pluscities-block-library-redesign.md step 4. Per-service block
              control now lives on Block Library's Service Overrides section instead. -->
 
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Authority Guidance (cited_expert_guidance block)</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            Real authority topics a page can cite (e.g. "what does the EPA say about X") — one per
+            line: <code>topic_key|search query to find a real source|what claim to look for</code>.
+            Each service below is assigned one; a service with no assignment falls back to the
+            Default Topic. Research still has to be run per topic (niche-wide, not per-city) before
+            a citation actually appears on a page.
+        </p>
+        <div class="fg" style="flex-basis:100%;">
+            <textarea name="authority_topics_lines" style="min-height:70px;" placeholder="pumping_interval|CDC recommended septic pumping interval|What does a recognized authority recommend for how often to pump a tank?"><?php
+                foreach (($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key => $t) {
+                    echo h($key . '|' . ($t['query'] ?? '') . '|' . ($t['claim_hint'] ?? '')) . "\n";
+                }
+            ?></textarea>
+        </div>
+        <div class="fg" style="flex-basis:50%;"><label>Default Topic (used when a service has no assignment below)</label>
+            <select name="default_authority_topic">
+                <option value="">— none —</option>
+                <?php foreach (array_keys($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key): ?>
+                    <option value="<?= h($key) ?>" <?= ($editingNiche['cited_expert_guidance_default_topic'] ?? '') === $key ? 'selected' : '' ?>><?= h($key) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php if (!empty($editingNiche['services'])): ?>
+        <div class="fg" style="flex-basis:100%;">
+            <label>Per-Service Topic Assignment</label>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                <?php foreach ($editingNiche['services'] as $svc): ?>
+                <div style="flex-basis:220px;">
+                    <label style="font-size:.78rem;font-weight:600;"><?= h($svc['label'] ?: $svc['slug']) ?></label>
+                    <select name="service_topic[<?= h($svc['slug']) ?>]">
+                        <option value="">— use Default —</option>
+                        <?php foreach (array_keys($editingNiche['cited_expert_guidance_topic_catalog'] ?? []) as $key): ?>
+                            <option value="<?= h($key) ?>" <?= ($editingNiche['cited_expert_guidance_topics'][$svc['slug']] ?? '') === $key ? 'selected' : '' ?>><?= h($key) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <div class="fg" style="flex-basis:100%;"><label>Trust Bar Items (comma-separated)</label>
             <input type="text" name="trust_bar_items" placeholder="Licensed HVAC Technicians, Locally Owned &amp; Operated, Same-Day Service Available, Real Customer Reviews"
                 value="<?= h(implode(', ', $editingNiche['trust_bar_items'] ?? [])) ?>"></div>
         <div class="fg" style="flex-basis:100%;"><label>Approved Sources — Extra (comma-separated domains, on top of the family's own)</label>
             <input type="text" name="approved_sources_extra" value="<?= h(implode(', ', $editingNiche['approved_sources_extra'] ?? [])) ?>"></div>
+
+        <h4 style="flex-basis:100%;margin:10px 0 0;">Homeowner Safety Toolkit (real certifying bodies/associations — 3 of these show per client, picked deterministically)</h4>
+        <p style="flex-basis:100%;font-size:.78rem;color:var(--pc-muted,#52607a);margin:0;">
+            One per line: <code>id|heading|body text|button text|real external URL</code>. Each one must be a
+            REAL, real organization — this is a trust/credibility section, not filler. A decorative icon per
+            item isn't editable here (it's optional — the section renders fine without one); set one by
+            script if you want it.
+        </p>
+        <div class="fg" style="flex-basis:100%;">
+            <textarea name="safety_toolkit_items_lines" style="min-height:70px;" placeholder="ada|American Dental Association|The national professional association for dentists...|Find a Dentist|https://www.ada.org/"><?php
+                foreach (($editingNiche['safety_toolkit_items'] ?? []) as $sti) {
+                    echo h(($sti['id'] ?? '') . '|' . ($sti['heading'] ?? '') . '|' . ($sti['text'] ?? '') . '|' . ($sti['btn_text'] ?? '') . '|' . ($sti['link'] ?? '')) . "\n";
+                }
+            ?></textarea>
+        </div>
 
         <h4 style="flex-basis:100%;margin:10px 0 0;">Reference Table (the shared table every page in this niche shows — niche_data_table block)</h4>
         <div class="fg" style="flex-basis:100%;"><label>Table Title</label>
@@ -410,6 +466,10 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             'how_it_works' => [
                 'label' => 'Per-Service Diagrams',
                 'hint'  => 'A diagram or illustration per service, shown on that service\'s "How It Works" block — explains the mechanics of the service itself, not a photo of a job site.',
+            ],
+            'overview' => [
+                'label' => 'Per-Service Overview Photos',
+                'hint'  => 'A second photo per service, shown on that service\'s "Overview" block — typically a technician with a customer, not another job-site shot.',
             ],
         ];
         foreach ($servicePhotoSlots as $slotBlockType => $slotMeta):

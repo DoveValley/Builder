@@ -88,6 +88,27 @@ if ($which === 'save_chart' || $which === 'delete_chart') {
     if ($captions) $existing['captions'] = $captions;
     if (!is_dir($folderDir)) @mkdir($folderDir, 0775, true);
     file_put_contents($defFile, json_encode($existing, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+    // Per-service captions: "slug|caption" per line -> niche['climate_chart_
+    // service_captions'][$chartId] — lives on the niche blueprint, not the
+    // chart definition file, since the same chart_id means something
+    // different per service (pluscities_render_climate_chart()'s own doc
+    // comment). Rebuilt from scratch each save, same discipline every other
+    // line-format field in this codebase uses — a service left off this
+    // textarea simply has no caption for this chart, same as it never having
+    // had one (the chart image itself still renders either way).
+    $serviceCaptions = [];
+    foreach (explode("\n", (string) ($_POST['service_captions_lines'] ?? '')) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $parts = array_map('trim', explode('|', $line, 2));
+        $slug = $parts[0] ?? '';
+        if ($slug === '' || ($parts[1] ?? '') === '') continue;
+        $serviceCaptions[$slug] = $parts[1];
+    }
+    $niche['climate_chart_service_captions'][$chartId] = $serviceCaptions;
+    pluscities_niche_save($nicheId, $niche);
+
     header('Location: ' . $back . '&msg=success:Chart+updated'); exit;
 }
 

@@ -128,6 +128,9 @@ textarea.pc-edit{width:100%;min-height:70px;margin-top:8px;padding:8px;border:1p
         <?= $page['status'] === 'live'
             ? 'This page is live — changing this changes its real URL immediately, with no redirect from the old one.'
             : 'Still a draft, so this is safe to change freely — nothing is indexed yet.' ?>
+        <?php if ($page['status'] === 'live' && !empty($pcClient['domain'])): $pcLiveUrl = 'https://' . trim((string) $pcClient['domain']) . $page['slug']; ?>
+            <a href="<?= h($pcLiveUrl) ?>" target="_blank" rel="noopener">View live page →</a>
+        <?php endif; ?>
     </p>
     <form method="post" action="pluscities_page_save.php" id="pc-slug-form" style="display:flex;gap:8px;align-items:center;">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">

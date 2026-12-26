@@ -56,6 +56,20 @@ if (($_GET['action'] ?? '') === 'get_api_key') {
     if (!pluscities_actor_can_access_client($clientId)) { echo json_encode(['error' => 'Not authorized']); exit; }
     $secretFile = PLUSCITIES_CLIENTS_SECRETS_DIR . $clientId . '.txt';
     if (!is_file($secretFile)) { echo json_encode(['error' => 'No API key on file for this client yet']); exit; }
+    // Pre-bump site_rev off 0 here, at the moment someone's about to copy
+    // this key into a real WP site — see docs/pluscities-system-reference.md
+    // §3.5f: the plugin's own "key changed -> reset seen-rev to 0" logic
+    // only forces a resync if the NEW client's real site_rev is already
+    // ABOVE 0. A client that's never published anything stays at 0 forever,
+    // so swapping its key into a site silently never refreshes that site's
+    // cached content — confirmed live, no error anywhere. This is the
+    // documented fix: whoever fetches the key is the one about to trigger a
+    // swap, so this is the one reliable moment to guarantee it works.
+    $client = pluscities_client_load($clientId);
+    if ($client && (int) ($client['site_rev'] ?? 0) === 0) {
+        $client['site_rev'] = 1;
+        pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
+    }
     echo json_encode(['api_key' => trim((string) file_get_contents($secretFile))]);
     exit;
 }

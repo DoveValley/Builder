@@ -161,6 +161,34 @@ if ($action === 'save_niche') {
         ];
     }
 
+    // Safety toolkit: "id|heading|text|btn_text|link" per line. icon is
+    // deliberately not a form field (it's trusted, UNESCAPED SVG at render
+    // time — pluscities_writer.php's pluscities_render_safety_toolkit() —
+    // so it stays script-only rather than becoming a raw-HTML admin input)
+    // and is carried forward from the existing record by matching id, same
+    // "don't silently wipe what this form doesn't expose" rule every other
+    // field on this screen already follows.
+    $existingSafetyById = [];
+    foreach (($existing['safety_toolkit_items'] ?? []) as $sti) {
+        if (($sti['id'] ?? '') !== '') $existingSafetyById[$sti['id']] = $sti;
+    }
+    $safetyToolkitItems = [];
+    foreach (explode("\n", (string) ($_POST['safety_toolkit_items_lines'] ?? '')) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $parts = array_map('trim', explode('|', $line, 5));
+        $id = $parts[0] ?? '';
+        if ($id === '') continue;
+        $safetyToolkitItems[] = [
+            'id' => $id,
+            'icon' => $existingSafetyById[$id]['icon'] ?? '',
+            'heading' => $parts[1] ?? '',
+            'text' => $parts[2] ?? '',
+            'btn_text' => $parts[3] ?? '',
+            'link' => sanitize_url($parts[4] ?? ''),
+        ];
+    }
+
     // Reference table: first non-blank line is the column headers, every line
     // after it is one row, both pipe-separated. An empty textarea means "no
     // table for this niche" (null), same as before any table was ever authored.
@@ -175,6 +203,29 @@ if ($action === 'save_niche') {
         $nicheTable = ['title' => trim($_POST['niche_table_title'] ?? ''), 'columns' => $columns, 'rows' => $rows, 'source_topic' => null];
     }
 
+    // Authority guidance: "topic_key|query|claim_hint" per line -> the
+    // catalog; a plain select for the default; one select per service
+    // (posted as service_topic[slug]=topic_key, '' means "use Default").
+    // Real catalog keys only, not trusted blindly from the per-service
+    // selects — a stale option value from a half-submitted form could
+    // otherwise point a service at a topic that no longer exists.
+    $authorityTopicCatalog = [];
+    foreach (explode("\n", (string) ($_POST['authority_topics_lines'] ?? '')) as $line) {
+        $line = trim($line);
+        if ($line === '') continue;
+        $parts = array_map('trim', explode('|', $line, 3));
+        $key = $parts[0] ?? '';
+        if ($key === '') continue;
+        $authorityTopicCatalog[$key] = ['query' => $parts[1] ?? '', 'claim_hint' => $parts[2] ?? ''];
+    }
+    $defaultAuthorityTopic = trim((string) ($_POST['default_authority_topic'] ?? ''));
+    if (!isset($authorityTopicCatalog[$defaultAuthorityTopic])) $defaultAuthorityTopic = '';
+    $serviceTopics = [];
+    foreach ((array) ($_POST['service_topic'] ?? []) as $slug => $topic) {
+        $topic = trim((string) $topic);
+        if ($topic !== '' && isset($authorityTopicCatalog[$topic])) $serviceTopics[$slug] = $topic;
+    }
+
     pluscities_niche_save($nicheId, [
         'family_id'         => trim($_POST['family_id'] ?? ''),
         'label'              => trim($_POST['label'] ?? ''),
@@ -182,23 +233,46 @@ if ($action === 'save_niche') {
         'service_noun'       => trim($_POST['service_noun'] ?? ''),
         'local_angle'        => trim($_POST['local_angle'] ?? ''),
         'seasonal_calendar'  => trim($_POST['seasonal_calendar'] ?? ''),
-        'blocks_off'         => pluscities_split_csv_field((string) ($_POST['blocks_off'] ?? '')),
-        'service_blocks_off' => pluscities_split_csv_field((string) ($_POST['service_blocks_off'] ?? '')),
+        // blocks_off/service_blocks_off removed from this form 2026-12-26 —
+        // Block Library's Niche Overrides screen was already the real editor
+        // for these (validates against the real pool, consistent with
+        // happy_path_*_blocks above), and having two separate editors for the
+        // same field meant whichever was saved more recently silently won.
+        'blocks_off'         => $existing['blocks_off'] ?? [],
+        'service_blocks_off' => $existing['service_blocks_off'] ?? [],
         'services'           => $services,
         'trust_bar_items'         => pluscities_split_csv_field((string) ($_POST['trust_bar_items'] ?? '')),
         'approved_sources_extra'  => pluscities_split_csv_field((string) ($_POST['approved_sources_extra'] ?? '')),
         'custom_research_fields'  => $customResearchFields,
         'blog_topics'             => $blogTopics,
         'niche_table'             => $nicheTable,
+        'cited_expert_guidance_topic_catalog' => $authorityTopicCatalog,
+        'cited_expert_guidance_default_topic' => $defaultAuthorityTopic,
+        'cited_expert_guidance_topics'        => $serviceTopics,
+        'safety_toolkit_items'    => $safetyToolkitItems,
         // Fields still not exposed in the form keep their existing value
-        // rather than getting silently cleared on every save.
+        // rather than getting silently cleared on every save. (climate_chart_
+        // service_captions added here 2026-12-26 — it has its own form on
+        // Data Charts, same reasoning as every other field in this list; it
+        // was missing entirely before, meaning Save Niche here silently wiped
+        // it same as the services[] photo bug fixed earlier today.)
         'research_topics'            => $existing['research_topics'] ?? [],
         'radius_minutes_override'    => $existing['radius_minutes_override'] ?? null,
         'compliance_preset_override' => $existing['compliance_preset_override'] ?? null,
         'match_keywords'             => $existing['match_keywords'] ?? [],
         'image_slots'                => $existing['image_slots'] ?? [],
-        'safety_toolkit_items'       => $existing['safety_toolkit_items'] ?? [],
         'climate_chart_ids'          => $existing['climate_chart_ids'] ?? [],
+        'climate_chart_service_captions' => $existing['climate_chart_service_captions'] ?? [],
+        // happy_path_city_blocks/happy_path_service_blocks added here
+        // 2026-12-26 — missing entirely before, meaning Save Niche here
+        // silently reset a niche's own happy-path block selection back to
+        // null (falling through to the family's generic default at
+        // pluscities_niche_resolved() — includes/pluscities_niche_library.php
+        // ~line 875) on every save. Block Library's Niche Overrides screen
+        // is the real editor for this field; this form doesn't expose it at
+        // all, same reasoning as the other preserved fields above.
+        'happy_path_city_blocks'    => $existing['happy_path_city_blocks'] ?? null,
+        'happy_path_service_blocks' => $existing['happy_path_service_blocks'] ?? null,
     ]);
 
     $removalImpact = pluscities_niche_service_removal_impact($nicheId, $removedServiceSlugs, $removedServiceLabels);
