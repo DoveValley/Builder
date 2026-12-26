@@ -81,9 +81,16 @@ if ($action === 'save_niche') {
     }
     $existing = pluscities_niche_load($nicheId);
 
-    // Services: "slug|label|primary_keyword" per line. Preserve any already-
-    // validated primary_keyword_data for a slug that still exists — editing
-    // the niche's other fields must never silently wipe a real keyword score.
+    // Services: "slug|label|primary_keyword" per line. Every OTHER per-service
+    // field (primary_keyword_data, secondary_keywords, photo/photos written by
+    // upload_service_photo/generate_service_photo, blocks_off/
+    // service_blocks_off written by pluscities_service_blocks_save.php, and
+    // anything added later) is carried forward from the existing record by
+    // merging onto it rather than cherry-picking fields — editing the niche's
+    // other fields here must never silently wipe per-service data this form
+    // doesn't even expose. (A prior version of this code only preserved
+    // primary_keyword_data/secondary_keywords explicitly, which silently
+    // wiped every service's photo and Block Library overrides on every save.)
     $existingBySlug = [];
     foreach (($existing['services'] ?? []) as $svc) $existingBySlug[$svc['slug']] = $svc;
     $services = [];
@@ -93,13 +100,11 @@ if ($action === 'save_niche') {
         $parts = array_map('trim', explode('|', $line, 3));
         $slug  = $parts[0] ?? '';
         if ($slug === '') continue;
-        $services[] = [
-            'slug'                 => $slug,
-            'label'                => $parts[1] ?? $slug,
-            'primary_keyword'      => $parts[2] ?? '',
-            'primary_keyword_data' => $existingBySlug[$slug]['primary_keyword_data'] ?? null,
-            'secondary_keywords'   => $existingBySlug[$slug]['secondary_keywords'] ?? [],
-        ];
+        $services[] = array_merge($existingBySlug[$slug] ?? [], [
+            'slug'            => $slug,
+            'label'           => $parts[1] ?? $slug,
+            'primary_keyword' => $parts[2] ?? '',
+        ]);
     }
 
     // Per-service "drivers" (block/visual override + content-angle hints)
@@ -210,9 +215,26 @@ if ($action === 'save_niche') {
 
 if ($action === 'upload_niche_image') {
     $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
-    $slotId  = (string) ($_POST['slot_id'] ?? '');
+    $slotId  = trim((string) ($_POST['slot_id'] ?? ''));
+    // slot_id becomes part of a filename below (save_uploaded_file() does not
+    // sanitize its $prefix) — reject anything that isn't a plain slug BEFORE
+    // it ever reaches a path, same rule pluscities_valid_id() already
+    // enforces for niche/preset/family IDs.
+    if (!pluscities_valid_id($slotId)) {
+        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Invalid+slot'); exit;
+    }
     $niche   = pluscities_niche_load($nicheId);
     if (!$niche) { header('Location: pluscities_niches.php?msg=error:Niche+not+found'); exit; }
+
+    // Check the slot actually exists before touching the filesystem at all —
+    // a typo'd slot_id used to still write a file to disk that nothing would
+    // ever reference.
+    $slotExists = false;
+    foreach ($niche['image_slots'] as $slot) { if ($slot['slot_id'] === $slotId) { $slotExists = true; break; } }
+    if (!$slotExists) {
+        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Slot+not+found'); exit;
+    }
+
     if (empty($_FILES['image_file']['tmp_name']) || !is_uploaded_file($_FILES['image_file']['tmp_name'])) {
         header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:No+image+selected'); exit;
     }
@@ -229,14 +251,10 @@ if ($action === 'upload_niche_image') {
         header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Could+not+save+that+image'); exit;
     }
 
-    $found = false;
     foreach ($niche['image_slots'] as &$slot) {
-        if ($slot['slot_id'] === $slotId) { $slot['default_image_path'] = $saved; $found = true; break; }
+        if ($slot['slot_id'] === $slotId) { $slot['default_image_path'] = $saved; break; }
     }
     unset($slot);
-    if (!$found) {
-        header('Location: pluscities_niches.php?edit_niche=' . urlencode($nicheId) . '&msg=error:Slot+not+found'); exit;
-    }
 
     pluscities_niche_save($nicheId, $niche);
     pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'upload_niche_image', 'niche:' . $nicheId . ' / ' . $slotId, '');
@@ -257,7 +275,7 @@ if ($action === 'upload_niche_image') {
 if ($action === 'upload_service_photo') {
     header('Content-Type: application/json');
     $nicheId   = trim((string) ($_POST['niche_id'] ?? ''));
-    $svcSlug   = (string) ($_POST['service_slug'] ?? '');
+    $svcSlug   = trim((string) ($_POST['service_slug'] ?? ''));
     // block_type generalized 2026-12-22 alongside the how_it_works diagram
     // slot — includes/pluscities_images.php's resolution already supported
     // any block_type, this handler was the one place still hardcoded to
@@ -267,6 +285,12 @@ if ($action === 'upload_service_photo') {
     // never executed — same trust level every other admin-only input here.
     $blockType = (string) ($_POST['block_type'] ?? 'hero');
     if (!preg_match('/^[a-z][a-z0-9_]*$/', $blockType)) $blockType = 'hero';
+    // service_slug becomes part of a filename below — same rule as block_type
+    // above, enforced here too (this one wasn't, until this slug reached
+    // save_uploaded_file()'s unsanitized $prefix unchecked).
+    if (!pluscities_valid_id($svcSlug)) {
+        echo json_encode(['ok' => false, 'msg' => 'Invalid service.']); exit;
+    }
     $niche   = pluscities_niche_load($nicheId);
     if (!$niche) { echo json_encode(['ok' => false, 'msg' => 'Niche not found.']); exit; }
     if (empty($_FILES['image_file']['tmp_name']) || !is_uploaded_file($_FILES['image_file']['tmp_name'])) {
@@ -309,9 +333,14 @@ if ($action === 'upload_service_photo') {
 if ($action === 'generate_service_photo') {
     header('Content-Type: application/json');
     $nicheId = trim((string) ($_POST['niche_id'] ?? ''));
-    $svcSlug = (string) ($_POST['service_slug'] ?? '');
+    $svcSlug = trim((string) ($_POST['service_slug'] ?? ''));
     $blockType = (string) ($_POST['block_type'] ?? 'hero');
     if (!preg_match('/^[a-z][a-z0-9_]*$/', $blockType)) $blockType = 'hero';
+    // service_slug becomes part of a filename below — reject anything that
+    // isn't a plain slug before it reaches file_put_contents().
+    if (!pluscities_valid_id($svcSlug)) {
+        echo json_encode(['ok' => false, 'msg' => 'Invalid service.']); exit;
+    }
 
     $niche = pluscities_niche_load($nicheId);
     if (!$niche) { echo json_encode(['ok' => false, 'msg' => 'Niche not found.']); exit; }
