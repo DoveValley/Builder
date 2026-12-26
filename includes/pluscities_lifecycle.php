@@ -1235,7 +1235,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             $facts = pluscities_fact_card_get_active('city', $block['city_id'], $factTopic)
                 ?: pluscities_fact_card_get_active('niche', (string) ($client['niche_id'] ?? ''), $factTopic);
         } else {
-            $facts  = in_array($block['block_type'], ['hero', 'overview'], true)
+            $facts  = in_array($block['block_type'], ['hero', 'overview', 'before_the_tech_arrives'], true)
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
         // Citation-style blocks whose whole point is restating a real
@@ -1253,7 +1253,16 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         // then burns a second retry call before failing anyway with a less
         // honest "the writer hallucinated" message instead of the real
         // "nothing researched yet" one.
-        if (!$facts && !in_array($block['block_type'], ['hero', 'overview', 'neighborhoods'], true)) {
+        // before_the_tech_arrives joined this exempt list 2026-12-26 — its
+        // whole content (shut off the water main, stay clear of wet
+        // electrical areas, photograph damage for insurance) is universal
+        // homeowner safety advice, not a location-specific claim needing
+        // attribution, same category as hero/overview rather than permits/
+        // cost_factors. Found live: adding the block to a real page failed
+        // outright with "no researched fact available" and no way to ever
+        // populate one, since nothing in this niche's catalogs was ever
+        // meant to back this block type.
+        if (!$facts && !in_array($block['block_type'], ['hero', 'overview', 'neighborhoods', 'before_the_tech_arrives'], true)) {
             return ['ok' => false, 'msg' => 'No researched fact available for this topic yet — skipped rather than asking the writer to cite something that does not exist.'];
         }
         $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];

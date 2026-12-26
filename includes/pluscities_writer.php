@@ -241,6 +241,7 @@ function pluscities_editable_block_topic_hint(string $block_type): string
         'cost_factors'           => 'the specific factors that drive price up or down for this exact service — not a sales pitch, just what affects cost',
         'cited_expert_guidance'  => 'advice attributed to a real, named, citable expert source — this section must actually reference a real external authority, not generic reassurance',
         'maintenance'            => 'ongoing upkeep or care the customer can do BETWEEN professional visits for this specific service',
+        'before_the_tech_arrives' => 'concrete, immediate safety steps a homeowner should take RIGHT NOW while waiting for help to arrive for this specific service — e.g. how to shut off the relevant utility (water main, breaker), what areas to stay away from, and what to photograph/document for an insurance claim before anything gets cleaned up or moved',
     ];
     return $hints[$block_type] ?? str_replace('_', ' ', $block_type);
 }
