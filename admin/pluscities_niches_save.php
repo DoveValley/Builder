@@ -378,6 +378,14 @@ if ($action === 'upload_service_photo') {
     if (!$saved) {
         echo json_encode(['ok' => false, 'msg' => 'Could not save that image.']); exit;
     }
+    // save_uploaded_file() is the general-purpose upload helper shared across
+    // the whole platform (client photos, logos, etc.) — not touching its own
+    // behavior, just adding the same responsive-mobile-variant step here that
+    // pluscities_ensure_service_photo() does for the AI-generate path, so a
+    // manually-uploaded service photo gets the same real smaller mobile file
+    // (not just the desktop image scaled down by CSS) instead of silently
+    // missing it.
+    pluscities_write_mobile_photo_variant(BASE_DIR . '/' . ltrim($saved, '/'));
 
     $found = false;
     foreach ($niche['services'] as &$svc) {
@@ -436,27 +444,24 @@ if ($action === 'generate_service_photo') {
             . "in a clean, professional setting appropriate to the industry. $noBrand";
     }
 
-    $r = openai_images_generate($prompt, ['size' => '1536x1024', 'quality' => 'medium', 'output_format' => 'webp', 'n' => 1]);
-    if (!$r['ok']) { echo json_encode(['ok' => false, 'msg' => 'Generation failed: ' . $r['error']]); exit; }
+    // pluscities_ensure_service_photo() (includes/pluscities_images.php) is
+    // the one real, standardized photo pipeline — generate, recompress the
+    // desktop file to quality 82 (GD re-encodes regardless of whatever
+    // quality the AI provider returned), write a genuine separate mobile
+    // file, and update the niche record, all in one place. This action used
+    // to reinvent the generate+save step inline, which meant every photo
+    // made through this button (any niche, not just one) skipped both the
+    // recompression and the mobile variant entirely — confirmed live
+    // 2026-12-26: a real page was shipping 1.3-1.4MB hero/overview photos
+    // with no responsive srcset, a top PageSpeed finding (Est. 2.8MB
+    // savings). pluscities_service_photo_srcset() (same file) already
+    // checks for a mobile sibling automatically, so this fix alone makes
+    // every future photo made here responsive with no render-code change.
+    $r = pluscities_ensure_service_photo($nicheId, $svcSlug, $blockType, $prompt);
+    if (!$r['ok']) { echo json_encode(['ok' => false, 'msg' => $r['msg']]); exit; }
 
-    $dir = BASE_DIR . '/niche_default_images/' . $nicheId . '/';
-    if (!is_dir($dir)) mkdir($dir, 0775, true);
-    $filename = $nicheId . '_svc_' . $blockType . '_' . $svcSlug . '_' . substr(md5($svcSlug . microtime()), 0, 6) . '.webp';
-    if (file_put_contents($dir . $filename, $r['bytes']) === false) {
-        echo json_encode(['ok' => false, 'msg' => 'Generated OK but could not save the file.']); exit;
-    }
-    $saved = 'niche_default_images/' . $nicheId . '/' . $filename;
-
-    $found = false;
-    foreach ($niche['services'] as &$svcRef) {
-        if ($svcRef['slug'] === $svcSlug) { $svcRef['photos'][$blockType]['default_image_path'] = $saved; $found = true; break; }
-    }
-    unset($svcRef);
-    if (!$found) { echo json_encode(['ok' => false, 'msg' => 'Service not found.']); exit; }
-
-    pluscities_niche_save($nicheId, $niche);
     pluscities_log_event(lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'] ?? 'unknown'), 'generate_service_photo', 'niche:' . $nicheId . ' / ' . $blockType . ' / ' . $svcSlug, '');
-    echo json_encode(['ok' => true, 'path' => '/' . ltrim($saved, '/'), 'msg' => '']); exit;
+    echo json_encode(['ok' => true, 'path' => '/' . ltrim($r['path'], '/'), 'msg' => '']); exit;
 }
 
 if ($action === 'add_image_slot') {

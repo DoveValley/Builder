@@ -706,7 +706,12 @@ function pluscities_delivery_output_page($page) {
         });
     }
     get_header();
-    echo '<div class="pluscities-page">' . $page['html'] . '</div>';
+    // Real <main> landmark, not a plain <div> — confirmed live via a
+    // PageSpeed/Lighthouse report (2026-12-26) that this theme's own
+    // template never provides one anywhere on the page, failing the
+    // "Document does not have a main landmark" accessibility check. Same
+    // class kept for any existing CSS targeting .pluscities-page.
+    echo '<main class="pluscities-page">' . $page['html'] . '</main>';
     get_footer();
     exit;
 }

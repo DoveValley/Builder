@@ -693,14 +693,14 @@ function pluscities_render_safety_toolkit(array $niche, string $domain): string
 
     $html = '<section class="lpc-safety-toolkit lpc-fullbleed"><div class="lpc-band-inner">'
         . '<p class="lpc-eyebrow">Homeowner Safety Toolkit</p>'
-        . '<h3>Before You Hire, Check This</h3>'
+        . '<h2>Before You Hire, Check This</h2>'
         . '<div class="lpc-safety-toolkit-grid">';
     foreach ($picked as $org) {
         // Icon is trusted niche-authored SVG (same trust level as every other
         // niche-blueprint field), not user input — not escaped, same as the
         // old plugin's own handling.
         $html .= '<div><div class="lpc-safety-toolkit-icon">' . ($org['icon'] ?? '') . '</div>'
-            . '<h4>' . htmlspecialchars((string) ($org['heading'] ?? '')) . '</h4>'
+            . '<h3 class="lpc-item-heading">' . htmlspecialchars((string) ($org['heading'] ?? '')) . '</h3>'
             . '<p>' . htmlspecialchars((string) ($org['text'] ?? '')) . '</p>';
         if (!empty($org['link'])) {
             $html .= '<a class="lpc-safety-toolkit-button" href="' . htmlspecialchars($org['link']) . '" target="_blank" rel="noopener noreferrer">'
@@ -1297,7 +1297,17 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-trust-bar{background:' . htmlspecialchars($darkColor) . ';margin:0 0 20px;}'
         . '.lpc-trust-bar ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:center;}'
         . '.lpc-trust-bar li{color:#fff;font-weight:600;font-size:.92rem;white-space:nowrap;}'
-        . '.pluscities-page section[class^="lpc-"] h2,.pluscities-page section[class^="lpc-"] h3{font-size:1.25rem;font-weight:700;color:' . htmlspecialchars($darkColor) . ';margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid ' . htmlspecialchars($brandColor) . ';display:inline-block;}'
+        // Section-level heading rule — was h2,h3 together before 2026-12-26's
+        // heading-order fix (every block's own section title used h3, with
+        // item-level sub-headings at h4, skipping h2 entirely platform-wide —
+        // a real WCAG/Lighthouse failure, confirmed live). Section titles are
+        // now consistently h2; item-level sub-headings moved to h3 so the
+        // levels run H1->H2->H3 with nothing skipped, and get their own
+        // .lpc-item-heading rule below instead of this one, so they keep
+        // looking like a small item label, not a full section title, despite
+        // the tag name change.
+        . '.pluscities-page section[class^="lpc-"] h2{font-size:1.25rem;font-weight:700;color:' . htmlspecialchars($darkColor) . ';margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid ' . htmlspecialchars($brandColor) . ';display:inline-block;}'
+        . '.pluscities-page section[class^="lpc-"] h3.lpc-item-heading{font-size:1rem;font-weight:700;color:' . htmlspecialchars($darkColor) . ';margin:0 0 4px;}'
         . '.pluscities-page section[class^="lpc-"] p{line-height:1.65;color:#334155;margin:0 0 12px;}'
         . '.pluscities-page section[class^="lpc-"] ul{padding-left:20px;line-height:1.7;color:#334155;}'
         // Found while reading this function: the citation line had no
@@ -1307,7 +1317,18 @@ function pluscities_page_style_css(array $client): string
         // the Hero specificity bug earlier this session: a plain ".lpc-
         // source" rule here would lose to the rule above on specificity,
         // regardless of source order).
-        . '.pluscities-page section[class^="lpc-"] p.lpc-source{font-size:.82rem;font-style:italic;color:#64748b;margin-top:-4px;}'
+        // #64748b measured as a real WCAG AA contrast failure (confirmed via
+        // a live PageSpeed/Lighthouse report, 2026-12-26) against this
+        // section's own near-white alt-band background (lpc-alt-1, below) —
+        // #475569 is the same slate family, one step darker, comfortably
+        // passing (~7:1) instead of borderline. The citation's own <a> link
+        // (fact-card source URLs) had NO explicit color at all, silently
+        // inheriting whatever the WordPress theme's own link color happens
+        // to be — also flagged failing on the same report. Both rules fix
+        // every niche at once, not just the one page the report was run
+        // against, since this CSS is shared across the whole engine.
+        . '.pluscities-page section[class^="lpc-"] p.lpc-source{font-size:.82rem;font-style:italic;color:#475569;margin-top:-4px;}'
+        . '.pluscities-page section[class^="lpc-"] p.lpc-source a{color:#1d4ed8;}'
         // Every block that falls through to the generic card look (reviews,
         // housing stock, the niche data table, and the ~16 plain editable
         // block types) reads as a wall of identical bordered boxes once a
@@ -1622,7 +1643,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         if (!$reviews) return ''; // no real reviews for this city — no empty shell block
         $shown = pluscities_select_top_reviews($reviews, (string) $city_id, (string) $service_key, 3);
 
-        $html = '<section class="lpc-reviews' . $altClass . '"><div class="lpc-band-inner"><h3>What Clients Are Saying</h3><div class="lpc-reviews-grid">';
+        $html = '<section class="lpc-reviews' . $altClass . '"><div class="lpc-band-inner"><h2>What Clients Are Saying</h2><div class="lpc-reviews-grid">';
         foreach ($shown as $rev) {
             $logo = pluscities_review_source_logo_svg((string) ($rev['source'] ?? 'other'));
             $author = (string) ($rev['author'] ?? '');
@@ -1667,7 +1688,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         // says what the work actually is.
         $galleryAltFallback = pluscities_service_label($niche, $service_key) ?: 'Photo';
 
-        $html = '<section class="lpc-gallery' . $altClass . '"><div class="lpc-band-inner"><h3>See Our Work</h3><div class="lpc-gallery-grid">';
+        $html = '<section class="lpc-gallery' . $altClass . '"><div class="lpc-band-inner"><h2>See Our Work</h2><div class="lpc-gallery-grid">';
         foreach ($shown as $photo) {
             $url = (string) ($photo['url'] ?? '');
             if ($url === '') continue;
@@ -1683,7 +1704,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
 
     if ($block_row['block_type'] === 'niche_data_table') {
         $html = '<section class="lpc-niche-data-table' . $altClass . '"><div class="lpc-band-inner">';
-        if (!empty($content['title'])) $html .= '<h3>' . htmlspecialchars($content['title']) . '</h3>';
+        if (!empty($content['title'])) $html .= '<h2>' . htmlspecialchars($content['title']) . '</h2>';
         $html .= '<table><thead><tr>';
         foreach ($content['columns'] ?? [] as $col) $html .= '<th>' . htmlspecialchars($col) . '</th>';
         $html .= '</tr></thead><tbody>';
@@ -1705,7 +1726,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
             'year_built_median' => 'Median year homes were built',
             'homeownership_pct' => 'Homeownership rate',
         ];
-        $html = '<section class="lpc-housing-stock' . $altClass . '"><div class="lpc-band-inner"><h3>Local Housing Stock</h3>';
+        $html = '<section class="lpc-housing-stock' . $altClass . '"><div class="lpc-band-inner"><h2>Local Housing Stock</h2>';
         if (!empty($content['intro'])) $html .= '<p>' . htmlspecialchars($content['intro']) . '</p>';
         $html .= '<ul>';
         foreach ($content['dataset_values'] ?? [] as $k => $v) {
@@ -1724,7 +1745,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         // time, stored on the block, never recomputed here, so the two
         // never drift even if the copy mapping changes later.
         $values = $content['dataset_values'] ?? [];
-        $html = '<section class="lpc-soils-geology' . $altClass . '"><div class="lpc-band-inner"><h3>Local Soil &amp; Geology</h3>';
+        $html = '<section class="lpc-soils-geology' . $altClass . '"><div class="lpc-band-inner"><h2>Local Soil &amp; Geology</h2>';
         if (!empty($content['intro'])) $html .= '<p>' . htmlspecialchars($content['intro']) . '</p>';
         if (!empty($content['risk_label'])) {
             $html .= '<p><strong>Shrink-swell risk: ' . htmlspecialchars((string) $content['risk_label']) . '.</strong> '
@@ -1891,10 +1912,10 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // body} shape in the database, and falls through to the exact same
     // generic rendering every other editable block uses below, unchanged.
     if ($block_row['block_type'] === 'why_choose_us' && !empty($content['items'])) {
-        $html = '<section class="lpc-why-choose-us' . $altClass . '"><div class="lpc-band-inner"><h3>Why Choose Us</h3><div class="lpc-why-choose-us-grid">';
+        $html = '<section class="lpc-why-choose-us' . $altClass . '"><div class="lpc-band-inner"><h2>Why Choose Us</h2><div class="lpc-why-choose-us-grid">';
         foreach ($content['items'] as $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
-            $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+            $html .= '<div><h3 class="lpc-item-heading">' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
         $html .= '</div>' . pluscities_fact_source_line($factIds);
@@ -1918,11 +1939,11 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $photoHtml = pluscities_render_block_photo_html($client, $niche, 'process', $service_key, 'lpc-process-float');
         $html = '<section class="lpc-process' . $altClass . '"><div class="lpc-band-inner"><div class="lpc-process-photo-wrap">';
         $html .= $photoHtml;
-        $html .= '<h3>Our Process</h3><ol class="lpc-process-list">';
+        $html .= '<h2>Our Process</h2><ol class="lpc-process-list">';
         foreach ($content['items'] as $i => $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
-            $html .= '<li><span class="lpc-process-num">' . ($i + 1) . '</span><div><h4>'
-                . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+            $html .= '<li><span class="lpc-process-num">' . ($i + 1) . '</span><div><h3 class="lpc-item-heading">'
+                . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div></li>';
         }
         $html .= '</ol></div>' . pluscities_fact_source_line($factIds);
@@ -1940,10 +1961,10 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $photoHtml = pluscities_render_block_photo_html($client, $niche, 'how_it_works', $service_key, 'lpc-process-float');
         $html = '<section class="lpc-how-it-works' . $altClass . '"><div class="lpc-band-inner"><div class="lpc-process-photo-wrap">';
         $html .= $photoHtml;
-        $html .= '<h3>How It Works</h3>';
+        $html .= '<h2>How It Works</h2>';
         foreach ($content['items'] as $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
-            $html .= '<div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+            $html .= '<div><h3 class="lpc-item-heading">' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
         $html .= '</div>' . pluscities_fact_source_line($factIds);
@@ -1954,12 +1975,12 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // as Safety Toolkit's trust-org cards. Same not-yet-regenerated-block
     // fallback as why_choose_us above.
     if ($block_row['block_type'] === 'common_problems' && !empty($content['items'])) {
-        $html = '<section class="lpc-common-problems' . $altClass . '"><div class="lpc-band-inner"><h3>Common Problems</h3><div class="lpc-common-problems-grid">';
+        $html = '<section class="lpc-common-problems' . $altClass . '"><div class="lpc-band-inner"><h2>Common Problems</h2><div class="lpc-common-problems-grid">';
         foreach ($content['items'] as $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<div><div class="lpc-common-problems-icon">'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-                . '</div><h4>' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+                . '</div><h3 class="lpc-item-heading">' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
         $html .= '</div>' . pluscities_fact_source_line($factIds);
@@ -1973,11 +1994,11 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // seasons cycle, they don't happen in sequence. Same not-yet-
     // regenerated-block fallback as why_choose_us above.
     if ($block_row['block_type'] === 'seasonal_guide' && !empty($content['items'])) {
-        $html = '<section class="lpc-seasonal-guide' . $altClass . '"><div class="lpc-band-inner"><h3>Seasonal Guide</h3><div class="lpc-seasonal-guide-grid">';
+        $html = '<section class="lpc-seasonal-guide' . $altClass . '"><div class="lpc-band-inner"><h2>Seasonal Guide</h2><div class="lpc-seasonal-guide-grid">';
         foreach ($content['items'] as $i => $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
-            $html .= '<div><span class="lpc-seasonal-guide-num">' . ($i + 1) . '</span><h4>'
-                . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h4>'
+            $html .= '<div><span class="lpc-seasonal-guide-num">' . ($i + 1) . '</span><h3 class="lpc-item-heading">'
+                . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
                 . '<p>' . htmlspecialchars($itemBody) . '</p></div>';
         }
         $html .= '</div>' . pluscities_fact_source_line($factIds);
@@ -2000,7 +2021,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
         $html = '<section class="lpc-overview' . $altClass . '"><div class="lpc-band-inner">';
         if ($photoHtml) $html .= '<div class="lpc-block-row">' . $photoHtml . '<div class="lpc-block-text">';
-        $html .= '<h3>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h3>'
+        $html .= '<h2>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h2>'
             . '<p>' . htmlspecialchars($body) . '</p>';
         if ($photoHtml) $html .= '</div></div>';
         return $html . '</div></section>';
@@ -2010,7 +2031,7 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // cards actually cited.
     $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
     $html = '<section class="lpc-' . htmlspecialchars($block_row['block_type']) . $altClass . '"><div class="lpc-band-inner">';
-    $html .= '<h3>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h3>'
+    $html .= '<h2>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h2>'
         . '<p>' . htmlspecialchars($body) . '</p>'
         . pluscities_fact_source_line($factIds);
     return $html . '</div></section>';
