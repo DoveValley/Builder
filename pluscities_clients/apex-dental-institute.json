@@ -3,7 +3,7 @@
     "agency_id": "scotts-agency",
     "niche_id": "dental-practice",
     "domain": "apexdentalinstitute.com",
-    "site_rev": 18,
+    "site_rev": 19,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
     "last_seen_at": "2026-12-26T21:48:08+00:00",
@@ -28,7 +28,7 @@
     "banned_phrases": [],
     "photos_by_city": [],
     "reviews_by_city": [],
-    "price_ranges": null,
+    "price_ranges": [],
     "billing": {
         "tier": "50",
         "custom_override": null
@@ -107,5 +107,7 @@
         "hub_city_format_custom": ""
     },
     "theme": "Astra",
-    "seo_plugin": "none"
+    "seo_plugin": "none",
+    "business_model": "referral",
+    "contact_us_url": ""
 }
