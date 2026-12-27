@@ -25,6 +25,11 @@
             "main": true,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-repair_photo_1795979557_796d83.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-repair_how_it_works_1798331075_9d3859.webp"
+                }
             }
         },
         {
@@ -43,6 +48,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-crack-repair_photo_1795979558_aea52c.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-crack-repair_how_it_works_1798331133_84e4a1.webp"
+                }
             }
         },
         {
@@ -61,6 +71,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_pier-and-beam-repair_photo_1795979558_d4a9bf.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_pier-and-beam-repair_how_it_works_1798331165_b5f279.webp"
+                }
             }
         },
         {
@@ -79,6 +94,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-leveling_photo_1795979558_1b8b37.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-leveling_how_it_works_1798331205_de8b61.webp"
+                }
             }
         },
         {
@@ -97,6 +117,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_concrete-slab-leveling_photo_1795979558_809053.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_concrete-slab-leveling_how_it_works_1798331255_406307.webp"
+                }
             }
         },
         {
@@ -115,6 +140,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_crawl-space-repair_photo_1795979558_be3f85.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_crawl-space-repair_how_it_works_1798331302_2b3782.webp"
+                }
             }
         },
         {
@@ -133,6 +163,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_french-drain-installation_photo_1795979559_15090d.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_french-drain-installation_how_it_works_1798331333_8e2450.webp"
+                }
             }
         },
         {
@@ -151,6 +186,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-inspection_photo_1795979559_e9eb90.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_foundation-inspection_how_it_works_1798331365_65fbb4.webp"
+                }
             }
         },
         {
@@ -169,6 +209,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_helical-pier-installation_photo_1795979559_e9f468.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_helical-pier-installation_how_it_works_1798331402_c28f6b.webp"
+                }
             }
         },
         {
@@ -187,6 +232,11 @@
             "main": false,
             "photo": {
                 "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_basement-waterproofing_photo_1795979559_b4d597.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/foundation-repair/foundation-repair_svc_basement-waterproofing_how_it_works_1798331464_94093b.webp"
+                }
             }
         }
     ],
@@ -292,15 +342,11 @@
     ],
     "climate_chart_ids": [
         "rainfall_vs_average",
-        "avg_temp_monthly",
         "freeze_days",
-        "wet_days",
-        "heavy_rain_days",
-        "flood_decades",
-        "homes_by_decade"
+        "wet_days"
     ],
     "niche_id": "foundation-repair",
-    "updated_at": "2026-12-22T22:34:42+00:00",
+    "updated_at": "2026-12-27T00:31:04+00:00",
     "created_at": "2026-11-28T20:38:51+00:00",
     "wants_soil_snapshot": true,
     "city_tier_small_max": 9999,
@@ -322,15 +368,83 @@
     ],
     "happy_path_service_blocks": [
         "cited_expert_guidance",
+        "niche_data_table",
         "cost_factors",
-        "why_choose_us"
+        "why_choose_us",
+        "maintenance",
+        "service_gallery",
+        "how_it_works"
     ],
-    "climate_chart_service_captions": [],
-    "niche_rev": 3,
+    "climate_chart_service_captions": {
+        "rainfall_vs_average": {
+            "foundation-repair": "When rainfall swings well above or below normal, expansive clay soil repeatedly expands and contracts beneath the foundation -- the movement that eventually cracks slabs and shifts footings.",
+            "foundation-crack-repair": "A wetter-than-average stretch followed by a dry one is exactly the swing that opens new cracks in a foundation wall, even one that has never had problems before.",
+            "pier-and-beam-repair": "Irregular rainfall patterns drive the soil movement under a pier-and-beam home, which is what knocks piers out of level and causes the floor above to sag or bounce.",
+            "foundation-leveling": "Uneven rainfall year to year means uneven soil moisture under different parts of the same foundation -- one side swells while the other stays dry, a common reason a foundation goes out of level unevenly.",
+            "concrete-slab-leveling": "A slab that was poured level can settle unevenly when rainfall swings push soil moisture higher under one section than another.",
+            "crawl-space-repair": "Swings between wet and dry periods raise and lower the moisture level under a crawl space, encouraging the wood rot and pest intrusion that crawl space repair addresses.",
+            "french-drain-installation": "When rainfall comes in unusually heavy bursts rather than a steady average, water pools faster than untreated soil can absorb it -- exactly what a French drain is designed to redirect.",
+            "foundation-inspection": "A rainfall pattern that swings well off the historical average is a good reason to have a foundation inspected, since that is when soil-driven movement is most likely to be actively happening.",
+            "helical-pier-installation": "Unstable, swelling-and-shrinking soil from irregular rainfall is a major reason a foundation needs helical piers driven to stable soil below the active zone, rather than resting on soil that keeps moving.",
+            "basement-waterproofing": "Heavier or more erratic rainfall than the historical average increases the hydrostatic pressure pushing against basement walls, which is what eventually forces water through cracks and joints."
+        },
+        "freeze_days": {
+            "foundation-repair": "Each freeze-thaw cycle expands and contracts moisture in the soil beneath a foundation, a repeated stress that adds up to real movement over time.",
+            "foundation-crack-repair": "Water that gets into an existing hairline crack and then freezes expands and widens that crack -- a big reason small cracks often show up worse every winter.",
+            "pier-and-beam-repair": "Frost heave under isolated piers lifts some unevenly while others stay put, a common cause of a pier-and-beam floor developing new high and low spots after a hard freeze.",
+            "foundation-leveling": "A season with more hard-freeze days than normal is often when a foundation that was borderline level tips noticeably further out of level.",
+            "concrete-slab-leveling": "Frost heave can lift sections of a slab unevenly, especially where soil moisture varies from one side of the home to the other.",
+            "crawl-space-repair": "Freezing temperatures reaching into an unsealed crawl space can freeze standing moisture and stress the wood framing above it.",
+            "french-drain-installation": "Standing water that freezes near a foundation expands and can worsen existing cracks -- redirecting that water before winter is a big part of why French drains get installed in fall.",
+            "foundation-inspection": "The stretch right after a hard freeze is one of the better times to inspect a foundation, since frost heave often reveals movement that was easy to miss before.",
+            "helical-pier-installation": "Helical piers are driven below the frost line specifically so winter freeze-thaw cycles in the upper soil layer cannot move the foundation they support.",
+            "basement-waterproofing": "Freezing groundwater near a basement wall can expand existing cracks, which is often when a previously minor seep becomes a real leak."
+        },
+        "wet_days": {
+            "foundation-repair": "More days with measurable rain means more days the soil around a foundation sits saturated, the condition that does the most long-term damage to a home's footing.",
+            "foundation-crack-repair": "Frequent saturation keeps clay soil swollen against a foundation wall for longer stretches, which is when existing cracks tend to widen fastest.",
+            "pier-and-beam-repair": "A high number of wet days keeps the soil under a pier-and-beam home consistently damp, softening its ability to support piers evenly.",
+            "foundation-leveling": "Frequent saturation is one of the more reliable predictors of a foundation needing releveling, since consistently wet soil rarely supports a structure evenly for long.",
+            "concrete-slab-leveling": "A high count of wet days most years means the soil under a slab rarely gets a chance to fully dry and stabilize between rain events.",
+            "crawl-space-repair": "Frequent wet days are directly tied to the standing moisture and humidity that cause wood rot, mold, and pest problems in an unsealed crawl space.",
+            "french-drain-installation": "A high number of wet days a year is one of the clearest signals that a property needs active drainage management rather than relying on soil to absorb water on its own.",
+            "foundation-inspection": "In an area with frequent wet days, periodic foundation inspection catches soil-driven movement earlier, before it becomes a major repair.",
+            "helical-pier-installation": "Soil that stays wet often never fully regains its load-bearing strength, exactly the condition helical piers are designed to bypass.",
+            "basement-waterproofing": "Frequent wet days keep the water table and soil saturation near a basement elevated for more of the year, increasing the pressure waterproofing has to hold back."
+        }
+    },
+    "niche_rev": 15,
     "niche_research_topic_catalog": {
         "expansive_soil_foundation_risk": {
             "query": "USDA NRCS expansive clay soil shrink swell foundation damage",
             "claim_hint": "What does a recognized authority (e.g. USDA NRCS) say about how expansive or shrink-swell clay soil affects building foundations?"
+        },
+        "foundation_repair_engineering_standards": {
+            "query": "foundation underpinning helical pier engineering standard",
+            "claim_hint": "What do recognized engineering/industry standards say about proper foundation underpinning or pier installation methods?"
+        },
+        "crawl_space_moisture_guidance": {
+            "query": "crawl space moisture control building science guidance",
+            "claim_hint": "What does recognized building-science or EPA guidance say about controlling moisture in a crawl space to prevent wood rot and mold?"
+        },
+        "cost_factors": {
+            "query": "average foundation repair cost factors",
+            "claim_hint": "What does a typical foundation repair cost, and what factors affect that price?"
+        },
+        "maintenance": {
+            "query": "foundation maintenance recommendations prevent damage",
+            "claim_hint": "What do experts recommend homeowners do to maintain their foundation and prevent future damage (e.g. grading, drainage, watering)?"
         }
+    },
+    "cited_expert_guidance_topics": {
+        "foundation-repair": "foundation_repair_engineering_standards",
+        "foundation-leveling": "foundation_repair_engineering_standards",
+        "concrete-slab-leveling": "foundation_repair_engineering_standards",
+        "pier-and-beam-repair": "foundation_repair_engineering_standards",
+        "helical-pier-installation": "foundation_repair_engineering_standards",
+        "foundation-crack-repair": "foundation_repair_engineering_standards",
+        "crawl-space-repair": "crawl_space_moisture_guidance",
+        "french-drain-installation": "crawl_space_moisture_guidance",
+        "basement-waterproofing": "crawl_space_moisture_guidance"
     }
 }
