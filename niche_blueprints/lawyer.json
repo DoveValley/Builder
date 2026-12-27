@@ -12,7 +12,8 @@
         "immigration": "immigration_process_basics",
         "tax-law": "tax_law_basics",
         "employment-law": "employment_law_basics",
-        "business-law": "business_law_basics"
+        "business-law": "business_law_basics",
+        "estate-planning": "estate_planning_basics"
     },
     "services": [
         {
@@ -28,7 +29,18 @@
                 "checked_at": "2026-11-26T17:17:30+00:00"
             },
             "secondary_keywords": [],
-            "main": true
+            "main": true,
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_personal-injury_hero_1798342078_af6fb8.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_personal-injury_how_it_works_1798342079_35fc8a.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_personal-injury_hero_1798342078_af6fb8.webp"
+            }
         },
         {
             "slug": "dui",
@@ -42,7 +54,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:30+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_dui_hero_1798342080_7a5339.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_dui_how_it_works_1798342077_e4adf3.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_dui_hero_1798342080_7a5339.webp"
+            }
         },
         {
             "slug": "criminal-defense",
@@ -56,7 +79,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:31+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_criminal-defense_hero_1798342080_2a8c95.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_criminal-defense_how_it_works_1798342078_d24039.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_criminal-defense_hero_1798342080_2a8c95.webp"
+            }
         },
         {
             "slug": "family-law",
@@ -70,7 +104,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:31+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_family-law_hero_1798342078_9313c1.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_family-law_how_it_works_1798342078_a3bc08.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_family-law_hero_1798342078_9313c1.webp"
+            }
         },
         {
             "slug": "divorce",
@@ -84,7 +129,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:31+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_divorce_hero_1798342101_5e87e5.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_divorce_how_it_works_1798342100_0a5e43.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_divorce_hero_1798342101_5e87e5.webp"
+            }
         },
         {
             "slug": "traffic-tickets",
@@ -98,7 +154,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:33+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_traffic-tickets_hero_1798342102_4ab968.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_traffic-tickets_how_it_works_1798342101_8304a1.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_traffic-tickets_hero_1798342102_4ab968.webp"
+            }
         },
         {
             "slug": "real-estate-law",
@@ -112,7 +179,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:33+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_real-estate-law_hero_1798342103_3e9622.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_real-estate-law_how_it_works_1798342101_cdada9.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_real-estate-law_hero_1798342103_3e9622.webp"
+            }
         },
         {
             "slug": "estate-planning",
@@ -126,7 +204,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:33+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_estate-planning_hero_1798342103_51bdc8.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_estate-planning_how_it_works_1798342103_2b5a86.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_estate-planning_hero_1798342103_51bdc8.webp"
+            }
         },
         {
             "slug": "bankruptcy",
@@ -140,7 +229,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:34+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_bankruptcy_hero_1798342123_3fa061.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_bankruptcy_how_it_works_1798342124_38fb84.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_bankruptcy_hero_1798342123_3fa061.webp"
+            }
         },
         {
             "slug": "immigration",
@@ -154,7 +254,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:34+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_immigration_hero_1798342126_bdfae6.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_immigration_how_it_works_1798342122_54f3f2.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_immigration_hero_1798342126_bdfae6.webp"
+            }
         },
         {
             "slug": "workers-compensation",
@@ -168,7 +279,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:34+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_workers-compensation_hero_1798342124_ff2821.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_workers-compensation_how_it_works_1798342126_5f503a.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_workers-compensation_hero_1798342124_ff2821.webp"
+            }
         },
         {
             "slug": "employment-law",
@@ -182,7 +304,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:35+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_employment-law_hero_1798342126_10da91.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_employment-law_how_it_works_1798342125_5e3c3b.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_employment-law_hero_1798342126_10da91.webp"
+            }
         },
         {
             "slug": "business-law",
@@ -196,7 +329,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:35+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_business-law_hero_1798342146_c5fc9d.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_business-law_how_it_works_1798342148_725102.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_business-law_hero_1798342146_c5fc9d.webp"
+            }
         },
         {
             "slug": "civil-litigation",
@@ -210,7 +354,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:35+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_civil-litigation_hero_1798342149_94411d.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_civil-litigation_how_it_works_1798342147_e613b8.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_civil-litigation_hero_1798342149_94411d.webp"
+            }
         },
         {
             "slug": "tax-law",
@@ -224,7 +379,18 @@
                 "provider": "ahrefs",
                 "checked_at": "2026-11-26T17:17:35+00:00"
             },
-            "secondary_keywords": []
+            "secondary_keywords": [],
+            "photos": {
+                "hero": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_tax-law_hero_1798342148_a3eb98.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/lawyer/lawyer_svc_tax-law_how_it_works_1798342149_eba4ae.webp"
+                }
+            },
+            "photo": {
+                "default_image_path": "niche_default_images/lawyer/lawyer_svc_tax-law_hero_1798342148_a3eb98.webp"
+            }
         }
     ],
     "blocks_off": [],
@@ -324,7 +490,9 @@
         "Licensed to Practice Law",
         "Free Initial Consultation",
         "Personalized Legal Strategy",
-        "Real Client Reviews"
+        "Real Client Reviews",
+        "A Vetted Network of Local Attorneys",
+        "Fast Case Evaluations"
     ],
     "blog_topics": [],
     "match_keywords": [],
@@ -381,7 +549,7 @@
     ],
     "climate_chart_ids": [],
     "created_at": "2026-11-26T17:17:29+00:00",
-    "updated_at": "2026-12-23T18:43:15+00:00",
+    "updated_at": "2026-12-27T03:37:28+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 39999,
     "city_tier_large_min": 100000,
@@ -402,10 +570,13 @@
     "happy_path_service_blocks": [
         "cited_expert_guidance",
         "cost_factors",
-        "why_choose_us"
+        "why_choose_us",
+        "niche_data_table",
+        "service_gallery",
+        "how_it_works"
     ],
     "climate_chart_service_captions": [],
-    "niche_rev": 4,
+    "niche_rev": 8,
     "niche_research_topic_catalog": {
         "legal_aid_access": {
             "query": "lsc.gov legal aid access to justice guidance",
@@ -430,6 +601,10 @@
         "business_law_basics": {
             "query": "sba.gov business law legal requirements starting a business",
             "claim_hint": "What does a recognized authority (e.g. the SBA) say about the legal requirements of starting or running a business?"
+        },
+        "estate_planning_basics": {
+            "query": "estate planning wills trusts basics importance",
+            "claim_hint": "What is estate planning and why do wills/trusts matter for transferring assets at death?"
         }
     }
 }

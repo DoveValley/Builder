@@ -3,10 +3,10 @@
     "agency_id": "coastal-marketing",
     "niche_id": "lawyer",
     "domain": "demo-lawyer.q111.xyz",
-    "site_rev": 33,
+    "site_rev": 36,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-26T23:53:55+00:00",
+    "last_seen_at": "2026-12-27T03:00:50+00:00",
     "class_prefix": "lpc-lufkinlawyers",
     "radius_minutes": 30,
     "identity": {
@@ -27,7 +27,54 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "lufkin-tx": [
+            {
+                "id": "rev_29edaf233b97",
+                "text": "Personal injury case after a car accident that wasn't my fault. Handled the insurance company back and forth so I didn't have to deal with it during recovery.",
+                "author": "Marcus Thibodeaux-Reyes",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_050a7c947682",
+                "text": "DUI defense, first offense. Took time to explain every option instead of just pushing a plea deal.",
+                "author": "Selena Markovich",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_af5faf95342f",
+                "text": "Divorce that could have gotten messy over custody. Kept things civil and focused on what actually mattered for the kids.",
+                "author": "Ingrid Kowalczyk",
+                "rating": 5,
+                "source": "facebook"
+            },
+            {
+                "id": "rev_e4fcd6f7b182",
+                "text": "Business formation paperwork for a small LLC. Straightforward, answered my questions without charging for every five-minute email.",
+                "author": "Orlando Nakashima-Boyd",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "nacogdoches-tx": [
+            {
+                "id": "rev_18eec901a8f2",
+                "text": "Workers' comp claim after an injury on the job. Employer tried to downplay it, but having a lawyer involved changed how seriously it got taken.",
+                "author": "Bianca Rutherford-Nwosu",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_d0e04f77237b",
+                "text": "Bankruptcy filing after a rough couple years. No judgment, just a clear plan for what came next.",
+                "author": "Phineas Oyelaran",
+                "rating": 5,
+                "source": "google"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",
