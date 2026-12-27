@@ -2112,8 +2112,16 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // Editable blocks: strip [[fact_id]] tags, build the source line from the
     // cards actually cited.
     $body = pluscities_strip_fact_tags((string) ($content['body'] ?? ''));
+    $heading = (string) ($content['heading'] ?? '');
+    // A block whose content generation never succeeded (no fact to cite yet,
+    // e.g. pluscities_add_missing_block() leaving a placeholder row) has
+    // $content === [] — same "nothing to show" case service_gallery already
+    // guards above, missing here. Found live 2026-12-27: a real page showed
+    // an empty <h2></h2><p></p> maintenance section after the block was
+    // added ahead of its content ever being generated.
+    if ($heading === '' && $body === '') return '';
     $html = '<section class="lpc-' . htmlspecialchars($block_row['block_type']) . $altClass . '"><div class="lpc-band-inner">';
-    $html .= '<h2>' . htmlspecialchars((string) ($content['heading'] ?? '')) . '</h2>'
+    $html .= '<h2>' . htmlspecialchars($heading) . '</h2>'
         . '<p>' . htmlspecialchars($body) . '</p>'
         . pluscities_fact_source_line($factIds);
     return $html . '</div></section>';
