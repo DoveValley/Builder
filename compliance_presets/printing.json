@@ -1,0 +1,15 @@
+{
+    "label": "Commercial Printing",
+    "banned_phrases": [
+        "guaranteed same day turnaround",
+        "lowest price guaranteed",
+        "100% error-free",
+        "perfect color match every time",
+        "guaranteed satisfaction",
+        "no reprints ever"
+    ],
+    "validator_rule_toggles": {
+        "no_unverifiable_pricing": true
+    },
+    "preset_id": "printing"
+}

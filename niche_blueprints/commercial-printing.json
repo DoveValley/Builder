@@ -1,0 +1,257 @@
+{
+    "niche_id": "commercial-printing",
+    "family_id": "professional-services",
+    "label": "Commercial Printing",
+    "schema_subtype": "LocalBusiness",
+    "service_noun": "commercial printing services",
+    "local_angle": "Fast, accurate turnaround for businesses that need brochures, catalogs, direct mail, or publications printed right and delivered on schedule.",
+    "seasonal_calendar": "Direct mail and catalog volume typically rises ahead of major holiday retail seasons and at fiscal year-end business-reporting cycles; brochure and flyer demand is steadier year-round, driven by trade shows and ongoing marketing campaigns rather than a single season.",
+    "services": [
+        {
+            "slug": "commercial-printing",
+            "label": "Commercial Printing",
+            "primary_keyword": "commercial printing services",
+            "primary_keyword_data": {
+                "volume": "1900",
+                "kd": "5",
+                "cpc": "20.16",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:49:20+00:00"
+            },
+            "secondary_keywords": [
+                "commercial printer",
+                "commercial printing company",
+                "local print shop",
+                "printing company near me"
+            ],
+            "main": true,
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_commercial-printing_609f78.webp"
+            }
+        },
+        {
+            "slug": "brochure-printing",
+            "label": "Brochure Printing",
+            "primary_keyword": "brochure printing services",
+            "primary_keyword_data": {
+                "volume": "1000",
+                "kd": "22",
+                "cpc": "8.22",
+                "score": 3,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:50:01+00:00"
+            },
+            "secondary_keywords": [
+                "tri-fold brochure printing",
+                "brochure printing near me",
+                "marketing brochure printing"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_brochure-printing_00fe3a.webp"
+            }
+        },
+        {
+            "slug": "flyer-printing",
+            "label": "Flyer Printing",
+            "primary_keyword": "flyer printing",
+            "primary_keyword_data": {
+                "volume": "9900",
+                "kd": "15",
+                "cpc": "13.68",
+                "score": 6,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:50:15+00:00"
+            },
+            "secondary_keywords": [
+                "flyer printing near me",
+                "same day flyer printing",
+                "bulk flyer printing"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_flyer-printing_e193a4.webp"
+            }
+        },
+        {
+            "slug": "catalog-printing",
+            "label": "Catalog Printing",
+            "primary_keyword": "catalog printing",
+            "primary_keyword_data": {
+                "volume": "1000",
+                "kd": "0",
+                "cpc": "32.20",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:50:51+00:00"
+            },
+            "secondary_keywords": [
+                "catalog printing services",
+                "product catalog printing",
+                "catalog printing company"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_catalog-printing_18865b.webp"
+            }
+        },
+        {
+            "slug": "direct-mail-printing",
+            "label": "Direct Mail Printing",
+            "primary_keyword": "direct mail services",
+            "primary_keyword_data": {
+                "volume": "1300",
+                "kd": "22",
+                "cpc": "53.03",
+                "score": 5,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:51:42+00:00"
+            },
+            "secondary_keywords": [
+                "direct mail printing",
+                "direct mail printing services",
+                "direct mail marketing printing"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_direct-mail-printing_29def4.webp"
+            }
+        },
+        {
+            "slug": "magazine-printing",
+            "label": "Magazine & Publication Printing",
+            "primary_keyword": "magazine printing services",
+            "primary_keyword_data": {
+                "volume": "390",
+                "kd": "17",
+                "cpc": "10.14",
+                "score": 5,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:52:16+00:00"
+            },
+            "secondary_keywords": [
+                "magazine printer",
+                "publication printing",
+                "booklet printing"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_magazine-printing_29c5f1.webp"
+            }
+        },
+        {
+            "slug": "bindery-finishing",
+            "label": "Bindery & Finishing",
+            "primary_keyword": "bindery services",
+            "primary_keyword_data": {
+                "volume": "480",
+                "kd": "0",
+                "cpc": "2.33",
+                "score": 4,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T05:52:47+00:00"
+            },
+            "secondary_keywords": [
+                "print finishing services",
+                "saddle stitch binding",
+                "perfect binding services"
+            ],
+            "photo": {
+                "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_bindery-finishing_3e6476.webp"
+            }
+        }
+    ],
+    "blocks_off": [],
+    "service_blocks_off": [],
+    "happy_path_city_blocks": null,
+    "happy_path_service_blocks": [
+        "why_choose_us",
+        "cited_expert_guidance"
+    ],
+    "approved_sources_extra": [
+        "usps.com"
+    ],
+    "research_topics": [],
+    "niche_research_topic_catalog": {
+        "print_shop_safety_standards": {
+            "query": "OSHA printing industry safety",
+            "claim_hint": "What does a recognized federal authority (e.g. OSHA or the CDC) say about workplace safety standards or hazards in commercial printing/press operations?"
+        },
+        "direct_mail_regulations": {
+            "query": "usps bulk mail requirements",
+            "claim_hint": "What does the USPS (a federal authority) require or recommend for preparing and mailing direct mail or bulk mail?"
+        }
+    },
+    "custom_research_fields": [],
+    "niche_table": {
+        "title": "Typical Turnaround & Minimum Order by Print Type",
+        "columns": [
+            "Print Type",
+            "Typical Turnaround",
+            "Typical Minimum Order"
+        ],
+        "rows": [
+            [
+                "Flyers",
+                "1-3 business days for standard stock",
+                "Often as low as 25-50 pieces"
+            ],
+            [
+                "Brochures",
+                "3-5 business days, longer with folding or special finishing",
+                "Typically 100-250 pieces"
+            ],
+            [
+                "Catalogs",
+                "5-10 business days depending on page count",
+                "Usually 250+ pieces due to binding setup"
+            ],
+            [
+                "Direct Mail",
+                "5-7 business days plus mail-prep and list processing time",
+                "Varies by list size, often 500+ pieces for cost efficiency"
+            ],
+            [
+                "Magazines & Publications",
+                "7-14 business days depending on binding method",
+                "Usually several hundred copies due to press setup"
+            ],
+            [
+                "Bindery & Finishing Only",
+                "1-3 business days as an add-on to an existing job",
+                "No separate minimum -- tied to the print job itself"
+            ]
+        ],
+        "source_topic": null
+    },
+    "radius_minutes_override": null,
+    "compliance_preset_override": "printing",
+    "trust_bar_items": [
+        "Accurate Proofing on Every Job",
+        "In-House Bindery & Mailing",
+        "Offset & Digital Press Capability",
+        "Local, Responsive Service"
+    ],
+    "blog_topics": [],
+    "match_keywords": [],
+    "image_slots": [
+        {
+            "slot_id": "hero",
+            "label": "Hero",
+            "width": 1536,
+            "height": 1024,
+            "default_image_path": "niche_default_images/commercial-printing/commercial-printing_hero_524beb.webp"
+        }
+    ],
+    "safety_toolkit_items": [],
+    "climate_chart_ids": [],
+    "climate_chart_service_captions": [],
+    "wants_soil_snapshot": false,
+    "city_tier_small_max": null,
+    "city_tier_large_min": null,
+    "city_tier_small_services": [],
+    "city_tier_medium_services": [],
+    "niche_rev": 12,
+    "created_at": "2026-12-27T05:48:50+00:00",
+    "updated_at": "2026-12-27T06:18:53+00:00",
+    "cited_expert_guidance_default_topic": "print_shop_safety_standards",
+    "cited_expert_guidance_topics": {
+        "direct-mail-printing": "direct_mail_regulations"
+    }
+}

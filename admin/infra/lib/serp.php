@@ -279,12 +279,24 @@ const PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS = [
     'thisoldhouse.com', 'angi.com', 'homeadvisor.com', 'bobvila.com', 'familyhandyman.com',
 ];
 
+// Official federal domains that aren't under .gov for historical/structural reasons (USPS is an
+// independent federal establishment, not a cabinet agency, and has used usps.com as its real public
+// domain since before .gov conventions existed) — added 2026-12-27 researching commercial-printing's
+// direct-mail topic, where usps.com is the ONLY correct authority for bulk-mail/direct-mail
+// requirements and a bare .gov check would otherwise drop it to zero same as any random blog.
+const PLUSCITIES_OFFICIAL_NONGOV_DOMAINS = [
+    'usps.com',
+];
+
 function infra_serp_official_domain_score(string $domain, string $cityNameHint = ''): int
 {
     $d = strtolower($domain);
     $cityToken = strtolower(str_replace(' ', '', $cityNameHint));
     if ($cityToken !== '' && str_contains(str_replace('-', '', str_replace('.', '', $d)), $cityToken)) return 4;
     if (str_ends_with($d, '.gov')) return 3;
+    foreach (PLUSCITIES_OFFICIAL_NONGOV_DOMAINS as $pub) {
+        if ($d === $pub || str_ends_with($d, '.' . $pub)) return 3;
+    }
     if (str_ends_with($d, '.us')) return 2;
     if (preg_match('/city|county|township|municipal/', $d)) return 1;
     foreach (PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS as $pub) {
