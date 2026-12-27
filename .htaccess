@@ -12,6 +12,18 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
+# Long-lived caching for generated service photos. Every file here gets a
+# fresh content-unique name on generation (time()+hash, see
+# pluscities_generate_service_photo_file()) and is never overwritten in
+# place, so "cache forever" is safe — a changed photo is always a new URL,
+# never a stale one at an old URL. Added 2026-12-27 after PageSpeed flagged
+# these as only getting a ~4h cache lifetime.
+<IfModule mod_headers.c>
+    <LocationMatch "^/niche_default_images/">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </LocationMatch>
+</IfModule>
+
 # Optional: pretty URLs for landing pages.
 # With this enabled, a page with slug "about-us" is reachable at
 # /about-us in addition to /page.php?slug=about-us.

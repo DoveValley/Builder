@@ -47,7 +47,10 @@ const PLUSCITIES_SERVICE_PHOTO_STYLE_SUFFIX = ' Photorealistic, professional sto
     . '3:2 landscape composition.';
 const PLUSCITIES_SERVICE_PHOTO_DESKTOP_QUALITY = 82; // matches Pic Drop's own already-tuned desktop webp quality
 const PLUSCITIES_SERVICE_PHOTO_MOBILE_QUALITY = 80;  // matches Pic Drop's own already-tuned mobile webp quality
-const PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH = 768;   // real separate file, not the desktop file scaled by CSS
+const PLUSCITIES_SERVICE_PHOTO_MOBILE_WIDTH = 1080;  // real separate file, not the desktop file scaled by CSS
+// was 768 until 2026-12-27: on a high-DPR phone a 100vw hero needs
+// ~1050-1100 real px, so 768 made the srcset's density math reject the
+// mobile candidate and silently fall back to the full 1536w desktop file.
 
 /** The client's own real URL for a slot, if they've uploaded one — the
  *  top of the resolution order, checked first. Stored exactly as
