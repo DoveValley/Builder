@@ -296,6 +296,18 @@ function infra_serp_resolve_redirect(string $url, int $maxHops = 4): ?string
             $current = $r['headers']['location'];
             continue;
         }
+        // A 200 landing back on google.com itself is Google's own "you're
+        // leaving Google" interstitial, not the real destination — it shows
+        // up whenever Google's goto?url= wrapper doesn't issue a real 3xx
+        // (confirmed live 2026-12-27 researching Lowell/Prairie Grove, AR:
+        // several candidates "resolved" to 200 while the host was still
+        // google.com, and the caller then wasted an AI claim-extraction
+        // call on Google's own boilerplate instead of ever reaching the
+        // source). Treat this the same as a failed resolve.
+        if ($r['code'] === 200 && preg_match('~^https?://([^/]+)~i', $current, $m)
+            && preg_match('~(^|\.)google\.[a-z.]+$~i', $m[1])) {
+            return null;
+        }
         return $r['code'] === 200 ? $current : null;
     }
     return null; // exhausted hops without landing on a real page
