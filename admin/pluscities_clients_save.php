@@ -232,7 +232,12 @@ if ($action === 'create') {
         'requires_client_approval' => false,
         'status'      => 'active',
         'canceled_at' => null,
-        'services' => array_column($niche['services'] ?? [], 'slug'),
+        // The real services actually picked in the wizard's own "Pick
+        // services" step, not every service the niche happens to offer —
+        // this used to silently discard that answer and save "offers
+        // everything" regardless of what was checked, found 2026-12-27
+        // while wiring Business Info's own Services Offered editor.
+        'services' => $validServices,
         // The bulk job path seeds no city here at all — includes/pluscities_
         // bulk_pages_cli.php adds each real city to this list itself as it
         // successfully creates that city's first page, same shape, same
