@@ -3,10 +3,10 @@
     "agency_id": "coastal-marketing",
     "niche_id": "med-spa",
     "domain": "demo-lumina-medspa.q111.xyz",
-    "site_rev": 25,
+    "site_rev": 28,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-26T23:53:54+00:00",
+    "last_seen_at": "2026-12-27T03:00:04+00:00",
     "class_prefix": "lpc-luminamedspa",
     "radius_minutes": 30,
     "identity": {
@@ -27,7 +27,33 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "galveston-tx": [
+            {
+                "id": "rev_c007a08d15b0",
+                "text": "Microneedling package for post-acne texture. Three sessions in and my makeup sits noticeably smoother than before.",
+                "author": "Carmela Dubretsky",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_d283a135874d",
+                "text": "IV therapy after a rough week of travel. Simple, no-pressure visit, in and out in under an hour.",
+                "author": "Jerome Castellanos",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ],
+        "corpus-christi-tx": [
+            {
+                "id": "rev_935968ef1f2e",
+                "text": "Lip filler done conservatively exactly like I asked — appreciated that they didn't push for more volume than I wanted.",
+                "author": "Adriana Folquet",
+                "rating": 5,
+                "source": "google"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",

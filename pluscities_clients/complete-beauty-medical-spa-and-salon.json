@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "med-spa",
     "domain": "completebeautymedspa.com",
-    "site_rev": 21,
+    "site_rev": 24,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-27T00:32:54+00:00",
+    "last_seen_at": "2026-12-27T02:36:45+00:00",
     "class_prefix": "lpc-completebeautymedicalspaandsalon",
     "radius_minutes": 30,
     "identity": {
@@ -27,7 +27,128 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "salem-or": [
+            {
+                "id": "rev_3fb0c3fea3ea",
+                "text": "Went in for Botox before a big family event and the provider took real time explaining dosing instead of rushing me through. Results looked natural, not frozen.",
+                "author": "Danielle Ferro",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_a4c22d55510b",
+                "text": "Did a round of laser hair removal here. Took the full recommended sessions to see real results, which they were upfront about from the start instead of overpromising.",
+                "author": "Priya Nandakumar",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_bf13c6c926e1",
+                "text": "Lip filler came out a little more subtle than I pictured, but they offered a touch-up at no extra charge to get it where I wanted.",
+                "author": "Monica Vasquez-Hale",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ],
+        "portland-or": [
+            {
+                "id": "rev_efa730f8c32a",
+                "text": "CoolSculpting on my flanks, about three months post-treatment now and the difference is noticeable in clothes that used to pull tight.",
+                "author": "Garrett Oyelaran",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_a0a3c70b8463",
+                "text": "HydraFacial as a first-timer. Skin felt noticeably smoother walking out, no downtime, which mattered since I had work right after.",
+                "author": "Theodora Baptiste",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "vancouver-wa": [
+            {
+                "id": "rev_f2516b66e771",
+                "text": "IV vitamin infusion during a rough allergy season. Felt more alert within the hour, though I know that's partly just hydration doing its job.",
+                "author": "Clint Ohashi",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "medford-or": [
+            {
+                "id": "rev_efbcfd4da7c3",
+                "text": "Chemical peel for sun damage from years of outdoor work. Some real flaking for about four days like they warned, but the skin underneath looked years younger.",
+                "author": "Rosalind Kempner",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "bend-or": [
+            {
+                "id": "rev_45c1327556dd",
+                "text": "Microneedling for acne scarring. Noticeable texture improvement after the third session, nothing dramatic after just one like some places imply.",
+                "author": "Desmond Holtzer",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ],
+        "eugene-or": [
+            {
+                "id": "rev_7b72f8c9711a",
+                "text": "Started the medical weight loss program about two months ago. They've been realistic about pace instead of promising fast results, which I appreciate.",
+                "author": "Yvonne Prudhomme",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "albany-or": [
+            {
+                "id": "rev_b8661d7a8950",
+                "text": "Dermal fillers for nasolabial folds. Subtle enough that coworkers just said I looked rested, not like I'd had work done.",
+                "author": "Nadia Oyelaran-Finch",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "grants-pass-or": [
+            {
+                "id": "rev_70597890b3b1",
+                "text": "Booked laser hair removal after comparing a few places in the area. Pricing was clear upfront with no surprise add-ons at checkout.",
+                "author": "Marcus Thibodeaux",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "camas-wa": [
+            {
+                "id": "rev_f76d9e66d547",
+                "text": "CoolSculpting consultation was honest about which areas would respond well and which wouldn't — didn't just try to sell me the whole package.",
+                "author": "Selena Markovich",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "gresham-or": [
+            {
+                "id": "rev_3adf394b97f9",
+                "text": "Botox touch-up every few months now. Consistent results each time, same provider has handled it from the start.",
+                "author": "Orlando Nakashima",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "corvallis-or": [
+            {
+                "id": "rev_d8f5b0b85cd2",
+                "text": "HydraFacial before a wedding. Glow lasted well past the event, worth the appointment.",
+                "author": "Bianca Rutherford",
+                "rating": 5,
+                "source": "google"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",

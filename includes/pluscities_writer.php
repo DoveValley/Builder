@@ -742,6 +742,10 @@ function pluscities_write_niche_data_table_block(array $niche): array
  *   licensed/insured-only filter didn't catch; the same "Free ___" pattern
  *   also exists in 3 other niches' trust bars (insurance-agency, lawyer,
  *   med-spa), so this isn't specific to one niche's wording.
+ * - Broadened again same day for med-spa's own build-out: "FDA-Approved
+ *   Treatments" is the same class of claim (a specific provider's device/
+ *   treatment regulatory status, not something the referral site itself can
+ *   vouch for) but didn't match any existing keyword.
  * Every other item (niche-wide, not a claim about THIS business specifically
  * — "Rapid Emergency Response", "Locally Owned & Operated") is untouched;
  * $client === null (the two admin-preview callers that don't have one handy)
@@ -755,7 +759,7 @@ function pluscities_render_trust_bar(array $items, ?array $client = null): strin
         foreach (($client['reviews_by_city'] ?? []) as $cityReviews) {
             if (!empty($cityReviews)) { $hasReviews = true; break; }
         }
-        $referralUnsafe = ['licens', 'insur', 'warrant', 'guarant', 'engineer', 'certif', 'free '];
+        $referralUnsafe = ['licens', 'insur', 'warrant', 'guarant', 'engineer', 'certif', 'free ', 'fda'];
         $items = array_values(array_filter($items, function ($item) use ($isReferral, $hasReviews, $referralUnsafe) {
             $lower = strtolower($item);
             if ($isReferral) {

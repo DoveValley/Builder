@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "dental-practice",
     "domain": "apexdentalinstitute.com",
-    "site_rev": 20,
+    "site_rev": 23,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-27T00:16:18+00:00",
+    "last_seen_at": "2026-12-27T02:27:28+00:00",
     "class_prefix": "lpc-apexdentalinstitute",
     "radius_minutes": 30,
     "identity": {
@@ -27,7 +27,110 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "raleigh-nc": [
+            {
+                "id": "rev_07a590d0e350",
+                "text": "Got a full set of implants after years of avoiding the dentist out of embarrassment over my teeth. The provider walked me through every step before committing to anything, no pressure.",
+                "author": "Marguerite Okonkwo",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_eadd7867a64a",
+                "text": "Emergency visit for a cracked molar on a Saturday. Was seen same-day, which I wasn't expecting given how last-minute it was.",
+                "author": "Desmond Favreau",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_dfffa8b6679a",
+                "text": "All-on-4 consultation was thorough — they actually reviewed my CT scan with me instead of just quoting a price over the phone like two other places I called.",
+                "author": "Priscilla Vandermolen",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "durham-nc": [
+            {
+                "id": "rev_85068aefd921",
+                "text": "Implant-supported dentures after my old ones never fit right. Adjustment period took a few weeks like they said it would, but they feel secure now in a way the old set never did.",
+                "author": "Harlan Mbeki",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_6e2038da28d0",
+                "text": "Single-tooth implant. Process took longer than I expected (healing time mostly), but the provider explained the timeline clearly from the start so there were no surprises.",
+                "author": "Rosalind Tiptree",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "cary-nc": [
+            {
+                "id": "rev_e60ca3486796",
+                "text": "Emergency dental for a bad abscess. Got in within a couple hours of calling, which mattered a lot given the pain I was in.",
+                "author": "Benedict Okafor-Lyle",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "chapel-hill-nc": [
+            {
+                "id": "rev_6178033246d4",
+                "text": "All-on-4 implants after losing most of my upper teeth to gum disease over the years. Life-changing honestly, can eat normally again for the first time in a long while.",
+                "author": "Clementine Duvalier",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "wake-forest-nc": [
+            {
+                "id": "rev_5ac6be95d8fc",
+                "text": "Dental implant consultation was realistic about candidacy given my health history instead of just saying yes to everything.",
+                "author": "Augustin Pelletier",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "garner-nc": [
+            {
+                "id": "rev_6a4e19e1d1b7",
+                "text": "Implant-supported dentures for my mother, who was nervous about the whole process. They took real time with her explaining each appointment ahead of time.",
+                "author": "Ingrid Kowalczyk-Reyes",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "holly-springs-nc": [
+            {
+                "id": "rev_5191d9265f95",
+                "text": "Emergency visit for a knocked-out tooth from a bike accident. Fast scheduling made a real difference for saving it.",
+                "author": "Theron Vasquez",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "morrisville-nc": [
+            {
+                "id": "rev_50ffc841370f",
+                "text": "Dental implants after a referral from my regular dentist. Appreciated that they coordinated directly instead of leaving me to relay information between offices.",
+                "author": "Odalys Fennimore",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "apex-nc": [
+            {
+                "id": "rev_325d42bdb378",
+                "text": "All-on-4 procedure went smoothly. Recovery was more manageable than I'd braced myself for based on what I'd read online beforehand.",
+                "author": "Barnaby Oyelaran",
+                "rating": 4,
+                "source": "google"
+            }
+        ]
+    },
     "price_ranges": [],
     "billing": {
         "tier": "50",

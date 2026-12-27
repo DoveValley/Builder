@@ -23,6 +23,11 @@
             "main": true,
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_dental-implants_b01ff1.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_dental-implants_how_it_works_1798340944_4d5608.webp"
+                }
             }
         },
         {
@@ -38,6 +43,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_all-on-4-dental-implants_4cd6ae.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_all-on-4-dental-implants_how_it_works_1798340944_3175c9.webp"
+                }
             }
         },
         {
@@ -53,6 +63,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_implant-supported-dentures_ce1f8f.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_implant-supported-dentures_how_it_works_1798340945_d3f769.webp"
+                }
             }
         },
         {
@@ -68,6 +83,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_emergency-dental_91fcd0.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_emergency-dental_how_it_works_1798340945_0c9963.webp"
+                }
             }
         },
         {
@@ -87,6 +107,9 @@
             "photos": {
                 "hero": {
                     "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_hero_root-canal_57fe5c.webp"
+                },
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_root-canal_how_it_works_1798340945_7d5114.webp"
                 }
             }
         },
@@ -103,6 +126,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_wisdom-teeth-removal_899c5d.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_wisdom-teeth-removal_how_it_works_1798340945_ff036b.webp"
+                }
             }
         },
         {
@@ -118,6 +146,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_tooth-extraction_3829d0.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_tooth-extraction_how_it_works_1798340967_b8e308.webp"
+                }
             }
         },
         {
@@ -133,6 +166,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_bone-grafting_a7bff6.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_bone-grafting_how_it_works_1798340967_ef9886.webp"
+                }
             }
         },
         {
@@ -148,6 +186,11 @@
             ],
             "photo": {
                 "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_gum-disease-treatment_482ab2.webp"
+            },
+            "photos": {
+                "how_it_works": {
+                    "default_image_path": "niche_default_images/dental-practice/dental-practice_svc_gum-disease-treatment_how_it_works_1798340969_233b0d.webp"
+                }
             }
         }
     ],
@@ -196,7 +239,7 @@
     "blog_topics": [],
     "match_keywords": [],
     "niche_id": "dental-practice",
-    "updated_at": "2026-12-27T00:49:17+00:00",
+    "updated_at": "2026-12-27T03:09:30+00:00",
     "created_at": "2026-11-23T01:10:36+00:00",
     "image_slots": [
         {
@@ -214,7 +257,11 @@
     "happy_path_service_blocks": [
         "cited_expert_guidance",
         "cost_factors",
-        "why_choose_us"
+        "why_choose_us",
+        "niche_data_table",
+        "maintenance",
+        "service_gallery",
+        "how_it_works"
     ],
     "safety_toolkit_items": [
         {
@@ -265,7 +312,7 @@
     "city_tier_large_min": null,
     "city_tier_small_services": [],
     "city_tier_medium_services": [],
-    "niche_rev": 12,
+    "niche_rev": 16,
     "niche_research_topic_catalog": {
         "dental_implant_guidance": {
             "query": "ADA American Dental Association dental implant guidance recommendation",
@@ -274,6 +321,20 @@
         "oral_health_guidance": {
             "query": "CDC oral health care guidance recommendation",
             "claim_hint": "What does a recognized authority (e.g. the CDC) recommend regarding oral health and regular dental care?"
+        },
+        "cost_factors": {
+            "query": "dental implant cost factors pricing",
+            "claim_hint": "What factors typically affect pricing for dental implants or restorative dental procedures?"
+        },
+        "maintenance": {
+            "query": "post dental procedure aftercare guidance recovery",
+            "claim_hint": "What do recognized dental sources (e.g. ADA) recommend patients do after a dental procedure to protect healing and results?"
         }
+    },
+    "cited_expert_guidance_topics": {
+        "dental-implants": "dental_implant_guidance",
+        "all-on-4-dental-implants": "dental_implant_guidance",
+        "implant-supported-dentures": "dental_implant_guidance",
+        "bone-grafting": "dental_implant_guidance"
     }
 }

@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "med-spa",
     "domain": "premiermedspas.com",
-    "site_rev": 23,
+    "site_rev": 26,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-27T00:12:57+00:00",
+    "last_seen_at": "2026-12-27T02:18:23+00:00",
     "class_prefix": "lpc-premiermedspa",
     "radius_minutes": 30,
     "identity": {
@@ -27,7 +27,132 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "hallandale-beach-fl": [
+            {
+                "id": "rev_e221ec596bc1",
+                "text": "Botox before a work trip. Scheduling was easy and the provider was conservative with dosing on my first visit, which I preferred.",
+                "author": "Sven Halloran",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_f264e19aff46",
+                "text": "Chemical peel for melasma. Took a series of sessions, not an overnight fix, but they were clear about that going in.",
+                "author": "Lucia Verhoeven",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "boca-raton-fl": [
+            {
+                "id": "rev_3f9959471628",
+                "text": "CoolSculpting on the abdomen. Results took the full 8-12 weeks they mentioned, right on schedule.",
+                "author": "Reginald Ashby-Cole",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "aventura-fl": [
+            {
+                "id": "rev_5c7826786f7e",
+                "text": "Dermal fillers for cheek volume. Natural-looking result, several friends asked if I'd just been sleeping better.",
+                "author": "Priscilla Dumont",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "pompano-beach-fl": [
+            {
+                "id": "rev_c9baf47cfd68",
+                "text": "Laser hair removal, about halfway through my package now. Slower progress on coarser hair than I expected, but that tracks with what they told me upfront.",
+                "author": "Tomas Everhart",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "miami-beach-fl": [
+            {
+                "id": "rev_0b0eda0518c1",
+                "text": "HydraFacial monthly as regular maintenance now. Consistent results every time, easy to book around my schedule.",
+                "author": "Odalys Fitzwilliam",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "plantation-fl": [
+            {
+                "id": "rev_b9b82eb42a43",
+                "text": "Medical weight loss consult was thorough — real bloodwork and a real plan, not just a prescription handed over.",
+                "author": "Bartholomew Nkemelu",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "weston-fl": [
+            {
+                "id": "rev_173d34ecc221",
+                "text": "IV therapy for recovery after a half marathon. Noticeably less sore the next day, though that could partly be the electrolytes doing the work.",
+                "author": "Gisela Thorncroft",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "margate-fl": [
+            {
+                "id": "rev_53562f5117e6",
+                "text": "Microneedling for fine lines. Gradual improvement over a few sessions, exactly the pace they described.",
+                "author": "Dashiell Okonkwo-Reyes",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "hollywood-fl": [
+            {
+                "id": "rev_ff70eb369b95",
+                "text": "Lip fillers done subtly for my first time getting anything done. Appreciated that they talked me out of going bigger than I needed.",
+                "author": "Wanda Pietrangeli",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "miramar-fl": [
+            {
+                "id": "rev_5f9b61d839c4",
+                "text": "Botox for forehead lines. Second time back with this provider, consistent results both times.",
+                "author": "Elias Boudreaux",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "miami-lakes-fl": [
+            {
+                "id": "rev_b7b752d959cc",
+                "text": "Chemical peel for sun spots. Some redness the first two days exactly as described, then noticeably even tone after.",
+                "author": "Cassandra Villanueva-Marsh",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "boynton-beach-fl": [
+            {
+                "id": "rev_37e947b0cfe7",
+                "text": "CoolSculpting for a stubborn area that didn't respond to diet and exercise alone. Real, visible change by the three-month mark.",
+                "author": "Phineas Oyelaran",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "coconut-creek-fl": [
+            {
+                "id": "rev_be8b5bfa76c7",
+                "text": "IV vitamin drip before a big event week. Felt like a reasonable boost, nothing miraculous, which matches what they told me to expect.",
+                "author": "Araminta Delacroix",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",
