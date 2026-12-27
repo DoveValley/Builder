@@ -296,7 +296,10 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "
         . "1's [[fact_id]] tags. If none of list 1's facts genuinely fit what this section needs to say, "
         . "write it in plain general terms with no named source at all rather than naming one anyway — "
-        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag."
+        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag. "
+        . "When you do name an organization/standards body next to a tagged claim, it must be the one that "
+        . "claim's own text actually names (e.g. if the claim mentions \"ICC-ES\" or \"IICRC,\" say that — "
+        . "never substitute a different, more familiar-sounding authority the claim never mentions)."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         // The [[fact_id]] in this example is a FORMAT illustration, not literal
         // text to copy — confirmed in testing that with an empty fact list the
@@ -384,7 +387,10 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "
         . "1's [[fact_id]] tags. If none of list 1's facts genuinely fit what this section needs to say, "
         . "write it in plain general terms with no named source at all rather than naming one anyway — "
-        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag."
+        . "inventing an attribution in plain prose is just as much a fabrication as inventing a bracket tag. "
+        . "When you do name an organization/standards body next to a tagged claim, it must be the one that "
+        . "claim's own text actually names (e.g. if the claim mentions \"ICC-ES\" or \"IICRC,\" say that — "
+        . "never substitute a different, more familiar-sounding authority the claim never mentions)."
         . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
         . ($fact_cards
             ? "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"... [[an id copied from list 1]] ...\"}]}"
@@ -716,6 +722,16 @@ function pluscities_write_niche_data_table_block(array $niche): array
  * - A "reviews"-type claim with zero real reviews on file is an empty
  *   promise, not a fact — found live on the same client (zero rows in
  *   reviews_by_city across every city).
+ * - Broadened 2026-12-27 past just licensed/insured: a referral site also
+ *   can't promise a WARRANTY, a GUARANTEE, "engineer-backed" work, a
+ *   certification, or a FREE service visit (inspection/consultation/review)
+ *   — any commitment that depends on which independent provider actually
+ *   takes the lead, same root problem as licensed/insured. Found live on a
+ *   different referral client's trust bar ("Engineer-Backed Repairs",
+ *   "Transferable Warranty", "Free Foundation Inspection") that the original
+ *   licensed/insured-only filter didn't catch; the same "Free ___" pattern
+ *   also exists in 3 other niches' trust bars (insurance-agency, lawyer,
+ *   med-spa), so this isn't specific to one niche's wording.
  * Every other item (niche-wide, not a claim about THIS business specifically
  * — "Rapid Emergency Response", "Locally Owned & Operated") is untouched;
  * $client === null (the two admin-preview callers that don't have one handy)
@@ -729,9 +745,12 @@ function pluscities_render_trust_bar(array $items, ?array $client = null): strin
         foreach (($client['reviews_by_city'] ?? []) as $cityReviews) {
             if (!empty($cityReviews)) { $hasReviews = true; break; }
         }
-        $items = array_values(array_filter($items, function ($item) use ($isReferral, $hasReviews) {
+        $referralUnsafe = ['licens', 'insur', 'warrant', 'guarant', 'engineer', 'certif', 'free '];
+        $items = array_values(array_filter($items, function ($item) use ($isReferral, $hasReviews, $referralUnsafe) {
             $lower = strtolower($item);
-            if ($isReferral && (str_contains($lower, 'licens') || str_contains($lower, 'insur'))) return false;
+            if ($isReferral) {
+                foreach ($referralUnsafe as $kw) if (str_contains($lower, $kw)) return false;
+            }
             if (!$hasReviews && str_contains($lower, 'review')) return false;
             return true;
         }));
