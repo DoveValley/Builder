@@ -37,6 +37,7 @@ $TABS = [
     'niche_to_family'      => 'Niche to Family',
     'family_default_blocks' => 'Family to Default Blocks',
     'building_niche_blueprint' => 'Building a Niche Blueprint',
+    'niche_maintenance_review_response' => 'Niche Maintenance & Review Response',
     'niche_to_page_architecture' => 'Niche to Page Architecture',
     'research'             => 'Research',
     'plugin'               => 'Plug-in',
@@ -60,7 +61,7 @@ $TAB_ROWS = [
     ['label' => 'General Niche/Page Generation', 'tabs' => ['content_flow']],
     ['label' => 'Roadmap', 'section_title' => 'System', 'tabs' => ['roadmap']],
     ['label' => 'Reference Docs', 'tabs' => ['claude', 'use_cases', 'flow_diagrams', 'users']],
-    ['label' => 'Niche & Block Architecture', 'tabs' => ['family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_to_page_architecture']],
+    ['label' => 'Niche & Block Architecture', 'tabs' => ['family_niche_blocks', 'niche_to_family', 'family_default_blocks', 'building_niche_blueprint', 'niche_maintenance_review_response', 'niche_to_page_architecture']],
     ['label' => 'Platform Features', 'tabs' => ['research', 'plugin', 'service_area_page']],
     ['label' => 'Demo Sites', 'tabs' => ['demo_sites_proof', 'demo_sites_samples']],
     ['label' => 'Active Projects', 'tabs' => ['temp_foundation_items']],
@@ -2240,6 +2241,40 @@ function platform_info_content_flow_data(): array {
                     padding:24px 28px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
                     font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
                     max-height:none;color:#1C2B45;"><?= h($bnbText) ?></div>
+    <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($tab === 'niche_maintenance_review_response'):
+    $nmrPath = __DIR__ . '/../docs/pluscities-niche-maintenance-and-review-response.md';
+    $nmrText = is_file($nmrPath) ? file_get_contents($nmrPath) : null;
+    ?>
+    <h3 style="margin-top:0;color:#1e3a5f;">Niche Maintenance & Review Response</h3>
+    <p style="font-size:.88rem;line-height:1.7;">
+        The other half of the niche lifecycle, companion to the Building a Niche Blueprint tab —
+        that doc covers authoring a niche from scratch; this one covers what to do once it's already
+        built and has real clients. Two repeatable processes: bringing an existing niche's editorial
+        content up to the platform's reference standard (<code>septic-services</code>, diffed
+        directly against rather than a spec), and the step-by-step loop for responding to an
+        external SEO/content review — verify every claim yourself first, triage platform-wide bugs
+        from page-specific content before fixing anything, and push the result live. Also keeps a
+        running list of recurring bug classes found doing this across <code>septic-services</code>,
+        <code>water-damage-restoration</code>, and <code>foundation-repair</code> — citation
+        attribution mismatches, referral-model overclaiming (two separate code paths, not one),
+        phone-number reformatting, the <code>climate_data</code> dataset-vs-research-topic
+        distinction, mobile image sizing, and the SERP tooling's own gaps. Written 2026-12-27.
+    </p>
+    <?php if ($nmrText === null): ?>
+        <div class="lpc-empty"><h2>File not found</h2>
+            <p>Expected it at <code>docs/pluscities-niche-maintenance-and-review-response.md</code>.</p></div>
+    <?php else: ?>
+        <p style="font-size:.88rem;line-height:1.7;">
+            Source file: <code>docs/pluscities-niche-maintenance-and-review-response.md</code>, last
+            updated <?= h(date('Y-m-d H:i', filemtime($nmrPath))) ?>.
+        </p>
+        <div style="background:#fff;border:1px solid var(--pc-line, #e2e8f2);border-radius:14px;
+                    padding:24px 28px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+                    font-size:.82rem;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;
+                    max-height:none;color:#1C2B45;"><?= h($nmrText) ?></div>
     <?php endif; ?>
 <?php endif; ?>
 

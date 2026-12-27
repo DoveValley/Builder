@@ -15,6 +15,8 @@ Task-specific detail lives in `docs/` — read the relevant one when the task ca
 | A multisite master's Color Presets, or `ms_apply_theme_preset()` | `docs/color-presets.md` |
 | Pic Drop (per-domain/per-template image management), or `includes/picdrop.php` | `docs/pic-drop-image-management.md` |
 | Understanding PlusCities (the current multi-tenant local-SEO platform) as-built: data model, lifecycle, roles, gaps | `docs/pluscities-system-reference.md` |
+| Creating a new PlusCities niche: blueprint fields, inheritance from its family, keyword/image/chart steps, the Build Checklist | `docs/pluscities-building-a-niche-blueprint.md` |
+| Bringing an already-built PlusCities niche up to the reference standard, or responding to a pasted SEO/content review of a live page | `docs/pluscities-niche-maintenance-and-review-response.md` |
 | **Historical reference only** — the OLD LPC onboarding wizard this doc describes was deleted 2026-11-23 (LPC Stage 3); nothing in it is runnable anymore | `docs/landing-page-clients-onboarding.md` |
 | Deciding whether something belongs in the OLD LPC system, the Site Factory, or both — shared `fleet.db`/API-key risk (most of LPC's own code is now deleted, but this risk analysis still applies to what's left/shared) | `docs/lpc-vs-site-factory-boundary.md` |
 | **Historical reference only** — the City Service Page tab and `pluscities_lpc_bridge.php` this doc describes were deleted 2026-11-23 (LPC Stage 3) | `docs/city-service-page-block-matrix.md` |
