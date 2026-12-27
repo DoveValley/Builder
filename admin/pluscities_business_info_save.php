@@ -57,6 +57,15 @@ $client['banned_phrases'] = pluscities_split_csv_field((string) ($_POST['banned_
 // line" convention below.
 $client['price_ranges'] = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['price_ranges_lines'] ?? ''))), fn($v) => $v !== ''));
 
+// Services Offered — which of the niche's services this specific business
+// really does, independent of which pages happen to exist today. Filtered
+// against the niche's real service list so a stray/old slug (a service
+// since removed from the niche) can't linger here forever.
+$niche = pluscities_niche_load($client['niche_id'] ?? '');
+$validServiceSlugs = array_column($niche['services'] ?? [], 'slug');
+$postedServices = array_map('strval', (array) ($_POST['services'] ?? []));
+$client['services'] = array_values(array_intersect($postedServices, $validServiceSlugs));
+
 // Reviews moved to their own tab/save handler, 2026-12-22 — see
 // admin/pluscities_reviews.php / admin/pluscities_reviews_save.php.
 

@@ -123,6 +123,14 @@ lpc_admin_open('pluscities_clients', 'Add Page');
         'smallServices' => $niche['city_tier_small_services'] ?? [],
         'mediumServices' => $niche['city_tier_medium_services'] ?? [],
     ]) ?>;
+    // Services Offered (admin/pluscities_business_info.php) — a second,
+    // independent filter on top of the city-tier default above: this
+    // specific client's real offerings, same list regardless of city size.
+    // Empty means "never configured yet" (every existing client defaults to
+    // offering everything, see admin/pluscities_clients_save.php) — treated
+    // as "no filter" rather than "offers nothing," so this never silently
+    // hides every checkbox for a client nobody's curated this for yet.
+    var pcClientServices = <?= json_encode($client['services'] ?? []) ?>;
     // Single source of truth for both "what's checked by default" and "why,
     // in plain words" — the grid label and the actual default-service logic
     // below must never describe two different reasons for the same city.
@@ -135,9 +143,15 @@ lpc_admin_open('pluscities_clients', 'Add Page');
     }
     function pcCityTierDefaultServices(population, allSlugs) {
         var info = pcCityTierInfo(population);
-        if (!info || info.tier === 'Large') return allSlugs;
-        var picked = info.tier === 'Small' ? pcCityTiers.smallServices : pcCityTiers.mediumServices;
-        return allSlugs.filter(function(s) { return picked.indexOf(s) !== -1; });
+        var tierPicked = (!info || info.tier === 'Large') ? allSlugs
+            : allSlugs.filter(function(s) {
+                var picked = info.tier === 'Small' ? pcCityTiers.smallServices : pcCityTiers.mediumServices;
+                return picked.indexOf(s) !== -1;
+            });
+        // Second filter: this client's real offered services, same for every
+        // city regardless of tier. Empty list = not configured yet = no filter.
+        if (!pcClientServices.length) return tierPicked;
+        return tierPicked.filter(function(s) { return pcClientServices.indexOf(s) !== -1; });
     }
     </script>
 

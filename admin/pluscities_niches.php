@@ -661,6 +661,27 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
             fields blank to turn this off entirely for this niche — every city then starts fully checked,
             today's behavior, unchanged.
         </p>
+        <?php
+            $pcTotalSvcCount  = count($editingNiche['services'] ?? []);
+            $pcSmallMax       = $editingNiche['city_tier_small_max'] ?? null;
+            $pcLargeMin       = $editingNiche['city_tier_large_min'] ?? null;
+            $pcTieringIsOn    = ($pcSmallMax !== null || $pcLargeMin !== null);
+            $pcSmallCount     = count($editingNiche['city_tier_small_services'] ?? []);
+            $pcMediumCount    = count($editingNiche['city_tier_medium_services'] ?? []);
+        ?>
+        <div style="font-size:.82rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;margin:0 0 12px;">
+            <?php if (!$pcTieringIsOn): ?>
+                <strong>Tiering is OFF for this niche</strong> — every city, any population, starts with
+                all <?= $pcTotalSvcCount ?> of <?= $pcTotalSvcCount ?> service pages pre-checked.
+            <?php else: ?>
+                <strong>Large</strong> (population ≥ <?= number_format((int) $pcLargeMin) ?>, or no cutoff set):
+                all <?= $pcTotalSvcCount ?> of <?= $pcTotalSvcCount ?> pages &nbsp;·&nbsp;
+                <strong>Medium</strong> (between the two cutoffs):
+                <?= $pcMediumCount ?> of <?= $pcTotalSvcCount ?> pages &nbsp;·&nbsp;
+                <strong>Small</strong> (population ≤ <?= number_format((int) $pcSmallMax) ?>, or no population on file):
+                <?= $pcSmallCount ?> of <?= $pcTotalSvcCount ?> page<?= $pcSmallCount === 1 ? '' : 's' ?>
+            <?php endif; ?>
+        </div>
         <form method="post" action="pluscities_niches_save.php">
             <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
             <input type="hidden" name="action" value="save_city_tiers">

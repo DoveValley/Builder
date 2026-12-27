@@ -88,6 +88,8 @@ lpc_admin_open('pluscities_clients', 'Business Info');
     pluscities_client_subtabs($clientId, 'business_info');
     $hub = $client['identity']['hubs'][0] ?? ['address' => '', 'phone' => ''];
     $hours = $client['hours'] ?? ['mon_fri' => '', 'sat' => '', 'sun' => ''];
+    $niche = pluscities_niche_load($client['niche_id'] ?? '') ?? ['services' => []];
+    $clientServices = $client['services'] ?? [];
 ?>
 <p style="font-size:.84rem;color:var(--pc-muted,#52607a);margin:0 0 14px;">
     Real facts the AI writer is allowed to state directly and the validator checks content against —
@@ -192,6 +194,35 @@ lpc_admin_open('pluscities_clients', 'Business Info');
         </div>
     </div>
 </div>
+
+<div class="pc-card">
+    <h3 style="margin-top:0;">Services Offered</h3>
+    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:0 0 8px;">
+        Which of this niche's services does this specific business actually offer? This is separate
+        from city-size tiers and from which pages already exist — it drives the "other services" links
+        shown on every page (so a page never links to a treatment this client doesn't really do), and
+        it's used as a second filter (alongside city population) for what gets pre-checked by default
+        on the Add Page screen's city &times; service grid. Nothing here deletes an existing page or
+        blocks creating one by hand — it only changes defaults and cross-links.
+    </p>
+    <div class="pc-form-row">
+        <label style="display:block;padding:3px 0 6px;font-size:.84rem;font-weight:600;border-bottom:1px solid #f1f5f9;margin-bottom:4px;flex-basis:100%;">
+            <input type="checkbox" id="pc-biz-service-select-all"> Select all
+        </label>
+        <?php foreach ($niche['services'] ?? [] as $svc): ?>
+            <label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.84rem;flex-basis:33%;min-width:220px;">
+                <input type="checkbox" class="pc-biz-service-cb" name="services[]" value="<?= h($svc['slug']) ?>"
+                    <?= in_array($svc['slug'], $clientServices, true) ? 'checked' : '' ?>>
+                <?= h($svc['label'] ?? $svc['slug']) ?>
+            </label>
+        <?php endforeach; ?>
+    </div>
+</div>
+<script>
+document.getElementById('pc-biz-service-select-all').addEventListener('change', function() {
+    document.querySelectorAll('.pc-biz-service-cb').forEach(function(cb) { cb.checked = document.getElementById('pc-biz-service-select-all').checked; });
+});
+</script>
 
 <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:-6px 0 14px;">
     Reviews moved to their own <a href="pluscities_reviews.php?client_id=<?= h($clientId) ?>">Reviews</a> tab, 2026-12-22 —
