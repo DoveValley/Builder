@@ -2040,10 +2040,17 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // Process's own real-job photo, resolved the exact same way (client
     // override > niche default), just a different slot id under the hood.
     if ($block_row['block_type'] === 'how_it_works' && !empty($content['items'])) {
+        // Heading sits OUTSIDE the float wrapper (unlike Process, which
+        // deliberately wraps its heading into the float too) — Scott's ask,
+        // 2026-12-27: heading always full-width on its own line first, THEN
+        // the photo+text unit below it. Desktop: photo floats right, text
+        // starts beside it and wraps under once it runs past the photo's
+        // height. Mobile: photo sits right after the heading (still first
+        // in the wrapper, just no longer first on the whole section), then
+        // text stacked below.
         $photoHtml = pluscities_render_block_photo_html($client, $niche, 'how_it_works', $service_key, 'lpc-process-float');
-        $html = '<section class="lpc-how-it-works' . $altClass . '"><div class="lpc-band-inner"><div class="lpc-process-photo-wrap">';
+        $html = '<section class="lpc-how-it-works' . $altClass . '"><div class="lpc-band-inner"><h2>How It Works</h2><div class="lpc-process-photo-wrap">';
         $html .= $photoHtml;
-        $html .= '<h2>How It Works</h2>';
         foreach ($content['items'] as $item) {
             $itemBody = pluscities_strip_fact_tags((string) ($item['body'] ?? ''));
             $html .= '<div><h3 class="lpc-item-heading">' . htmlspecialchars((string) ($item['heading'] ?? '')) . '</h3>'
