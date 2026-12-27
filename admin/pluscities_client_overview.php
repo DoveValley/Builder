@@ -229,6 +229,15 @@ $health = pluscities_client_health_summary($clientId);
         <button type="button" class="btn-sm-outline" id="pc-api-key-btn">API Key</button>
         <a href="pluscities_plugin_download.php?agency_id=<?= h($client['agency_id'] ?? '') ?>" id="pc-download-plugin-link" download style="display:none;"></a>
         <?php if ($canManage): ?>
+        <span style="display:inline-flex;align-items:center;gap:0;">
+        <form method="post" action="pluscities_clients_save.php" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+            <input type="hidden" name="action" value="push_live">
+            <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+            <button type="submit" class="btn-sm-outline">Push Live</button>
+        </form>
+        <span title="Advances this client's site_rev by one, with no other change — the WordPress plugin on their site checks this on its next request and refetches anything that changed. Most edits (SEO, reviews, business info, etc.) already do this for you automatically; use this button after a block Regenerate, a Backfill, or a platform-wide code change, none of which bump it on their own." style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#64748b;color:#fff;font-size:.68rem;font-weight:700;font-style:italic;font-family:Georgia,serif;cursor:help;margin-left:4px;">i</span>
+        </span>
         <form method="post" action="impersonate.php" style="margin:0;">
             <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
             <input type="hidden" name="action" value="start">

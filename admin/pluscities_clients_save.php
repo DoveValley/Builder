@@ -351,6 +351,24 @@ if ($action === 'restore_client') {
     exit;
 }
 
+if ($action === 'push_live') {
+    // Added 2026-12-27 after repeatedly needing to force a client's
+    // WordPress plugin to refetch when nothing about the EDIT itself
+    // happened to bump site_rev — a plain block Regenerate, a Backfill,
+    // or a platform-wide code/CSS change all leave content correct in
+    // PlusCities' own database but invisible on the live site until
+    // something bumps site_rev, since the plugin only ever checks that
+    // counter, never the content itself. No side effects beyond the bump.
+    $clientId = trim((string) ($_POST['client_id'] ?? ''));
+    $client = pc_require_agency_admin_client($clientId);
+    $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
+    pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
+    pluscities_log_event($actor, 'push_live', 'client:' . $clientId, 'site_rev -> ' . $client['site_rev']);
+    header('Location: pluscities_client_overview.php?client_id=' . urlencode($clientId)
+        . '&msg=' . urlencode('success:Pushed live — the plugin will pick it up on its next check-in'));
+    exit;
+}
+
 if ($action === 'toggle_client_approval') {
     // Agency Admin territory, not Agency Editor — this is a trust-level
     // decision about how much the client is involved, same spirit as other
