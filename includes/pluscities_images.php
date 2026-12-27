@@ -355,15 +355,21 @@ function pluscities_service_photo_srcset(string $relPath): array
  *
  * @return array{ok:bool,msg:string,path:string}
  */
-function pluscities_ensure_service_photo(string $niche_id, string $service_slug, string $block_type, string $scene_prompt): array
+/**
+ * The generate+save-file half of pluscities_ensure_service_photo() below,
+ * pulled out on its own 2026-12-27 for pluscities_service_photo_cli.php's
+ * parallel workers — this part is safe to run concurrently (every call
+ * writes its own uniquely-named file, nothing shared to collide on). What
+ * ISN'T safe to run concurrently is the OTHER half (updating the niche
+ * blueprint's services[] array and saving the whole niche file back) — that
+ * does a full read-modify-write of one shared JSON file, so N workers each
+ * doing their own load-modify-save would silently lose all but the last
+ * writer's update. Callers that generate many photos at once should call
+ * THIS function in parallel, then apply every resulting path to the niche
+ * in ONE serial pass (see pluscities_generate_service_photos_concurrently()).
+ */
+function pluscities_generate_service_photo_file(string $niche_id, string $service_slug, string $block_type, string $scene_prompt): array
 {
-    $niche = pluscities_niche_load($niche_id);
-    if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'path' => ''];
-
-    $found = false;
-    foreach ($niche['services'] as $svc) if (($svc['slug'] ?? '') === $service_slug) { $found = true; break; }
-    if (!$found) return ['ok' => false, 'msg' => 'Service not found in this niche.', 'path' => ''];
-
     $result = openai_images_generate($scene_prompt . PLUSCITIES_SERVICE_PHOTO_STYLE_SUFFIX, [
         'size' => PLUSCITIES_SERVICE_PHOTO_GEN_SIZE, 'quality' => PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY,
     ]);
@@ -384,7 +390,22 @@ function pluscities_ensure_service_photo(string $niche_id, string $service_slug,
 
     pluscities_write_mobile_photo_variant($absPath);
 
-    $relPath = "niche_default_images/$niche_id/$fname";
+    return ['ok' => true, 'msg' => '', 'path' => "niche_default_images/$niche_id/$fname"];
+}
+
+function pluscities_ensure_service_photo(string $niche_id, string $service_slug, string $block_type, string $scene_prompt): array
+{
+    $niche = pluscities_niche_load($niche_id);
+    if (!$niche) return ['ok' => false, 'msg' => 'Niche not found.', 'path' => ''];
+
+    $found = false;
+    foreach ($niche['services'] as $svc) if (($svc['slug'] ?? '') === $service_slug) { $found = true; break; }
+    if (!$found) return ['ok' => false, 'msg' => 'Service not found in this niche.', 'path' => ''];
+
+    $result = pluscities_generate_service_photo_file($niche_id, $service_slug, $block_type, $scene_prompt);
+    if (!$result['ok']) return $result;
+    $relPath = $result['path'];
+
     foreach ($niche['services'] as &$svc) {
         if ($svc['slug'] === $service_slug) {
             $svc['photos'][$block_type]['default_image_path'] = $relPath;
@@ -395,4 +416,94 @@ function pluscities_ensure_service_photo(string $niche_id, string $service_slug,
     unset($svc);
     pluscities_niche_save($niche_id, $niche);
     return ['ok' => true, 'msg' => '', 'path' => $relPath];
+}
+
+/**
+ * Generates several service photos/diagrams at once, up to $concurrency real
+ * OS processes in parallel, instead of one after another — added 2026-12-27
+ * after a 10-image foundation-repair diagram batch took several minutes
+ * run sequentially. Same "workers compute, parent writes" split proven for
+ * block regeneration and research: each worker only generates+saves its own
+ * image file (nothing shared, zero collision risk there), and this function
+ * applies every resulting path to the niche blueprint in ONE load-modify-
+ * save at the end — doing that part per-worker would risk N concurrent
+ * read-modify-writes to the same niche JSON file silently losing all but
+ * the last one's update.
+ *
+ * $jobs: array of ['service_slug' => string, 'block_type' => string, 'prompt' => string]
+ * @return array<string, array{ok:bool,msg:string,path:string}> keyed by "service_slug:block_type"
+ */
+function pluscities_generate_service_photos_concurrently(string $niche_id, array $jobs, int $concurrency = 5): array
+{
+    $results = [];
+    $queue = array_values($jobs);
+    $running = [];
+    $script = __DIR__ . '/pluscities_service_photo_cli.php';
+
+    $launch = function (array $job) use (&$running, $script, $niche_id) {
+        $cmd = [PHP_BINARY, $script, $niche_id, $job['service_slug'], $job['block_type'], base64_encode($job['prompt'])];
+        $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($proc)) {
+            $running[] = ['job' => $job, 'proc' => null, 'pipes' => null, 'buf' => '', 'dead' => true];
+            return;
+        }
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $running[] = ['job' => $job, 'proc' => $proc, 'pipes' => $pipes, 'buf' => '', 'dead' => false];
+    };
+
+    while (count($running) < $concurrency && $queue) $launch(array_shift($queue));
+
+    while ($running) {
+        foreach ($running as $k => &$r) {
+            $key = $r['job']['service_slug'] . ':' . $r['job']['block_type'];
+            if ($r['dead']) {
+                $results[$key] = ['ok' => false, 'msg' => 'Could not spawn worker process.', 'path' => ''];
+                unset($running[$k]);
+                if ($queue) $launch(array_shift($queue));
+                continue;
+            }
+            do { $e = @fread($r['pipes'][2], 8192); } while ($e !== false && $e !== '');
+            $chunk = @fread($r['pipes'][1], 8192);
+            if ($chunk !== false && $chunk !== '') $r['buf'] .= $chunk;
+            $status = proc_get_status($r['proc']);
+            if (!$status['running']) {
+                $chunk = @fread($r['pipes'][1], 8192);
+                if ($chunk !== false) $r['buf'] .= $chunk;
+                fclose($r['pipes'][1]); fclose($r['pipes'][2]);
+                proc_close($r['proc']);
+                $parsed = json_decode(trim($r['buf']), true);
+                $results[$key] = is_array($parsed)
+                    ? ['ok' => (bool) ($parsed['ok'] ?? false), 'msg' => (string) ($parsed['msg'] ?? ''), 'path' => (string) ($parsed['path'] ?? '')]
+                    : ['ok' => false, 'msg' => 'Worker produced no usable output.', 'path' => ''];
+                unset($running[$k]);
+                if ($queue) $launch(array_shift($queue));
+            }
+        }
+        usleep(50000);
+    }
+
+    // One serial load-modify-save applying every successful result — see
+    // this function's own doc comment for why this can't happen per-worker.
+    $niche = pluscities_niche_load($niche_id);
+    if ($niche) {
+        $changed = false;
+        foreach ($jobs as $job) {
+            $key = $job['service_slug'] . ':' . $job['block_type'];
+            $r = $results[$key] ?? null;
+            if (!$r || !$r['ok']) continue;
+            foreach ($niche['services'] as &$svc) {
+                if ($svc['slug'] === $job['service_slug']) {
+                    $svc['photos'][$job['block_type']]['default_image_path'] = $r['path'];
+                    if ($job['block_type'] === 'hero') $svc['photo']['default_image_path'] = $r['path'];
+                    $changed = true;
+                    break;
+                }
+            }
+            unset($svc);
+        }
+        if ($changed) pluscities_niche_save($niche_id, $niche);
+    }
+
+    return $results;
 }
