@@ -12,7 +12,14 @@
             "slug": "dental-implants",
             "label": "Dental Implants",
             "primary_keyword": "dental implants",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "165000",
+                "kd": "80",
+                "cpc": "31.27",
+                "score": 1,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:46+00:00"
+            },
             "secondary_keywords": [
                 "dental implant dentist",
                 "affordable dental implants",
@@ -34,7 +41,14 @@
             "slug": "all-on-4-dental-implants",
             "label": "All-on-4 Dental Implants",
             "primary_keyword": "all on 4 dental implants",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "18100",
+                "kd": "0",
+                "cpc": "29.83",
+                "score": 10,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:47+00:00"
+            },
             "secondary_keywords": [
                 "all on 4 dentures",
                 "full mouth dental implants",
@@ -54,7 +68,14 @@
             "slug": "implant-supported-dentures",
             "label": "Implant-Supported Dentures",
             "primary_keyword": "implant supported dentures",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "8100",
+                "kd": "0",
+                "cpc": "14.68",
+                "score": 8,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:48+00:00"
+            },
             "secondary_keywords": [
                 "snap-in dentures",
                 "implant dentures",
@@ -74,7 +95,14 @@
             "slug": "emergency-dental",
             "label": "Emergency Dental Care",
             "primary_keyword": "emergency dentist",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "165000",
+                "kd": "0",
+                "cpc": "18.99",
+                "score": 9,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:51+00:00"
+            },
             "secondary_keywords": [
                 "emergency tooth extraction",
                 "same day emergency dentist",
@@ -94,7 +122,14 @@
             "slug": "root-canal",
             "label": "Root Canal",
             "primary_keyword": "root canal",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "201000",
+                "kd": "39",
+                "cpc": "9.70",
+                "score": 1,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:55+00:00"
+            },
             "secondary_keywords": [
                 "root canal cost",
                 "root canal treatment",
@@ -117,7 +152,14 @@
             "slug": "wisdom-teeth-removal",
             "label": "Wisdom Teeth Removal",
             "primary_keyword": "wisdom teeth removal",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "135000",
+                "kd": "20",
+                "cpc": "16.77",
+                "score": 5,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:56+00:00"
+            },
             "secondary_keywords": [
                 "wisdom teeth removal cost",
                 "wisdom tooth extraction",
@@ -137,7 +179,14 @@
             "slug": "tooth-extraction",
             "label": "Tooth Extraction",
             "primary_keyword": "tooth extraction",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "60500",
+                "kd": "21",
+                "cpc": "16.25",
+                "score": 5,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:56+00:00"
+            },
             "secondary_keywords": [
                 "tooth extraction cost",
                 "tooth extraction near me",
@@ -157,7 +206,14 @@
             "slug": "bone-grafting",
             "label": "Bone Grafting",
             "primary_keyword": "bone grafting",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "22200",
+                "kd": "34",
+                "cpc": "8.65",
+                "score": 1,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:57+00:00"
+            },
             "secondary_keywords": [
                 "sinus lift",
                 "bone graft for dental implants",
@@ -177,7 +233,14 @@
             "slug": "gum-disease-treatment",
             "label": "Gum Disease Treatment",
             "primary_keyword": "gum disease treatment",
-            "primary_keyword_data": null,
+            "primary_keyword_data": {
+                "volume": "40500",
+                "kd": "64",
+                "cpc": "2.94",
+                "score": 1,
+                "provider": "dataforseo",
+                "checked_at": "2026-12-27T19:54:58+00:00"
+            },
             "secondary_keywords": [
                 "periodontal therapy",
                 "gum grafting",
@@ -239,7 +302,7 @@
     "blog_topics": [],
     "match_keywords": [],
     "niche_id": "dental-practice",
-    "updated_at": "2026-12-27T03:09:30+00:00",
+    "updated_at": "2026-12-27T19:54:58+00:00",
     "created_at": "2026-11-23T01:10:36+00:00",
     "image_slots": [
         {
@@ -312,7 +375,7 @@
     "city_tier_large_min": null,
     "city_tier_small_services": [],
     "city_tier_medium_services": [],
-    "niche_rev": 16,
+    "niche_rev": 25,
     "niche_research_topic_catalog": {
         "dental_implant_guidance": {
             "query": "ADA American Dental Association dental implant guidance recommendation",

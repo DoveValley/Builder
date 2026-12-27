@@ -41,7 +41,7 @@ require_once __DIR__ . '/openai_images.php';
  * about a specific niche should ever override them — that's the point.
  */
 const PLUSCITIES_SERVICE_PHOTO_GEN_SIZE = '1536x1024'; // 3:2, OpenAI's own landscape option closest to this ratio
-const PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY = 'medium';
+const PLUSCITIES_SERVICE_PHOTO_GEN_QUALITY = 'low';
 const PLUSCITIES_SERVICE_PHOTO_STYLE_SUFFIX = ' Photorealistic, professional stock photography style, natural '
     . 'daylight, clean and trustworthy presentation, no visible text, logos, or writing anywhere in the image, '
     . '3:2 landscape composition.';
