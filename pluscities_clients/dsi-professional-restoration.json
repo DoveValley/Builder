@@ -3,7 +3,7 @@
     "agency_id": "scotts-agency",
     "niche_id": "water-damage-restoration",
     "domain": "dsiprofessionalrestoration.com",
-    "site_rev": 54,
+    "site_rev": 55,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
     "last_seen_at": "2026-12-26T23:55:11+00:00",
@@ -27,7 +27,195 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "colorado-springs-co": [
+            {
+                "id": "rev_c0bcdb58eb12",
+                "text": "Pipe burst in our basement at 2am and they had someone out by 9. Walked us through the whole drying process and worked directly with our insurance adjuster.",
+                "author": "Dana K.",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_0a6cec3d4c09",
+                "text": "Had a sewage backup that was honestly disgusting. The crew that came out didn't act bothered by it at all, just got to work. House smells normal again within a few days.",
+                "author": "Marcus T.",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_649669c1486c",
+                "text": "We had a small kitchen fire and the smoke smell was everywhere. They explained the ozone treatment before doing it, which I appreciated since I'd never heard of it.",
+                "author": "Priya N.",
+                "rating": 5,
+                "source": "facebook"
+            },
+            {
+                "id": "rev_c56b01010eb6",
+                "text": "Found mold behind our water heater during a home inspection. The provider they sent out was straightforward about what actually needed remediation vs. what was just surface mildew we could handle ourselves.",
+                "author": "Owen Baxter",
+                "rating": 4,
+                "source": "google"
+            },
+            {
+                "id": "rev_e8c85f6d6c60",
+                "text": "Called at the start of a snowmelt flood in our crawl space. Response was fast but it did take about a week start to finish given how much moisture had gotten into the insulation.",
+                "author": "Celeste Vargas",
+                "rating": 4,
+                "source": "other"
+            }
+        ],
+        "florence-co": [
+            {
+                "id": "rev_3d3c74644805",
+                "text": "Toilet overflowed onto our hardwood floors and we panicked. Got connected with someone same-day who pulled up the affected boards before they could warp further.",
+                "author": "Hank Dormer",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_09d0ba1b9382",
+                "text": "Storm damage took out part of our roof and the ceiling below it. They coordinated the tarping and the water extraction so we didn't have to juggle two different companies.",
+                "author": "Louise Pemberton",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "castle-rock-co": [
+            {
+                "id": "rev_cdd338f90a95",
+                "text": "Washing machine hose failed while we were on vacation. Came home to a flooded laundry room and hallway. They got the water out and dehumidifiers running before any real warping set in.",
+                "author": "Theo Grancourt",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_4754719b79b2",
+                "text": "Basement waterproofing after we kept getting seepage every spring. It's been a wet season since and so far, dry.",
+                "author": "Nadia Sorrelle",
+                "rating": 5,
+                "source": "other"
+            }
+        ],
+        "centennial-co": [
+            {
+                "id": "rev_1eec8b61afe2",
+                "text": "A pipe froze and split during that cold snap in January. Technician was upfront that part of the drywall would need to come out, which turned out to be right once they opened it up.",
+                "author": "Reginald Oakes",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_d5452a742bc1",
+                "text": "Crawl space encapsulation job. Took longer than the original estimate but they explained it was because they found more moisture damage than expected once they got under there.",
+                "author": "Bianca Hollowell",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "aurora-co": [
+            {
+                "id": "rev_90bc56d5b18f",
+                "text": "Sump pump failed during a heavy rain and our finished basement took on about two inches of water. Extraction and drying were handled within the same week.",
+                "author": "Dmitri Val",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_a631d2b5a72c",
+                "text": "Had water damage from a roof leak we didn't notice for a while. They were honest that some of the drywall damage was older and not something a quick fix would solve.",
+                "author": "Sherry Niemann",
+                "rating": 4,
+                "source": "facebook"
+            }
+        ],
+        "highlands-ranch-co": [
+            {
+                "id": "rev_1a1f75f65753",
+                "text": "Pipe burst cleanup after a contractor accidentally put a nail through a water line during a remodel. They didn't blame anyone, just focused on getting the water handled.",
+                "author": "Foster Langley",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_c42e7f67750b",
+                "text": "Mold remediation in our guest bathroom. Smelled a little like bleach for a day or two afterward but that faded fast.",
+                "author": "Imogen Castellano",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "penrose-co": [
+            {
+                "id": "rev_7a18d891d026",
+                "text": "Our well pump malfunctioned and flooded the utility room. Technician drove out from Colorado Springs and still made it same-day, which I wasn't expecting for how rural we are.",
+                "author": "Walt Brennerman",
+                "rating": 5,
+                "source": "other"
+            }
+        ],
+        "pueblo-co": [
+            {
+                "id": "rev_72eb7c797cec",
+                "text": "Storm damage restoration after hail tore up part of our roof and water got into the attic insulation. Took about two weeks total between drying and the actual repairs.",
+                "author": "Araceli Mendoza",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_ff6f89d23bd0",
+                "text": "Sewage cleanup from a backed-up main line. Not a fun call to have to make but they didn't make us feel like an inconvenience.",
+                "author": "Gideon Prost",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "manitou-springs-co": [
+            {
+                "id": "rev_2f8a8ddadfa0",
+                "text": "Water damage inspection after we noticed a musty smell but couldn't find a source. Turned out to be a slow leak under the shower pan that would've gotten much worse if we'd ignored it.",
+                "author": "Odalys Fenwick",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "salida-co": [
+            {
+                "id": "rev_0e4b7b2ff436",
+                "text": "Pipes froze in our cabin while we were away for a week in the winter. By the time we got back there was real damage, but the crew that came out got ahead of the mold before it spread further.",
+                "author": "Barnaby Oates",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "lone-tree-co": [
+            {
+                "id": "rev_50e14dfd5e06",
+                "text": "Basement flooded during a heavy thunderstorm. Quick to respond and didn't try to upsell us on work we didn't actually need.",
+                "author": "Clarissa Dunmore",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "fountain-co": [
+            {
+                "id": "rev_fdfab96b3913",
+                "text": "Fire damage in our garage from an electrical issue. Smoke had gotten into the attached laundry room too and they caught that during the walkthrough before we even mentioned it.",
+                "author": "Emmett Rourke",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "the-pinery-co": [
+            {
+                "id": "rev_3f8c712bd567",
+                "text": "Toilet overflow that got under the vinyl flooring before we caught it. Technician pulled samples to check for subfloor damage before deciding what needed replacing, instead of just ripping everything out.",
+                "author": "Phoebe Lindqvist",
+                "rating": 5,
+                "source": "google"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",
