@@ -692,7 +692,7 @@
     ],
     "climate_chart_ids": [],
     "niche_id": "med-spa",
-    "updated_at": "2026-12-27T20:52:06+00:00",
+    "updated_at": "2026-12-27T21:16:53+00:00",
     "created_at": "2026-11-26T17:25:49+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 39999,
@@ -705,7 +705,9 @@
         "dermal-fillers",
         "laser-hair-removal",
         "coolsculpting",
-        "medical-weight-loss"
+        "medical-weight-loss",
+        "morpheus8",
+        "kybella"
     ],
     "happy_path_city_blocks": [
         "reviews_from_city"
@@ -720,7 +722,7 @@
         "how_it_works"
     ],
     "climate_chart_service_captions": [],
-    "niche_rev": 33,
+    "niche_rev": 34,
     "niche_research_topic_catalog": {
         "cosmetic_injectable_safety": {
             "query": "FDA botox dermal filler safety guidance",
