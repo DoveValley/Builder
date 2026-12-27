@@ -1367,6 +1367,16 @@ function pluscities_page_style_css(array $client): string
         // just the desktop float side/margin mirrored.
         . '.lpc-how-it-works-float{float:none;width:100%;margin:0 0 16px;}'
         . '@media(min-width:720px){.lpc-how-it-works-float{float:left;width:42%;max-width:420px;margin:0 28px 16px 0;}}'
+        // Astra (the WP theme every client site runs) ships a universal
+        // `h1,h2,h3,h4,h5,h6{clear:both}` reset — our per-item h3 inside this
+        // float wrap matches that, so it (and its paragraph) got forced below
+        // the image entirely instead of wrapping beside it, same specificity
+        // tier so load order decided the winner. Process's own h4 headings
+        // are accidentally immune (nested inside a flex item — clear has no
+        // effect there), which is why only how_it_works, built with plain
+        // divs, showed this. Confirmed live 2026-12-27 against Astra's real
+        // shipped CSS, not just this file's own inline styles.
+        . '.lpc-process-photo-wrap h3.lpc-item-heading{clear:none;}'
         . '.lpc-cta-button{display:inline-block;background:' . htmlspecialchars($brandColor) . ';color:#fff;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:8px;margin-top:8px;}'
         . '.lpc-cta-button-secondary{display:inline-block;background:transparent;border:2px solid ' . htmlspecialchars($brandColor) . ';color:' . htmlspecialchars($brandColor) . ';font-weight:700;text-decoration:none;padding:12px 26px;border-radius:8px;margin-top:8px;margin-left:12px;}'
         . '.pluscities-page h1{font-size:2.1rem;font-weight:800;color:' . htmlspecialchars($darkColor) . ';line-height:1.2;margin:0 0 14px;}'
