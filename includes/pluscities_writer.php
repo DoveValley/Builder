@@ -1359,6 +1359,14 @@ function pluscities_page_style_css(array $client): string
         . '.lpc-process-photo-wrap{overflow:auto;}' // clearfix — keeps the section's own border/background from collapsing past the float
         . '.lpc-process-float{float:none;width:100%;margin:0 0 16px;}'
         . '@media(min-width:720px){.lpc-process-float{float:right;width:42%;max-width:420px;margin:0 0 16px 28px;}}'
+        // how_it_works gets its OWN float class (mirrored side from Process's
+        // lpc-process-float above) — Scott's ask, 2026-12-27: image top-left,
+        // text starts beside it on the right and wraps under once it runs
+        // past the image's height, filling the space below. Mobile unchanged
+        // (heading, then image, then stacked text) — same mobile-first base,
+        // just the desktop float side/margin mirrored.
+        . '.lpc-how-it-works-float{float:none;width:100%;margin:0 0 16px;}'
+        . '@media(min-width:720px){.lpc-how-it-works-float{float:left;width:42%;max-width:420px;margin:0 28px 16px 0;}}'
         . '.lpc-cta-button{display:inline-block;background:' . htmlspecialchars($brandColor) . ';color:#fff;font-weight:700;text-decoration:none;padding:14px 28px;border-radius:8px;margin-top:8px;}'
         . '.lpc-cta-button-secondary{display:inline-block;background:transparent;border:2px solid ' . htmlspecialchars($brandColor) . ';color:' . htmlspecialchars($brandColor) . ';font-weight:700;text-decoration:none;padding:12px 26px;border-radius:8px;margin-top:8px;margin-left:12px;}'
         . '.pluscities-page h1{font-size:2.1rem;font-weight:800;color:' . htmlspecialchars($darkColor) . ';line-height:1.2;margin:0 0 14px;}'
@@ -2072,12 +2080,14 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         // Heading sits OUTSIDE the float wrapper (unlike Process, which
         // deliberately wraps its heading into the float too) — Scott's ask,
         // 2026-12-27: heading always full-width on its own line first, THEN
-        // the photo+text unit below it. Desktop: photo floats right, text
-        // starts beside it and wraps under once it runs past the photo's
-        // height. Mobile: photo sits right after the heading (still first
-        // in the wrapper, just no longer first on the whole section), then
-        // text stacked below.
-        $photoHtml = pluscities_render_block_photo_html($client, $niche, 'how_it_works', $service_key, 'lpc-process-float');
+        // the photo+text unit below it. Desktop: photo floats LEFT (flipped
+        // 2026-12-27, was right — see .lpc-how-it-works-float's own CSS
+        // comment), text starts beside it on the right and wraps under once
+        // it runs past the photo's height, filling the space below. Mobile:
+        // photo sits right after the heading (still first in the wrapper,
+        // just no longer first on the whole section), then text stacked
+        // below — unchanged by the flip.
+        $photoHtml = pluscities_render_block_photo_html($client, $niche, 'how_it_works', $service_key, 'lpc-how-it-works-float');
         $html = '<section class="lpc-how-it-works' . $altClass . '"><div class="lpc-band-inner"><h2>How It Works</h2><div class="lpc-process-photo-wrap">';
         $html .= $photoHtml;
         foreach ($content['items'] as $item) {
