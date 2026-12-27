@@ -322,15 +322,18 @@ function pluscities_title_case(string $s): string
 /**
  * Pattern -> real slug, e.g. "{primary_keyword}-{city}-{state}" with
  * city_id "corpus-christi-tx" and the botox service -> "botox-corpus-
- * christi-tx". Default pattern ("{city}-{state}/{service}") reproduces
- * exactly what every client got before this existed (city_id's full
- * "corpus-christi-tx" form, not the split-off city alone), so a client
- * that never touches the new Slug Pattern field keeps today's URLs
- * unchanged.
+ * christi-tx". This is now the platform default (changed 2026-12-27) for
+ * every client that doesn't set its own override -- only affects pages
+ * created from here on; any page already live keeps its stored slug
+ * unchanged regardless of this default (see pluscities_create_page(),
+ * which resolves and stores the slug once, at creation time, never
+ * recomputed later). The old default ("{city}-{state}/{service}",
+ * city_id's full "corpus-christi-tx" form nested under the service) is
+ * still available by setting slug_pattern explicitly to that string.
  */
 function pluscities_resolve_slug(array $client, array $niche, string $city_id, string $service_key): string
 {
-    $pattern = trim((string) ($client['slug_pattern'] ?? '')) ?: '{city}-{state}/{service}';
+    $pattern = trim((string) ($client['slug_pattern'] ?? '')) ?: '{primary_keyword}-{city}-{state}';
     $split = pluscities_split_city_state($city_id);
 
     $service = $service_key;
