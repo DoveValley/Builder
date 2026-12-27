@@ -266,6 +266,19 @@ function infra_serp_find_sources(array $c, string $query, string $cityNameHint =
  * beats TLD — see infra_serp_find_sources()'s doc comment for why a bare
  * .gov/.us preference alone isn't trustworthy on its own.
  */
+// Reputable home-improvement/consumer-guidance publishers — added
+// 2026-12-27 after cost_factors/maintenance-style research topics (which
+// have no government angle at all, e.g. "average foundation repair cost")
+// kept returning zero candidates: every real source for that kind of
+// question is a publisher like this, never a .gov/county site, so the
+// government-flavored checks below always scored them 0 and dropped them.
+// A short, well-known allowlist rather than any blog that shows up in the
+// SERP — same "better zero candidates than a low-signal one" caution this
+// function's own doc comment already follows for city/county matching.
+const PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS = [
+    'thisoldhouse.com', 'angi.com', 'homeadvisor.com', 'bobvila.com', 'familyhandyman.com',
+];
+
 function infra_serp_official_domain_score(string $domain, string $cityNameHint = ''): int
 {
     $d = strtolower($domain);
@@ -274,6 +287,9 @@ function infra_serp_official_domain_score(string $domain, string $cityNameHint =
     if (str_ends_with($d, '.gov')) return 3;
     if (str_ends_with($d, '.us')) return 2;
     if (preg_match('/city|county|township|municipal/', $d)) return 1;
+    foreach (PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS as $pub) {
+        if ($d === $pub || str_ends_with($d, '.' . $pub)) return 2;
+    }
     return 0;
 }
 
