@@ -93,6 +93,12 @@ function city_image_alt_text(string $title, string $city, string $ss): string {
     }
     $s = preg_replace('/\b(IMG|DSC|LCCN|LOC)[\s_]?\d+\b/i', '', $s);   // camera / archive ids
     $s = preg_replace('/\s+\d{6,}\b/', '', $s);                  // trailing numeric ids
+    // Commons' zero-padded sequence suffix for a multi-photo set, e.g.
+    // "Old Main 001.jpg" — found live 2026-12-27 shipping as alt text
+    // ("...from Old Main 001, AR"). Scoped to a LEADING zero specifically
+    // (not any short trailing number) so a real route/highway number is
+    // never touched — nobody writes "Route 001" or "Highway 095".
+    $s = preg_replace('/\s+0\d{1,3}\b$/', '', $s);
 
     // Upload-date prefix: "2024-4-12-Falls Park…", "2019.07.04 Something".
     $s = preg_replace('/^\s*\d{4}[-.\/]\d{1,2}[-.\/]\d{1,2}\s*[-–—]?\s*/', '', $s);

@@ -1239,10 +1239,10 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
                 ? [] : pluscities_fact_card_get_active('city', $block['city_id'], $factTopic);
         }
         // Citation-style blocks whose whole point is restating a real
-        // researched fact (hazards/climate_data/permits/hoa_rules/utilities/
-        // cost_factors/maintenance/cited_expert_guidance) have nothing honest
-        // to say once $facts is empty — client facts alone (a phone number, a
-        // business name) don't justify a "what does research say" section.
+        // researched fact (hazards/permits/hoa_rules/utilities/cost_factors/
+        // maintenance/cited_expert_guidance) have nothing honest to say once
+        // $facts is empty — client facts alone (a phone number, a business
+        // name) don't justify a "what does research say" section.
         // hero/overview/neighborhoods are excluded: those are ALWAYS fact-
         // card-empty by design (client-facts-only sections above), not "not
         // yet researched." Found live 2026-12-26: without this, the writer
@@ -1262,7 +1262,18 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         // outright with "no researched fact available" and no way to ever
         // populate one, since nothing in this niche's catalogs was ever
         // meant to back this block type.
-        if (!$facts && !in_array($block['block_type'], ['hero', 'overview', 'neighborhoods', 'before_the_tech_arrives'], true)) {
+        // climate_data joined this exempt list 2026-12-27 — the original
+        // version of this comment listed it as needing a fact card too, but
+        // that was wrong: its driver entry marks it 'dataset'-sourced (NOAA),
+        // not 'research'-sourced, so a 'climate_data'-topic fact card was
+        // never populated by anything and never will be. Its real cited
+        // numbers already live in the climate chart + per-service caption
+        // (a separate system), not this prose section, which was always
+        // general knowledge, not a location-specific claim needing
+        // attribution. Found live: this block got permanently stuck on
+        // stale pre-2026-12-26 content (including a since-fixed phone-
+        // formatting bug) with no way to ever regenerate it.
+        if (!$facts && !in_array($block['block_type'], ['hero', 'overview', 'neighborhoods', 'before_the_tech_arrives', 'climate_data'], true)) {
             return ['ok' => false, 'msg' => 'No researched fact available for this topic yet — skipped rather than asking the writer to cite something that does not exist.'];
         }
         $inputHash = pluscities_block_current_input_hash($block, $client, $niche, $context, $clientFacts)['hash'];

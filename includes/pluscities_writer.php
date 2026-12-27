@@ -84,7 +84,11 @@ function pluscities_voice_tone_instruction(array $context): string
         . "the work itself. Never say \"our technicians\", \"our team performs\", \"our crew\", or anything "
         . "implying in-house staff. Use neutral phrasing instead: \"a qualified technician\", \"the "
         . "professional handling your job\", \"your service provider\", or just describe what gets done "
-        . "without naming who does it.";
+        . "without naming who does it. Also never promise something FREE (a free inspection, free "
+        . "assessment, free quote/estimate, free consultation) — that depends on whether the independent "
+        . "provider who takes the lead has agreed to it, which this business can't guarantee. Describe the "
+        . "same step without the word \"free\" (e.g. \"Assessment\" or \"Initial Visit\" instead of \"Free "
+        . "Assessment\") unless a client fact explicitly says pricing/cost for that step.";
 }
 
 /**
@@ -268,7 +272,10 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "Business performing the work: {$context['business_name']}. "
         . "This page's main headline already reads \"" . pluscities_title_case((string) ($context['primary_keyword'] ?? $context['service_label'])) . " in {$context['city_label']}\" — "
         . "this section's own heading must be genuinely different and specific to ITS OWN topic above, "
-        . "not a restatement of that headline or of what another section on this same page would say."
+        . "not a restatement of that headline or of what another section on this same page would say. "
+        . "That rule is about the TOPIC being different, not about avoiding the primary keyword's words — "
+        . "a heading like \"[Service] Cost in [City]\" for a cost section is a different, more specific "
+        . "topic than the main headline and should still use the real words, not a vaguer paraphrase."
         . pluscities_keyword_focus_instruction($context)
         . pluscities_voice_tone_instruction($context)
         . (($context['angle'] ?? '') !== '' ? ' Local angle to emphasize for THIS specific service: ' . $context['angle'] . '.' : '')
