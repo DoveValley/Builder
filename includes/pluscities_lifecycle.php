@@ -827,6 +827,20 @@ function pluscities_set_page_slug(string $page_id, string $new_slug, string $act
 
     $db->prepare('UPDATE pages SET slug = ? WHERE page_id = ?')->execute([$new_slug, $page_id]);
     pluscities_log_event($actor, 'edit_slug', 'page:' . $page_id, "{$page['slug']} -> $new_slug");
+
+    // Bump the client's site_rev — the plugin's manifest check compares
+    // against this (pluscities_delivery_sync_if_needed(), wp-plugin/
+    // pluscities-delivery/pluscities-delivery.php). Missing here until
+    // 2026-12-27: a slug change alone never advanced site_rev, so the live
+    // WordPress site had no signal to ever re-fetch the new URL — found live
+    // re-slugging 184 real pages to the new URL pattern, every one of which
+    // would have silently never reached the actual site otherwise.
+    $clientFile = PLUSCITIES_CLIENTS_DIR . $page['client_id'] . '.json';
+    $client = json_decode((string) @file_get_contents($clientFile), true);
+    if ($client) {
+        $client['site_rev'] = (int) ($client['site_rev'] ?? 0) + 1;
+        pluscities_atomic_write_json($clientFile, $client);
+    }
     return ['ok' => true, 'msg' => '', 'needs_confirm' => false];
 }
 
