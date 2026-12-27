@@ -13,7 +13,16 @@
         "tax-law": "tax_law_basics",
         "employment-law": "employment_law_basics",
         "business-law": "business_law_basics",
-        "estate-planning": "estate_planning_basics"
+        "estate-planning": "estate_planning_basics",
+        "personal-injury": "personal_injury_basics",
+        "criminal-defense": "criminal_justice_basics",
+        "dui": "criminal_justice_basics",
+        "traffic-tickets": "criminal_justice_basics",
+        "family-law": "family_law_basics",
+        "divorce": "family_law_basics",
+        "real-estate-law": "real_estate_law_basics",
+        "workers-compensation": "workers_comp_basics",
+        "civil-litigation": "civil_litigation_basics"
     },
     "services": [
         {
@@ -549,7 +558,7 @@
     ],
     "climate_chart_ids": [],
     "created_at": "2026-11-26T17:17:29+00:00",
-    "updated_at": "2026-12-27T04:05:32+00:00",
+    "updated_at": "2026-12-27T04:14:21+00:00",
     "wants_soil_snapshot": false,
     "city_tier_small_max": 39999,
     "city_tier_large_min": 100000,
@@ -576,7 +585,7 @@
         "how_it_works"
     ],
     "climate_chart_service_captions": [],
-    "niche_rev": 37,
+    "niche_rev": 39,
     "niche_research_topic_catalog": {
         "legal_aid_access": {
             "query": "lsc.gov legal aid access to justice guidance",
@@ -605,6 +614,30 @@
         "estate_planning_basics": {
             "query": "estate planning wills trusts basics importance",
             "claim_hint": "What is estate planning and why do wills/trusts matter for transferring assets at death?"
+        },
+        "criminal_justice_basics": {
+            "query": "right to counsel due process criminal defense basics",
+            "claim_hint": "What does a recognized authority say about the right to legal counsel or due process in criminal cases?"
+        },
+        "family_law_basics": {
+            "query": "child custody best interest standard family court basics",
+            "claim_hint": "What does a recognized authority say about how family courts decide custody or divorce matters (e.g. the best-interest-of-the-child standard)?"
+        },
+        "personal_injury_basics": {
+            "query": "personal injury claim statute of limitations comparative negligence",
+            "claim_hint": "What does a recognized authority say about how personal injury claims are evaluated (e.g. statute of limitations, comparative negligence)?"
+        },
+        "real_estate_law_basics": {
+            "query": "real estate title defect property law basics",
+            "claim_hint": "What does a recognized authority say about common real estate legal issues (e.g. title defects, disclosure requirements)?"
+        },
+        "workers_comp_basics": {
+            "query": "Department of Labor workers compensation rights basics",
+            "claim_hint": "What does the Department of Labor or a state agency say about workers compensation rights after a workplace injury?"
+        },
+        "civil_litigation_basics": {
+            "query": "civil litigation process basics discovery pleadings",
+            "claim_hint": "What does a recognized authority say about the basic stages of a civil lawsuit (e.g. pleadings, discovery, trial)?"
         }
     }
 }
