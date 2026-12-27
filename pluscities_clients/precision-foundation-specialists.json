@@ -3,7 +3,7 @@
     "agency_id": "scotts-agency",
     "niche_id": "foundation-repair",
     "domain": "precisionfoundationspecialists.com",
-    "site_rev": 51,
+    "site_rev": 53,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
     "last_seen_at": "2026-12-27T00:26:17+00:00",
@@ -27,7 +27,188 @@
     },
     "banned_phrases": [],
     "photos_by_city": [],
-    "reviews_by_city": [],
+    "reviews_by_city": {
+        "fayetteville-ar": [
+            {
+                "id": "rev_8a1f7c485969",
+                "text": "Our house had a visible lean toward the back corner and cracks were showing up in the drywall every few months. The technician who came out explained exactly why it was happening before recommending helical piers, and the house is level now.",
+                "author": "Darlene Whitcomb",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_9d1073d2afdd",
+                "text": "Had a sunken section of our driveway for years. The slabjacking process took less than a day and the price was way less than we expected for a full replacement.",
+                "author": "Marcus Delano",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_895708d72302",
+                "text": "Crawl space under our house had standing water and some rotted joists. Provider they connected us with was upfront that it would take two visits to do it right instead of rushing it.",
+                "author": "Yolanda Streicher",
+                "rating": 5,
+                "source": "facebook"
+            },
+            {
+                "id": "rev_39eae4965d8a",
+                "text": "Got a few different quotes for foundation crack repair and this was the only one who actually explained the difference between a cosmetic crack and a structural one before recommending anything.",
+                "author": "Phillip Aucoin",
+                "rating": 4,
+                "source": "google"
+            },
+            {
+                "id": "rev_fde72a0163f6",
+                "text": "Basement waterproofing after years of a musty smell every spring. It's been through two wet seasons since and no more water getting in.",
+                "author": "Renata Oyelaran",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "fort-smith-ar": [
+            {
+                "id": "rev_fa2fa8033989",
+                "text": "Pier and beam foundation on our older home had a bounce to the floor in the living room. They added supports under the worst area and it's solid now.",
+                "author": "Grover Haskins",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_48c038371ad5",
+                "text": "French drain installed along the side of the house where water used to pool every time it rained hard. Yard drains properly now instead of turning into a swamp.",
+                "author": "Carmela Ibsen",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "joplin-mo": [
+            {
+                "id": "rev_73eb1e1e226a",
+                "text": "Foundation inspection before we bought a house. The inspector found some settling that wasn't mentioned in the seller's disclosure, which ended up saving us a real headache.",
+                "author": "Weston Caldwell",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_d1ee5fad1fb2",
+                "text": "Concrete slab in the garage had sunk about an inch on one side. Lifted back level in a few hours, barely any mess left behind.",
+                "author": "Ingrid Pasqual",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "springfield-mo": [
+            {
+                "id": "rev_ed382ba8ed1d",
+                "text": "Had cracks forming around our basement windows after a dry summer followed by heavy fall rain. Technician explained it was the soil moisture swing causing it, which matched what I'd read online.",
+                "author": "Desmond Okafor",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_e449e3b027e9",
+                "text": "Helical pier installation for an addition we were planning. They coordinated with our contractor directly which saved us from being the middleman.",
+                "author": "Tabitha Reyes-Lund",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "farmington-ar": [
+            {
+                "id": "rev_d13d64abcfa1",
+                "text": "Foundation was leveled after settling pulled one corner down almost two inches. Doors that hadn't closed right in years finally close normally.",
+                "author": "Augustin Petrakis",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_0ebb5acda836",
+                "text": "Crawl space encapsulation, mainly to deal with a humidity problem that was making our floors feel cold all winter. Noticeable difference within a couple weeks.",
+                "author": "Bridget Kowalczyk",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "lowell-ar": [
+            {
+                "id": "rev_e84acb2db1d1",
+                "text": "Small crack in the foundation wall that I was worried about. Turned out to be a cosmetic shrinkage crack, not structural, and they didn't try to upsell me on anything bigger.",
+                "author": "Rutherford Simms",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "prairie-grove-ar": [
+            {
+                "id": "rev_f69d2c747695",
+                "text": "Basement wall had a slow seep every spring. Exterior waterproofing fixed it, though it did take longer than quoted since they had to dig deeper than expected.",
+                "author": "Marisol Quintanilla",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "cave-springs-ar": [
+            {
+                "id": "rev_4487cb19192a",
+                "text": "Foundation repair after a tree root had grown under part of the footing. They removed the root and stabilized that section before it got worse.",
+                "author": "Lucien Thorvald",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ],
+        "tontitown-ar": [
+            {
+                "id": "rev_6ccfd100b010",
+                "text": "Had standing water under the house after a long rainy stretch. French drain plus a sump setup took care of it, haven't had the issue since.",
+                "author": "Odessa Brightwell",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "elkins-ar": [
+            {
+                "id": "rev_f294bc2cbd02",
+                "text": "Pier and beam repair on a 1960s house. They had to work around some old wiring under there, which added a little time, but they were upfront about it.",
+                "author": "Cornelius Yarrow",
+                "rating": 4,
+                "source": "google"
+            }
+        ],
+        "springdale-ar": [
+            {
+                "id": "rev_75f096c1ed77",
+                "text": "Concrete steps at our front entry had settled and cracked. Didn't realize slab leveling could fix that too until they mentioned it during the foundation estimate.",
+                "author": "Petra Lindgren",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "rogers-ar": [
+            {
+                "id": "rev_183b0d229ebb",
+                "text": "Foundation inspection flagged some early signs of movement around the garage slab. Glad we caught it early instead of waiting until it was a bigger repair.",
+                "author": "Silas Mbeki",
+                "rating": 5,
+                "source": "google"
+            }
+        ],
+        "bentonville-ar": [
+            {
+                "id": "rev_a8a1b5ad8ad0",
+                "text": "Helical piers installed under a rear addition that was settling faster than the rest of the house. Noticeable improvement in how level the floor feels.",
+                "author": "Harriet Dunmore",
+                "rating": 5,
+                "source": "google"
+            },
+            {
+                "id": "rev_dbfc24e4e9a6",
+                "text": "Basement waterproofing before finishing it for extra living space. Better to deal with the water issue first, and they were straightforward about what was actually needed versus what would've just been extra cost.",
+                "author": "Benedict Okonkwo",
+                "rating": 5,
+                "source": "facebook"
+            }
+        ]
+    },
     "price_ranges": null,
     "billing": {
         "tier": "50",
