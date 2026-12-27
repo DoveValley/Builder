@@ -656,10 +656,16 @@ function pluscities_write_service_area_block(array $client, array $page, array $
     // already do today).
     $basePath = '/' . trim($client['url_base_path'] ?? 'service-area', '/') . '/';
 
+    // Real label, not the raw slug — found live 2026-12-27 showing literally
+    // "water-damage-restoration in Colorado Springs, CO" as link text on a
+    // real page. $svcLabels falls back to the slug only if a service was
+    // somehow removed from the niche's own list since the client picked it.
+    $svcLabels = [];
+    foreach ($niche['services'] ?? [] as $svc) { $svcLabels[$svc['slug']] = $svc['label'] ?? $svc['slug']; }
     $otherServiceLinks = [];
     foreach ($client['services'] ?? [] as $svcSlug) {
         if ($svcSlug === $page['service_key']) continue;
-        $otherServiceLinks[] = ['label' => $svcSlug, 'url' => $basePath . $page['city_id'] . '/' . $svcSlug . '/'];
+        $otherServiceLinks[] = ['label' => $svcLabels[$svcSlug] ?? $svcSlug, 'url' => $basePath . $page['city_id'] . '/' . $svcSlug . '/'];
     }
 
     return ['ok' => true, 'msg' => '', 'content' => [
