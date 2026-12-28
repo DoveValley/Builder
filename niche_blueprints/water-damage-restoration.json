@@ -482,7 +482,7 @@
         "sewage-cleanup": "sewage_biohazard_cleanup_guidance",
         "storm-damage-restoration": "storm_flood_preparedness_guidance",
         "basement-waterproofing": "storm_flood_preparedness_guidance",
-        "crawl-space-encapsulation": "storm_flood_preparedness_guidance",
+        "crawl-space-encapsulation": "crawl_space_moisture_guidance",
         "mold-remediation": "mold_prevention"
     },
     "niche_research_topic_catalog": {
@@ -509,6 +509,14 @@
         "cost_factors": {
             "query": "water damage restoration cost factors pricing",
             "claim_hint": "What factors typically affect the cost of water damage restoration or cleanup?"
+        },
+        "maintenance": {
+            "query": "EPA water damage prevention home maintenance moisture control",
+            "claim_hint": "What does a recognized authority (e.g. the EPA) recommend homeowners do to prevent water damage and moisture problems in their home?"
+        },
+        "crawl_space_moisture_guidance": {
+            "query": "crawl space moisture control building science guidance",
+            "claim_hint": "What does recognized building-science or EPA guidance say about controlling moisture in a crawl space to prevent wood rot and mold?"
         }
     }
 }
