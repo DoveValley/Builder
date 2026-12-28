@@ -594,10 +594,17 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 (function () {
     // Re-check whichever rows a just-completed bulk action acted on, and
     // open their client section — added 2026-12-29, Scott: "leave that row
-    // selected... that way I know what I just did." admin/pluscities_
-    // pages_save.php carries the exact page_ids it touched back as
-    // ?selected[]=... on its redirect; this is the only place that reads it.
-    var pcReselect = <?= json_encode(array_values(array_map('strval', (array) ($_GET['selected'] ?? [])))) ?>;
+    // selected... that way I know what I just did." Originally carried the
+    // acted-on page_ids back as a ?selected[]=... redirect param, but a real
+    // 66-page Publish produced a URL long enough to hit Apache's "414
+    // Request-URI Too Long" (page_ids are long strings; 60+ of them blows
+    // past the ~8KB request-line limit). sessionStorage has no such ceiling
+    // and needs no server round-trip at all — the write side is in the
+    // pagesForm submit listener further down.
+    try {
+        var pcReselect = JSON.parse(sessionStorage.getItem('pcReselect') || '[]');
+        sessionStorage.removeItem('pcReselect');
+    } catch (e) { var pcReselect = []; }
     if (pcReselect.length) {
         pcReselect.forEach(function (id) {
             document.querySelectorAll('.pc-row-check[value="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]').forEach(function (cb) {
@@ -829,6 +836,13 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         }
 
         pagesForm.addEventListener('submit', function (e) {
+            // Write side of the sessionStorage reselect mechanism — see this
+            // file's own DOMContentLoaded block (top of this script) for the
+            // read side and why this isn't a ?selected[]= URL param anymore.
+            try {
+                var checkedIds = Array.prototype.map.call(details.querySelectorAll('.pc-row-check:checked'), function (cb) { return cb.value; });
+                sessionStorage.setItem('pcReselect', JSON.stringify(checkedIds));
+            } catch (err) { /* sessionStorage unavailable — reselect just won't happen, not fatal */ }
             var action = e.submitter ? e.submitter.value : '';
             if (action === 'delete') {
                 if (!deleteInput || deleteInput.value !== 'DELETE') { e.preventDefault(); return; }

@@ -26,8 +26,8 @@ $backParams = array_filter([
     'city'      => trim((string) ($_POST['city'] ?? '')),
     'service'   => trim((string) ($_POST['service'] ?? '')),
 ]);
-$redirectTo = function (string $msg, array $extra = []) use ($backParams): string {
-    return 'pluscities_pages.php?' . http_build_query($backParams + $extra + ['msg' => $msg]);
+$redirectTo = function (string $msg) use ($backParams): string {
+    return 'pluscities_pages.php?' . http_build_query($backParams + ['msg' => $msg]);
 };
 
 $token = $_POST['csrf_token'] ?? '';
@@ -240,9 +240,11 @@ if ($failMsgs) {
     $remaining = count($failMsgs) - count($shown);
     $msg .= ' Issues: ' . implode('; ', $shown) . ($remaining > 0 ? ' (+' . $remaining . ' more)' : '');
 }
-// Carries the acted-on page_ids back so the list can re-check those exact
-// rows and keep their client's <details> open — added 2026-12-29, Scott:
-// "leave that row selected... that way I know what I just did and if I want
-// to do something else on that row." Harmless for 'delete' (the rows are
-// simply gone, nothing matches on reload).
-header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg, ['selected' => $pageIds]));
+// Re-checking the acted-on rows after reload is handled client-side via
+// sessionStorage (admin/pluscities_pages.php's submit handler), NOT a
+// 'selected' redirect param — found live 2026-12-29: a real 66-page Publish
+// produced a URL long enough to hit Apache's "414 Request-URI Too Long"
+// (page_ids are long strings; 60+ of them in a query string blows past the
+// ~8KB request-line limit). sessionStorage has no such ceiling and needs no
+// server round-trip for this at all.
+header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg));
