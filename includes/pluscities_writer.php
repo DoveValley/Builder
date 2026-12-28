@@ -109,13 +109,23 @@ function pluscities_voice_tone_instruction(array $context): string
  * spec Section 4's "client profile" allowed source) — one place, so every
  * block that needs them builds the same list the same way.
  */
-function pluscities_client_facts_for_writer(array $client): array
+function pluscities_client_facts_for_writer(array $client, array $niche = []): array
 {
     $licenses = array_map(fn($l) => ($l['trade'] ?? '') . ' license ' . ($l['number'] ?? '') . ' (' . ($l['state'] ?? '') . ')', $client['licenses'] ?? []);
     $priceRanges = [];
     foreach ($client['price_ranges'] ?? [] as $range) {
         $priceRanges[] = is_array($range) ? implode(' ', $range) : (string) $range;
     }
+    // Found live 2026-12-28: the writer prompt only ever saw the CLIENT's own
+    // custom banned_phrases (empty for most clients) — the niche's
+    // compliance_preset banned_phrases (e.g. med-spa's "no downtime",
+    // "guaranteed results") were only ever checked by the VALIDATOR, after
+    // generation. The model had no way to know these were forbidden, so it
+    // kept writing "requires no downtime" on a Botox page, failing
+    // validation, getting regenerated, and writing it again — prevention
+    // and detection were silently reading from two different lists. Merged
+    // here so the writer is told up front, same list the validator checks.
+    $presetBanned = $niche['compliance_preset']['banned_phrases'] ?? [];
     return [
         'years_in_business' => $client['years_in_business'] ?? null,
         'licenses'          => $licenses ? implode('; ', $licenses) : null,
@@ -127,7 +137,7 @@ function pluscities_client_facts_for_writer(array $client): array
         // exist here; pluscities_check_invented_prices() fails any other
         // dollar amount regardless.
         'price_ranges'      => $priceRanges ? implode('; ', $priceRanges) : null,
-        '_banned_phrases'   => $client['banned_phrases'] ?? [],
+        '_banned_phrases'   => array_values(array_unique(array_merge($client['banned_phrases'] ?? [], $presetBanned))),
     ];
 }
 

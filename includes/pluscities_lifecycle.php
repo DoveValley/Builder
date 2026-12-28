@@ -1172,7 +1172,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     // niche-to-page-architecture.md) — removed 2026-12-05 along with it.
     // Every writer prompt below already treats a missing 'angle' key as "no
     // change from today," same as every non-adopting niche already experienced.
-    $clientFacts = pluscities_client_facts_for_writer($client);
+    $clientFacts = pluscities_client_facts_for_writer($client, $niche);
 
     // Service area + links is pure structural data — no writer call, nothing
     // to regenerate in the AI sense, just rebuilt from the current record.
@@ -2553,7 +2553,7 @@ function pluscities_page_research_status(array $page, array $blocks): array
         'secondary_keywords' => $secondaryKeywords,
         'business_model' => $client['business_model'] ?? 'company',
     ];
-    $clientFacts = pluscities_client_facts_for_writer($client);
+    $clientFacts = pluscities_client_facts_for_writer($client, $niche);
 
     $everHadTopic = false;
     $staleTopics = [];
