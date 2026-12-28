@@ -163,6 +163,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-dot.on{background:#15803d;}
 .pc-dot.fail{background:#dc2626;cursor:pointer;}
 .pc-dot.pending{background:#d97706;}
+.pc-dot.info{background:#1d4ed8;cursor:pointer;}
 .pc-dot-btn{background:none;border:none;padding:4px;cursor:pointer;}
 .pc-page-link{font-weight:700;color:var(--pc-ink,#1c2b45);text-decoration:none;}
 .pc-page-link:hover{text-decoration:underline;}
@@ -174,6 +175,9 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-status-pill-gray{background:#eef1f6;color:#52607a;}
 .pc-stale-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fde68a;color:#78350f;}
 .pc-date-code{display:block;font-size:.62rem;color:var(--pc-muted,#52607a);white-space:nowrap;}
+.pc-action-line{display:inline-block;margin-top:3px;font-size:.72rem;color:var(--pc-ink,#1c2b45);max-width:380px;}
+.pc-legend{display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:.78rem;color:var(--pc-muted,#52607a);margin:4px 0 14px;padding:8px 12px;background:var(--pc-mist,#f4f7fb);border-radius:8px;}
+.pc-legend span{display:inline-flex;align-items:center;gap:6px;}
 .pc-popover{display:none;position:absolute;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:12px 14px;min-width:280px;text-align:left;font-size:.8rem;}
 .pc-popover.open{display:block;}
 .pc-popover .pc-check-row{display:flex;gap:6px;padding:3px 0;}
@@ -220,6 +224,14 @@ if ($downloadAgencyId): ?>
     <?= $fleetSummary['live'] ?> live
     <?php if ($fleetSummary['pending']): ?>· <?= $fleetSummary['pending'] ?> pending<?php endif; ?>
     <?php if ($fleetSummary['failing']): ?>· <span style="color:#991b1b;font-weight:700;"><?= $fleetSummary['failing'] ?> failing</span><?php endif; ?>
+</p>
+
+<p class="pc-legend">
+    <span><span class="pc-status-dot red"></span> Red — broken, needs real work (not a click)</span>
+    <span><span class="pc-status-dot yellow"></span> Amber — your turn, one click away (approve/publish/regenerate)</span>
+    <span><span class="pc-dot" style="width:11px;height:11px;"></span> Gray — not started yet, nothing wrong</span>
+    <span><span class="pc-status-dot green"></span> Green — done</span>
+    <span><span class="pc-dot info" style="width:11px;height:11px;"></span> Blue — FYI only, nothing to fix</span>
 </p>
 
 <form method="post" action="pluscities_pages_save.php" id="pc-fleet-form" class="pc-bulk-bar">
@@ -448,6 +460,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <?php if ($pcStatusClass): ?>
                     <span class="pc-status-pill <?= $pcStatusClass ?>" <?= !empty($pcStatus['detail']) ? 'title="' . h($pcStatus['detail']) . '"' : '' ?>><?= h($pcStatus['label']) ?></span>
                     <?php if (($r['age_days'] ?? null) !== null): ?><span class="pc-date-code"><?= (int) $r['age_days'] ?>d old</span><?php endif; ?>
+                    <?php $pcAction = pluscities_page_status_action($pcStatus['category']); ?>
+                    <?php if ($pcAction !== ''): ?><br><span class="pc-action-line"><?= h($pcAction) ?></span><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
                 <?php if ($d['pending_change'] && !$pcStatusClass): ?><span class="pc-pending-pill" title="Live page is unaffected — a newer draft exists and needs Validate/Approve/Publish again before it replaces what's live">Update pending</span><?php endif; ?>
@@ -462,20 +476,26 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?>
                 <?php elseif ($d['researched'] === 'stale'): ?>
                     <?php
-                    // Amber, not red (was .pc-dot.fail — same red as a real hard
-                    // failure elsewhere on this page) — found live 2026-12-28,
-                    // Scott: "red is bad, amber is warning... what is this?" This
-                    // state means "newer research exists, not yet picked up," an
-                    // OPTIONAL improvement, never a blocker — the page is still
-                    // fully live and valid right now. Red claimed otherwise.
+                    // Blue "info", not amber — found live 2026-12-29 (Scott,
+                    // on a real medical-weight-loss row): amber now has a
+                    // defined meaning on this page, "your turn, one click
+                    // away" (the legend added 2026-12-28), and this state is
+                    // the opposite of that — nothing is required, nothing is
+                    // broken. Reusing amber here read as exactly the kind of
+                    // problem the legend promises amber means, even though
+                    // the text said "Optional." Color and text must agree.
+                    // Matches the breakdown line's own 'info' blue
+                    // (#1d4ed8, pluscities_pages.php's $bColor map) — same
+                    // meaning, same color, in both places now.
                     ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
-                        <span class="pc-dot pending" title="Optional — newer research is available for this page"></span>
+                        <span class="pc-dot info" title="Not a problem — newer research is available for this page, only if you want it"></span>
                     </button>
-                    <span class="pc-date-code" style="color:#92400e;">Optional: newer research available</span>
+                    <span class="pc-date-code" style="color:#1d4ed8;">Not a problem — newer research available</span>
                     <div class="pc-popover" id="pc-research-pop-<?= $i ?>">
-                        <div>Optional — newer research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
-                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">This page is still live and valid right now — nothing is broken. Regenerate unlocked blocks only if you want to pick up the newer research.</div>
+                        <div style="font-weight:700;margin-bottom:4px;">Not a problem — nothing to fix here.</div>
+                        <div>Newer research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
+                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">This page is still live and valid right now. Regenerate unlocked blocks only if you want to pick up the newer research — there's no requirement to.</div>
                     </div>
                 <?php else: ?>
                     <span class="pc-dot" title="No usable research exists yet for this page's own topics"></span>
@@ -486,12 +506,21 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <?php if ($d['validated']): ?>
                     <span class="pc-dot on"></span><?php if ($d['validated_at']): ?><span class="pc-date-code"><?= h($d['validated_at']) ?></span><?php endif; ?>
                 <?php else: ?>
+                    <?php
+                    // Amber (pending re-check), not red, when nothing has
+                    // actually failed yet — the content just changed and
+                    // hasn't been re-validated against it. Found 2026-12-28,
+                    // same audit that fixed the stale-research dot: this dot
+                    // was showing the identical alarming red for "hasn't run
+                    // yet" and "genuinely failing a hard check," distinguishable
+                    // only by clicking it open. Red now means only the latter.
+                    ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-pop-<?= $i ?>').classList.toggle('open')">
-                        <span class="pc-dot fail"></span>
+                        <span class="pc-dot <?= $r['validation_current'] ? 'fail' : 'pending' ?>"></span>
                     </button>
                     <div class="pc-popover" id="pc-pop-<?= $i ?>">
                         <?php if (!$r['validation_current']): ?>
-                            <div>Validation is stale — content changed since it last ran.</div>
+                            <div>Pending re-check — content changed since validation last ran. Not a failure yet.</div>
                         <?php else: ?>
                             <?php foreach ($r['validation']['results'] ?? [] as $check): ?>
                                 <div class="pc-check-row">
@@ -506,7 +535,15 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             </td>
             <td><span class="pc-dot <?= $d['approved'] ? 'on' : ($d['pending_change'] ? 'pending' : '') ?>" <?= (!$d['approved'] && $d['pending_change']) ? 'title="Live page is unaffected — a newer draft needs to be approved before it can replace what\'s live"' : '' ?>></span><?php if ($d['approved_at']): ?><span class="pc-date-code"><?= h($d['approved_at']) ?></span><?php endif; ?></td>
             <td><span class="pc-dot <?= $d['published'] ? 'on' : ($d['pending_change'] ? 'pending' : '') ?>" <?= (!$d['published'] && $d['pending_change']) ? 'title="Live page is unaffected — a newer draft needs to be published to replace what\'s live"' : '' ?>></span><?php if ($d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
-            <td><span class="pc-dot <?= $d['live'] ? 'on' : ($d['unpublished'] ? 'fail' : '') ?>" <?= $d['unpublished'] ? 'title="Unpublished — was live, pulled down"' : '' ?>></span><?php if ($d['live'] && $d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
+            <?php
+            // Plain gray for unpublished, not red — a status, not a failure
+            // (precision-foundation-specialists' deliberately-retired Arkansas
+            // pages). pluscities_page_status_severity() already treats
+            // 'unpublished' as severity 'none'; this dot used to disagree
+            // with its own status pill by showing red anyway. Fixed
+            // 2026-12-28, same pass that caught the Validated dot above.
+            ?>
+            <td><span class="pc-dot <?= $d['live'] ? 'on' : '' ?>" <?= $d['unpublished'] ? 'title="Unpublished — was live, pulled down"' : '' ?>></span><?php if ($d['live'] && $d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
         </tr>
         <?php endforeach; ?>
     <?php endforeach; ?>

@@ -2584,6 +2584,68 @@ function pluscities_page_status_severity(string $category): string
 }
 
 /**
+ * The ONE place a status category maps to a plain-English next step, shown
+ * inline under the status pill (admin/pluscities_pages.php). Added
+ * 2026-12-28 per Scott's follow-up to the status-pill work: naming the
+ * problem ("Blocked — missing citation") still left "so what do I actually
+ * click?" unanswered. The two named-up-front 'blocked_*' categories need
+ * genuinely different actions — one is real research work, the other is a
+ * single Regenerate click — so collapsing them into one generic "fix this"
+ * line would recreate the exact confusion the status-pill work removed.
+ */
+function pluscities_page_status_action(string $category): string
+{
+    switch ($category) {
+        case 'live':
+        case 'unpublished':
+            return '';
+        case 'blocked_missing_citation':
+            return 'Needs real research for this topic before it can move forward — Regenerate won\'t fix it until the research exists.';
+        case 'blocked_needs_regenerate':
+            return 'Click Regenerate on this block — research moved on, the content just needs to catch up.';
+        case 'blocked_banned_phrases':
+            return 'Click Regenerate to rewrite around the flagged phrase, or edit the block by hand.';
+        case 'blocked_invented_prices':
+            return 'A price was written with nothing backing it — Regenerate, or confirm real pricing data exists before writing one in.';
+        case 'blocked_client_facts':
+            return 'A client-specific fact looks wrong or missing — check the client\'s own facts, then Regenerate.';
+        case 'blocked_service_radius':
+            return 'This city isn\'t really in the client\'s service area — fix the target-cities list or remove this page.';
+        case 'blocked_wrong_city':
+            return 'Content is citing the wrong city — Regenerate, or edit the block by hand.';
+        case 'blocked_cannibalization':
+            return 'Another page is already targeting this same keyword — needs a manual content or keyword decision.';
+        case 'blocked_quotes':
+            return 'A quote is missing a valid source — Regenerate, or edit the block by hand.';
+        case 'blocked_uniqueness':
+            return 'This content is too similar to another page — Regenerate, or edit the block by hand.';
+        case 'blocked_faq':
+        case 'blocked_items':
+            return 'An entry is missing a heading or a body — Regenerate, or edit the block by hand.';
+        case 'blocked_word_count':
+            return 'This block is too short — Regenerate, or add to it by hand.';
+        case 'needs_content':
+            return 'Hasn\'t been written yet — click Regenerate.';
+        case 'not_researched':
+            return 'Needs research for this city before it can be written — use Research above.';
+        case 'needs_validation':
+            return 'Content changed since the last check — open the page to re-run validation.';
+        case 'ready_to_approve':
+            return 'Click Approve to move this forward.';
+        case 'ready_to_publish':
+            return 'Click Publish to make this live.';
+        case 'live_update_pending':
+            return 'A newer draft is approved and ready — click Publish to update the live page.';
+        default:
+            // Any other validator check name added later, or the defensive
+            // 'unknown' fallback — still an honest answer, not a blank line.
+            return str_starts_with($category, 'blocked_')
+                ? 'Regenerate, or open the page to fix it by hand.'
+                : 'Open the page to see what it needs.';
+    }
+}
+
+/**
  * Aggregates a list of rows (pluscities_pages_rows_for_actor()'s shape) into
  * per-bucket counts plus an overall traffic-light status — the same
  * aggregation used for both the whole-fleet summary line and each
