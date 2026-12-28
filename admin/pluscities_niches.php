@@ -104,6 +104,8 @@ lpc_admin_open('pluscities_niches', 'Niche Library');
         <div class="fg"><label>Label</label><input type="text" name="label" value="<?= h($editingPreset['label'] ?? '') ?>"></div>
         <div class="fg" style="flex-basis:100%;"><label>Banned Phrases (comma-separated)</label>
             <input type="text" name="banned_phrases" value="<?= h(implode(', ', $editingPreset['banned_phrases'] ?? [])) ?>"></div>
+        <div class="fg" style="flex-basis:100%;"><label>Phrase Replacements (one per line, "banned phrase =&gt; safe replacement" — swapped in automatically before anything is saved, so a banned phrase above can never actually reach a page even if the writer uses it)</label>
+            <textarea name="phrase_replacements" rows="<?= max(3, count($editingPreset['phrase_replacements'] ?? [])) ?>" style="width:100%;font-family:monospace;font-size:.84rem;"><?= h(pluscities_format_phrase_replacements_field($editingPreset['phrase_replacements'] ?? [])) ?></textarea></div>
         <div class="fg" style="flex-basis:100%;"><label>Validator Rule Toggles (comma-separated keys, e.g. show_license, no_unverifiable_pricing)</label>
             <input type="text" name="validator_rule_toggles" value="<?= h(implode(', ', array_keys($editingPreset['validator_rule_toggles'] ?? []))) ?>"></div>
         <div style="flex-basis:100%;"><button type="submit" class="btn-open"><?= $editingPreset ? 'Save Preset' : 'Add Preset' ?></button></div>

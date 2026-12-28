@@ -105,6 +105,31 @@ function pluscities_voice_tone_instruction(array $context): string
 }
 
 /**
+ * The banned-phrases instruction every writer prompt below includes, as its
+ * own clearly-marked paragraph — NOT appended as a trailing clause onto an
+ * unrelated instruction. Added 2026-12-28: the previous version was a single
+ * clause glued onto the end of a 300+ word paragraph about fact-citation
+ * rules, with no emphasis or separation — confirmed live, "no downtime"
+ * survived two regenerate attempts in a row on the same page, and a
+ * fleet-wide scan found 31 live pages across 3 med-spa clients already
+ * carrying it. One shared function so this can't quietly drift out of
+ * position in one of the three writer functions without the other two, and
+ * so a future reader can find the ONE place this rule is worded, not three
+ * near-copies. Paired with pluscities_apply_phrase_replacements()
+ * (includes/pluscities_validator.php), which deterministically removes any
+ * compliance-preset phrase that slips through anyway — this prompt wording
+ * is the first layer, not the only one.
+ */
+function pluscities_banned_phrases_instruction(array $bannedList): string
+{
+    if (!$bannedList) return '';
+    return "\n\nCOMPLIANCE REQUIREMENT — do not use any of these exact words or phrases anywhere in your "
+        . "response, under any circumstance: " . implode(', ', $bannedList) . ". This is a hard legal/"
+        . "compliance rule, not a style preference — it overrides how natural the sentence would otherwise "
+        . "sound. If a sentence would need one of these to make its point, rewrite the sentence instead.\n\n";
+}
+
+/**
  * The standard client-profile facts a spine block may state directly (per
  * spec Section 4's "client profile" allowed source) — one place, so every
  * block that needs them builds the same list the same way.
@@ -388,7 +413,7 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "When you do name an organization/standards body next to a tagged claim, it must be the one that "
         . "claim's own text actually names (e.g. if the claim mentions \"ICC-ES\" or \"IICRC,\" say that — "
         . "never substitute a different, more familiar-sounding authority the claim never mentions)."
-        . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
+        . pluscities_banned_phrases_instruction($bannedList)
         // The [[fact_id]] in this example is a FORMAT illustration, not literal
         // text to copy — confirmed in testing that with an empty fact list the
         // model sometimes echoes the placeholder itself. Show a format with no
@@ -488,7 +513,7 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "When you do name an organization/standards body next to a tagged claim, it must be the one that "
         . "claim's own text actually names (e.g. if the claim mentions \"ICC-ES\" or \"IICRC,\" say that — "
         . "never substitute a different, more familiar-sounding authority the claim never mentions)."
-        . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
+        . pluscities_banned_phrases_instruction($bannedList)
         . ($fact_cards
             ? "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"... [[an id copied from list 1]] ...\"}]}"
             : "Reply as JSON only, no markdown fences: {\"items\": [{\"heading\": \"...\", \"body\": \"...\"}]} — the body must not contain the characters [[ or ]] anywhere, there's nothing to cite.");
@@ -739,7 +764,7 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
         . "available, leave it out rather than adding a plausible-sounding fact of your own. Only tag "
         . "ids copied exactly from the externally-sourced list are ever accepted; any other tag, or a "
         . "tag on a real-data or client fact, fails this generation outright."
-        . ($bannedList ? ' Never use these exact phrases: ' . implode(', ', $bannedList) . '.' : '') . "\n\n"
+        . pluscities_banned_phrases_instruction($bannedList)
         . "Reply as JSON only, no markdown fences: {\"faqs\": [{\"question\": \"...\", \"answer\": \"...\"}]} — "
         . "only include a [[fact_id]] tag in an answer that actually cites one of the externally-sourced "
         . "facts above, never in an answer using real data or client facts.";

@@ -9,6 +9,15 @@
         "best lawyer",
         "risk-free"
     ],
+    "phrase_replacements": {
+        "guaranteed win": "strong case",
+        "guaranteed results": "dedicated representation",
+        "guaranteed settlement": "settlement negotiation",
+        "100% success rate": "a strong track record",
+        "we always win": "we fight hard for our clients",
+        "best lawyer": "experienced lawyer",
+        "risk-free": "no-obligation"
+    },
     "validator_rule_toggles": {
         "show_license": true
     },

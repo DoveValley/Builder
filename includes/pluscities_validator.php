@@ -187,7 +187,119 @@ function pluscities_block_body_text(array $b): string
     if (isset($content['items'])) {
         return implode(' ', array_map(fn($i) => ($i['heading'] ?? '') . ' ' . ($i['body'] ?? ''), $content['items']));
     }
-    return (string) ($content['body'] ?? $content['intro'] ?? '');
+    // The plain heading+body shape was missing its own heading here — found
+    // 2026-12-28 while testing the banned-phrases auto-retry: a simple
+    // editable block's heading is real, rendered, visible text (confirmed
+    // live, e.g. "What Affects the Cost of This Procedure"), but every
+    // caller of this function (the banned_phrases check included) was only
+    // ever scanning the body, so a violation sitting in a plain block's
+    // heading specifically would have passed undetected.
+    return (string) ($content['heading'] ?? '') . ' ' . (string) ($content['body'] ?? $content['intro'] ?? '');
+}
+
+/**
+ * The ONE place "does this text contain this banned phrase" is decided —
+ * pluscities_check_banned_phrases() (the real validator),
+ * pluscities_content_has_banned_phrase() (the pre-save retry trigger below),
+ * and pluscities_apply_phrase_replacements()'s own matching all call this,
+ * so the three can never quietly disagree on what counts as a match. Added
+ * 2026-12-28 after finding exactly that disagreement live: the substitution
+ * function already knew "semi-permanent results" is the correctly-hedged,
+ * SAFE form of "permanent results" (left-boundary guard — not preceded by a
+ * letter or hyphen), but both of the two check functions still used a bare
+ * substring match and flagged it as banned anyway, triggering a pointless
+ * retry (wasted AI call) over content that wasn't actually a violation.
+ */
+function pluscities_text_contains_banned_phrase(string $text, string $phrase): bool
+{
+    if ($phrase === '') return false;
+    return (bool) preg_match('/(?<![a-zA-Z-])' . preg_quote($phrase, '/') . '/i', $text);
+}
+
+/**
+ * One not-yet-saved block's content against the same two banned-phrase
+ * sources pluscities_check_banned_phrases() checks on stored blocks —
+ * pluscities_regenerate_block() calls this right after writing, before
+ * ever saving, to retry once automatically. Added 2026-12-28: the writer's
+ * "never use these phrases" prompt instruction already existed in every
+ * block type, but confirmed live that a soft instruction doesn't reliably
+ * hold against an idiomatic phrase ("no downtime" survived on the same
+ * page twice in a row) — a fleet-wide scan found 31 live pages across 3
+ * med-spa clients already carrying a banned phrase as a result. This
+ * doesn't replace the validator (which still catches a second failed
+ * attempt, same as before), it just closes the common case automatically
+ * instead of requiring a human to notice and click Regenerate again.
+ */
+function pluscities_content_has_banned_phrase(array $content, array $client, ?array $nicheResolved): bool
+{
+    $phrases = array_merge($nicheResolved['compliance_preset']['banned_phrases'] ?? [], $client['banned_phrases'] ?? []);
+    if (!$phrases) return false;
+    $text = pluscities_block_body_text(['content_json' => json_encode($content)]);
+    foreach ($phrases as $phrase) {
+        if (pluscities_text_contains_banned_phrase($text, $phrase)) return true;
+    }
+    return false;
+}
+
+/**
+ * The deterministic half of keeping a banned phrase out — applied to a
+ * just-generated block's content right after writing, before it's ever
+ * saved. Unlike pluscities_content_has_banned_phrase()'s retry trigger
+ * (probabilistic — asks the writer to try again and hopes), this swaps in
+ * the compliance preset's own pre-authored, human-reviewed replacement for
+ * each phrase it finds — the phrase literally cannot survive into saved
+ * content, regardless of whether the writer "listens." Only covers
+ * compliance-preset phrases (every one SHOULD have a generic, pre-approved
+ * replacement authored once in the preset file, e.g. "no downtime" ->
+ * "minimal recovery time") — a CLIENT's own custom banned_phrases has no
+ * such generic replacement (it's whatever one client doesn't like the
+ * sound of), so that half still relies on the retry-once fallback.
+ *
+ * Word-boundary aware on the LEFT side only (a letter or hyphen immediately
+ * before the match is excluded) — found live 2026-12-28: a blind replace on
+ * "permanent results" would also corrupt "semi-permanent results" (laser
+ * hair removal's own correctly-hedged claim) into "semi-long-lasting
+ * results". No right-side guard needed for any of today's real phrases,
+ * but the same reasoning would apply there too if a future phrase needed it.
+ */
+function pluscities_apply_phrase_replacements(array $content, ?array $nicheResolved): array
+{
+    $replacements = $nicheResolved['compliance_preset']['phrase_replacements'] ?? [];
+    if (!$replacements) return $content;
+
+    // $isHeading title-cases the replacement text itself — every
+    // replacement is authored lowercase (it's written to drop into the
+    // middle of a sentence, e.g. "requires minimal recovery time"), but a
+    // heading is Title Case. Found live 2026-12-28: without this, "No
+    // Downtime Required" became "minimal recovery time Required" — correct
+    // phrase, wrong case, reads as an obvious bug the moment anyone looks.
+    $rewrite = function (string $text, bool $isHeading) use ($replacements): string {
+        foreach ($replacements as $phrase => $replacement) {
+            if ($phrase === '') continue;
+            $sub = $isHeading ? pluscities_title_case($replacement) : $replacement;
+            $text = preg_replace('/(?<![a-zA-Z-])' . preg_quote($phrase, '/') . '/i', $sub, $text);
+        }
+        return $text;
+    };
+
+    if (isset($content['heading'])) $content['heading'] = $rewrite($content['heading'], true);
+    if (isset($content['body'])) $content['body'] = $rewrite($content['body'], false);
+    if (isset($content['intro'])) $content['intro'] = $rewrite($content['intro'], false);
+    if (isset($content['items'])) {
+        foreach ($content['items'] as &$item) {
+            if (isset($item['heading'])) $item['heading'] = $rewrite($item['heading'], true);
+            if (isset($item['body'])) $item['body'] = $rewrite($item['body'], false);
+        }
+        unset($item);
+    }
+    if (isset($content['faqs'])) {
+        foreach ($content['faqs'] as &$faq) {
+            if (isset($faq['question'])) $faq['question'] = $rewrite($faq['question'], false);
+            if (isset($faq['answer'])) $faq['answer'] = $rewrite($faq['answer'], false);
+        }
+        unset($faq);
+    }
+    return $content;
 }
 
 /**
@@ -203,15 +315,15 @@ function pluscities_check_banned_phrases(array $blocks, array $client, ?array $n
     $clientPhrases = $client['banned_phrases'] ?? [];
 
     foreach ($blocks as $b) {
-        $text = strtolower(pluscities_block_body_text($b));
+        $text = pluscities_block_body_text($b);
         foreach ($compliancePhrases as $phrase) {
-            if ($phrase !== '' && str_contains($text, strtolower($phrase))) {
+            if (pluscities_text_contains_banned_phrase($text, $phrase)) {
                 return ['check' => 'banned_phrases', 'result' => 'fail', 'overridable' => false,
                     'detail' => 'The "' . $b['block_type'] . '" block uses "' . $phrase . '" — banned by this niche\'s compliance preset.'];
             }
         }
         foreach ($clientPhrases as $phrase) {
-            if ($phrase !== '' && str_contains($text, strtolower($phrase))) {
+            if (pluscities_text_contains_banned_phrase($text, $phrase)) {
                 return ['check' => 'banned_phrases', 'result' => 'fail', 'overridable' => true,
                     'detail' => 'The "' . $b['block_type'] . '" block uses "' . $phrase . '" — on this client\'s own banned-phrase list.'];
             }

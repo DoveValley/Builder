@@ -10,6 +10,36 @@ function pluscities_split_csv_field(string $raw): array
 }
 
 /**
+ * The admin textarea format for a compliance preset's phrase_replacements —
+ * one rule per line, "banned phrase => replacement". Paired with
+ * pluscities_format_phrase_replacements_field() below (the reverse), so the
+ * Compliance Presets screen can show/edit this the same simple way
+ * banned_phrases' comma list already works, instead of needing a JSON
+ * textarea. Added 2026-12-28 alongside pluscities_apply_phrase_
+ * replacements() (includes/pluscities_validator.php) specifically so this
+ * stays visible and editable in the panel — not a file someone has to
+ * remember exists.
+ */
+function pluscities_parse_phrase_replacements_field(string $raw): array
+{
+    $out = [];
+    foreach (explode("\n", $raw) as $line) {
+        $line = trim($line);
+        if ($line === '' || !str_contains($line, '=>')) continue;
+        [$phrase, $replacement] = array_map('trim', explode('=>', $line, 2));
+        if ($phrase !== '' && $replacement !== '') $out[$phrase] = $replacement;
+    }
+    return $out;
+}
+
+function pluscities_format_phrase_replacements_field(array $replacements): string
+{
+    $lines = [];
+    foreach ($replacements as $phrase => $replacement) $lines[] = "$phrase => $replacement";
+    return implode("\n", $lines);
+}
+
+/**
  * Sanitize a user-supplied URL (button links, menu links, canonical URLs, etc.)
  * Only allows http(s), tel, mailto, in-page anchors, and relative/site-internal paths.
  * Blocks javascript:, data:, vbscript:, and other dangerous schemes.

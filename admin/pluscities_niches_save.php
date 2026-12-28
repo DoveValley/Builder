@@ -35,6 +35,7 @@ if ($action === 'save_preset') {
     pluscities_preset_save($presetId, [
         'label'                  => trim($_POST['label'] ?? ''),
         'banned_phrases'         => pluscities_split_csv_field((string) ($_POST['banned_phrases'] ?? '')),
+        'phrase_replacements'    => pluscities_parse_phrase_replacements_field((string) ($_POST['phrase_replacements'] ?? '')),
         'validator_rule_toggles' => $toggles,
     ]);
     header('Location: pluscities_niches.php?msg=success:Preset+saved'); exit;

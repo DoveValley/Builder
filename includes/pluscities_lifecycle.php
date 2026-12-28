@@ -1251,6 +1251,14 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
+        if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
+        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+            $retry = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
+            if ($retry['ok']) {
+                $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
+                $result = $retry;
+            }
+        }
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         return $doWrite(
             'UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?',
@@ -1317,6 +1325,14 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
+        if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
+        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+            $retry = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
+            if ($retry['ok']) {
+                $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
+                $result = $retry;
+            }
+        }
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         return $doWrite(
             'UPDATE blocks SET content_json = ?, fact_ids = ?, input_hash = ?, generated_at = ?, origin = "generated", client_grounded = 1 WHERE id = ?',
@@ -1422,6 +1438,14 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
             return ['ok' => true, 'msg' => 'No change in research or client facts since the last generation — skipped.'];
         }
         $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
+        if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
+        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+            $retry = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
+            if ($retry['ok']) {
+                $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
+                $result = $retry;
+            }
+        }
         if (!$result['ok']) return ['ok' => false, 'msg' => $result['msg']];
         // The hero H1 is the one real keyword-match moment on the page — the
         // AI writes a fine BODY paragraph, but left to its own phrasing it's

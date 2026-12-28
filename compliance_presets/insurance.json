@@ -8,6 +8,14 @@
         "no claim denied",
         "lowest rates guaranteed"
     ],
+    "phrase_replacements": {
+        "guaranteed approval": "simple approval process",
+        "guaranteed lowest rate": "competitive rates",
+        "guaranteed coverage": "coverage options",
+        "always covered": "broad coverage options",
+        "no claim denied": "a straightforward claims process",
+        "lowest rates guaranteed": "competitive rates"
+    },
     "validator_rule_toggles": {
         "show_license": true
     },

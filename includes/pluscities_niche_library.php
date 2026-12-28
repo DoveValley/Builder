@@ -168,6 +168,16 @@ function pluscities_preset_defaults(): array
         'preset_id'             => '',
         'label'                 => '',
         'banned_phrases'        => [],
+        // phrase => its pre-approved safe replacement — the deterministic
+        // half of keeping a banned_phrases entry out of saved content
+        // (pluscities_apply_phrase_replacements(), includes/pluscities_
+        // writer.php). Added 2026-12-28 after a fleet-wide scan found 31
+        // live pages across 3 med-spa clients already carrying "no
+        // downtime" despite the writer being told not to use it — a soft
+        // prompt instruction alone doesn't reliably hold. Not every banned
+        // phrase needs an entry here; one with none just falls back to the
+        // prompt instruction + one automatic retry.
+        'phrase_replacements'   => [],
         'validator_rule_toggles' => [],   // e.g. {show_license: true, no_unverifiable_pricing: true, no_outcome_claims: true}
     ];
 }
