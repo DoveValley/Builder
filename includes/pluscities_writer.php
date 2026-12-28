@@ -35,8 +35,20 @@ function pluscities_log_ai_usage(string $client_id, string $action, array $usage
     $outTok = (int) ($usage['output_tokens'] ?? 0);
     if ($client_id === '' || ($inTok === 0 && $outTok === 0)) return;
     $cost = ($inTok / 1_000_000) * 1.0 + ($outTok / 1_000_000) * 5.0;
-    pluscities_db()->prepare('INSERT INTO ai_usage (client_id, action, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        ->execute([$client_id, $action, ANTHROPIC_FAST, $inTok, $outTok, $cost, gmdate('c')]);
+    // Best-effort only, never allowed to fail the real content it's logging
+    // for — found live 2026-12-29: a concurrent bulk regenerate's heavy write
+    // volume hit "database is locked" on this INSERT, and with no guard here
+    // that exception propagated straight up through the writer function,
+    // discarding content that had already been successfully (and expensively)
+    // generated, just because the bookkeeping write afterward failed. Cost
+    // tracking is a nice-to-have; a lost regeneration is a real, paid-for
+    // loss. Never let the former cause the latter again.
+    try {
+        pluscities_db()->prepare('INSERT INTO ai_usage (client_id, action, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$client_id, $action, ANTHROPIC_FAST, $inTok, $outTok, $cost, gmdate('c')]);
+    } catch (\Throwable $e) {
+        error_log('pluscities_log_ai_usage failed (non-fatal): ' . $e->getMessage());
+    }
 }
 
 /**
