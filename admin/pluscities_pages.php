@@ -316,6 +316,10 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 ?>
                 · <span style="color:<?= $bColor ?>;font-weight:<?= $bWeight ?>;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
             <?php endforeach; ?>
+            <?php $pcAiCost = pluscities_client_ai_cost_total($cid); ?>
+            <?php if ($pcAiCost['count'] > 0): ?>
+                · <span style="color:var(--pc-muted,#52607a);" title="Real logged AI spend since 2026-12-29, when cost tracking started — not this client's full lifetime cost">$<?= number_format($pcAiCost['cost'], 2) ?> in AI costs (<?= $pcAiCost['count'] ?> calls)</span>
+            <?php endif; ?>
         </span>
         <?= pluscities_render_active_jobs_html($activeJobs) ?>
         <a class="pc-client-view-link" href="pluscities_client_overview.php?client_id=<?= h($cid) ?>">View client &rarr;</a>

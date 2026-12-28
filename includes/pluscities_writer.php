@@ -40,6 +40,23 @@ function pluscities_log_ai_usage(string $client_id, string $action, array $usage
 }
 
 /**
+ * Lifetime real AI spend for one client — a plain SUM() over ai_usage, the
+ * read-side counterpart to pluscities_log_ai_usage() above. "Lifetime" means
+ * since 2026-12-29 (when logging started), not since the client's real
+ * first page — there's no way to recover cost for calls made before this
+ * existed, and this never pretends otherwise.
+ *
+ * @return array{count:int, cost:float}
+ */
+function pluscities_client_ai_cost_total(string $client_id): array
+{
+    $st = pluscities_db()->prepare('SELECT COUNT(*) n, SUM(cost_usd) total FROM ai_usage WHERE client_id = ?');
+    $st->execute([$client_id]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    return ['count' => (int) ($row['n'] ?? 0), 'cost' => round((float) ($row['total'] ?? 0), 4)];
+}
+
+/**
  * Shared prompt fragment, used by every AI-writer function below — states
  * the page's real primary keyword as the section's required central subject
  * and, if the niche service has any, offers secondary keywords as optional
