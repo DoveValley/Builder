@@ -729,10 +729,10 @@ function pluscities_area_map_caption(string $cityLabel, array $towns, string $do
     $namedList = pluscities_area_map_join($namedDesc);
 
     $opts = [
-        "Coverage centres on {$cityLabel} and reaches {$townCount} surrounding communities, including {$namedList}. Response time is what matters most in the hours after a problem is found, so knowing the ground is part of the job.",
+        "Coverage centres on {$cityLabel} and reaches {$townCount} surrounding communities, including {$namedList}. Being close by means less time between reaching out and getting help.",
         "Based in {$cityLabel}, with {$townCount} nearby communities inside the service area — including {$namedList} — near enough to reach quickly, not just listed on a map.",
         "{$cityLabel} is the centre of the service area, which extends to {$townCount} surrounding towns such as {$namedList}. The map shows how far that reaches.",
-        "Serving {$cityLabel} and {$townCount} communities around it, including {$namedList}. Local knowledge of how each area is built shapes how the work is handled there.",
+        "Serving {$cityLabel} and {$townCount} communities around it, including {$namedList}. Local familiarity with the area shapes how service is handled there.",
     ];
     $domain = strtolower(trim($domain));
     $idx = $domain !== '' ? (crc32('area-map-caption|' . $domain) % count($opts)) : 0;

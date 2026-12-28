@@ -42,11 +42,13 @@ function pluscities_keyword_focus_instruction(array $context): string
     $instruction = " This section's subject is \"$primary\" — stay focused on it throughout, but use "
         . "that exact phrase sparingly: once near the start of the section is usually enough, and "
         . "never more than twice. Everywhere else, refer to it naturally — a shorter form, a pronoun "
-        . "(\"it\", \"this\"), or the general subject (\"your system\", \"this problem\", \"the repair\") "
-        . "the way a real person would talk about it, not a repeated keyword. Never force the exact "
-        . "phrase into a sentence where it reads awkwardly or backwards (e.g. treating a repair/cleanup/"
-        . "installation-type keyword as if it were the thing that breaks, rather than the fix for what "
-        . "breaks) — rephrase naturally instead.";
+        . "(\"it\", \"this\"), or a generic noun that genuinely fits THIS business (e.g. \"the repair\" for "
+        . "a home-trades service, \"the procedure\" or \"the treatment\" for a medical/dental one, \"the "
+        . "filing\" for a legal one — pick whichever actually matches, never default to a home-repair word "
+        . "for a non-home-trades business) the way a real person would talk about it, not a repeated "
+        . "keyword. Never force the exact phrase into a sentence where it reads awkwardly or backwards "
+        . "(e.g. treating a repair/cleanup/installation-type keyword as if it were the thing that breaks, "
+        . "rather than the fix for what breaks) — rephrase naturally instead.";
     $secondary = array_values(array_filter(array_map('trim', (array) ($context['secondary_keywords'] ?? []))));
     if ($secondary) {
         // Tightened 2026-12-22 — real pages were independently stuffing the
@@ -213,6 +215,53 @@ function pluscities_find_invented_tag(string $body, array $validIds): ?string
 }
 
 /**
+ * A real tag can still sit next to a fabricated NUMBER — found live
+ * 2026-12-28: the model tagged a real ADA fact card (which only says
+ * implants are "popular and effective") but wrote "success rates typically
+ * exceeding 95%" right next to the tag, making an invented statistic read
+ * as sourced. pluscities_find_invented_tag() only checks that the TAG
+ * itself is real; it says nothing about whether the surrounding sentence's
+ * claim actually matches. Scoped to percentages and dollar amounts
+ * specifically (the two concrete fabrication patterns actually seen) rather
+ * than every digit in a sentence, to keep false positives low (a zip code
+ * or a plain count like "3 visits" isn't the risk this guards against).
+ *
+ * @return string|null null if every tagged sentence's numbers check out; otherwise a description of the first mismatch
+ */
+function pluscities_find_fabricated_number(string $body, array $fact_cards): ?string
+{
+    $factById = [];
+    foreach ($fact_cards as $fc) $factById[$fc['id']] = $fc;
+
+    // A character window around the tag, not a sentence split — confirmed
+    // live the model often places a tag as its own trailing fragment right
+    // AFTER the sentence it's citing ("...exceeding 95%... [[fc_x]] More
+    // text."), which a sentence-boundary split puts in a different
+    // "sentence" than the number it's meant to support, missing it
+    // entirely. 220 chars back covers a realistic one-to-two-sentence claim
+    // before the tag; 40 forward catches a trailing qualifier after it.
+    if (!preg_match_all('/\[\[([a-zA-Z0-9_]+)\]\]/', $body, $all, PREG_OFFSET_CAPTURE)) return null;
+    foreach ($all[1] as [$tag, $pos]) {
+        if (!isset($factById[$tag])) continue; // pluscities_find_invented_tag() already covers this case
+
+        $start = max(0, $pos - 220);
+        $window = substr($body, $start, ($pos - $start) + 40);
+
+        preg_match_all('/\d+(?:\.\d+)?%|\$\d[\d,]*(?:\.\d+)?/', $window, $nums);
+        if (!$nums[0]) continue;
+
+        $factText = preg_replace('/[,$]/', '', (string) ($factById[$tag]['claim'] ?? '') . ' ' . (string) ($factById[$tag]['quote'] ?? ''));
+        foreach ($nums[0] as $num) {
+            $digits = preg_replace('/[,$]/', '', $num);
+            if (strpos($factText, $digits) === false) {
+                return "\"$num\" appears next to [[$tag]] but isn't in that fact's own claim/quote text";
+            }
+        }
+    }
+    return null;
+}
+
+/**
  * Writes one AI-authored (editable) block, grounded in up to two allowed
  * sources per spec Section 4: fact cards (need a [[fact_id]] tag on every
  * specific claim) and the client's own profile (stated directly, no tag —
@@ -248,12 +297,17 @@ function pluscities_editable_block_topic_hint(string $block_type): string
         'hazards'                => 'real risks or problems that develop specifically when this need goes unaddressed in this city',
         'neighborhoods'          => 'this specific service, genuinely tied to the real ZIP code(s), landmarks, and/or '
             . 'named neighborhoods provided below as client facts — mention them specifically and explain why THIS '
-            . 'service matters for homes/businesses in that real area, rather than describing the city in general terms',
+            . 'service matters for people in that real area, rather than describing the city in general terms. '
+            . 'Never assume the audience are homeowners/business owners specifically — this niche might not be '
+            . 'home-trades at all (e.g. medical, legal, retail clients)',
         'climate_data'           => 'how this city\'s climate or seasonal weather patterns specifically affect this service',
         'permits'                => 'local permitting or regulatory requirements that apply to this specific type of work in this city',
         'hoa_rules'              => 'homeowner-association rules or considerations relevant to this specific service',
         'utilities'              => 'how this service relates to the city\'s utility providers or infrastructure',
-        'cost_factors'           => 'the specific factors that drive price up or down for this exact service — not a sales pitch, just what affects cost',
+        'cost_factors'           => 'the specific factors that drive price up or down for this exact service — not a sales pitch, just what affects cost. '
+            . 'If a cited fact includes an actual number (a price range, percentage, etc.), state that number directly in the '
+            . 'text rather than describing cost only in vague terms like "varies" — a real figure is more useful to a reader '
+            . 'than a generality, as long as it\'s the exact number the cited fact actually gives',
         'cited_expert_guidance'  => 'advice attributed to a real, named, citable expert source — this section must actually reference a real external authority, not generic reassurance',
         'maintenance'            => 'ongoing upkeep or care the customer can do BETWEEN professional visits for this specific service',
         'before_the_tech_arrives' => 'concrete, immediate safety steps a homeowner should take RIGHT NOW while waiting for help to arrive for this specific service — e.g. how to shut off the relevant utility (water main, breaker), what areas to stay away from, and what to photograph/document for an insurance claim before anything gets cleaned up or moved',
@@ -351,12 +405,15 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
             return ['ok' => false, 'msg' => 'Writer did not return usable content.', 'content' => null, 'fact_ids' => []];
         }
         $invented = pluscities_find_invented_tag((string) $json['body'], $validIds);
-        if ($invented === null) {
+        $fabricatedNumber = $invented === null ? pluscities_find_fabricated_number((string) $json['body'], $fact_cards) : null;
+        if ($invented === null && $fabricatedNumber === null) {
             $factIds = array_values(array_intersect(pluscities_extract_fact_ids((string) $json['body']), $validIds));
             return ['ok' => true, 'msg' => '', 'content' => ['heading' => (string) $json['heading'], 'body' => (string) $json['body']], 'fact_ids' => $factIds];
         }
     }
-    return ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []];
+    return $invented !== null
+        ? ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []]
+        : ['ok' => false, 'msg' => 'The writer attached a fabricated number to a real citation twice in a row (' . $fabricatedNumber . ') — refusing to accept it.', 'content' => null, 'fact_ids' => []];
 }
 
 /**
@@ -435,11 +492,14 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         if (!is_array($json) || empty($json['items'])) return ['ok' => false, 'msg' => 'Writer did not return usable content.', 'content' => null, 'fact_ids' => []];
 
         $invented = null;
+        $fabricatedNumber = null;
         foreach ($json['items'] as $item) {
             $invented = pluscities_find_invented_tag((string) ($item['body'] ?? ''), $validIds);
             if ($invented !== null) break;
+            $fabricatedNumber = pluscities_find_fabricated_number((string) ($item['body'] ?? ''), $fact_cards);
+            if ($fabricatedNumber !== null) break;
         }
-        if ($invented === null) {
+        if ($invented === null && $fabricatedNumber === null) {
             $allFactIds = [];
             foreach ($json['items'] as $item) {
                 $allFactIds = array_merge($allFactIds, array_intersect(pluscities_extract_fact_ids((string) ($item['body'] ?? '')), $validIds));
@@ -447,7 +507,9 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
             return ['ok' => true, 'msg' => '', 'content' => ['items' => $json['items']], 'fact_ids' => array_values(array_unique($allFactIds))];
         }
     }
-    return ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []];
+    return $invented !== null
+        ? ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []]
+        : ['ok' => false, 'msg' => 'The writer attached a fabricated number to a real citation twice in a row (' . $fabricatedNumber . ') — refusing to accept it.', 'content' => null, 'fact_ids' => []];
 }
 
 /**
@@ -681,11 +743,14 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
         if (!is_array($json) || empty($json['faqs'])) return ['ok' => false, 'msg' => 'Writer did not return usable FAQ content.', 'content' => null, 'fact_ids' => []];
 
         $invented = null;
+        $fabricatedNumber = null;
         foreach ($json['faqs'] as $faq) {
             $invented = pluscities_find_invented_tag((string) ($faq['answer'] ?? ''), $validIds);
             if ($invented !== null) break;
+            $fabricatedNumber = pluscities_find_fabricated_number((string) ($faq['answer'] ?? ''), $fact_cards);
+            if ($fabricatedNumber !== null) break;
         }
-        if ($invented === null) {
+        if ($invented === null && $fabricatedNumber === null) {
             $allFactIds = [];
             foreach ($json['faqs'] as $faq) {
                 $allFactIds = array_merge($allFactIds, array_intersect(pluscities_extract_fact_ids((string) ($faq['answer'] ?? '')), $validIds));
@@ -693,7 +758,9 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
             return ['ok' => true, 'msg' => '', 'content' => ['faqs' => $json['faqs']], 'fact_ids' => array_values(array_unique($allFactIds))];
         }
     }
-    return ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []];
+    return $invented !== null
+        ? ['ok' => false, 'msg' => 'The writer cited a fact it was never given (' . $invented . ') twice in a row — refusing to accept it rather than silently dropping the claim.', 'content' => null, 'fact_ids' => []]
+        : ['ok' => false, 'msg' => 'The writer attached a fabricated number to a real citation twice in a row (' . $fabricatedNumber . ') — refusing to accept it.', 'content' => null, 'fact_ids' => []];
 }
 
 /**
@@ -2003,7 +2070,28 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
 
         $html = '<section class="lpc-service-area lpc-fullbleed"><div class="lpc-band-inner"><h2>Related Services</h2>';
         if (!empty($content['hub_address'])) {
-            $html .= '<p>Serving this area' . (!empty($content['drive_minutes']) ? ' — about ' . (int) $content['drive_minutes'] . ' min from our ' . htmlspecialchars($content['hub_address']) . ' location' : '') . '.</p>';
+            // Found live 2026-12-28: this page's own city can BE the hub's
+            // home city (every target city gets the same configured drive-
+            // time default, including the hub's own) — rendering "about 20
+            // min from our Raleigh location" ON the Raleigh page itself is
+            // nonsensical self-reference. A simple substring match against
+            // the hub address catches this without needing a dedicated
+            // "is this the home city" flag on the client record.
+            $isHomeCity = $city_id && stripos($content['hub_address'], pluscities_city_label($city_id)) !== false;
+            if ($isHomeCity) {
+                // Found live 2026-12-28: "our home base" implies a real
+                // physical office, which a referral-model business doesn't
+                // have (it connects customers to INDEPENDENT providers) —
+                // same overclaiming rule pluscities_voice_tone_instruction()
+                // already enforces for AI-written prose, applied here too
+                // since this sentence is hardcoded, not AI-written.
+                $isReferral = (($client ?? [])['business_model'] ?? 'company') === 'referral';
+                $html .= $isReferral
+                    ? '<p>Serving ' . htmlspecialchars($content['hub_address']) . ' directly.</p>'
+                    : '<p>This is our home base in ' . htmlspecialchars($content['hub_address']) . '.</p>';
+            } else {
+                $html .= '<p>Serving this area' . (!empty($content['drive_minutes']) ? ' — about ' . (int) $content['drive_minutes'] . ' min from our ' . htmlspecialchars($content['hub_address']) . ' location' : '') . '.</p>';
+            }
         }
         if ($links) {
             $html .= '<div class="lpc-service-area-links">';
