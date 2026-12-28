@@ -740,6 +740,42 @@ function pluscities_niche_build_checklist(?array $resolved_niche): array
         }
     }
 
+    // Other catalog topics researched — added 2026-12-28 after a real, silent
+    // gap: dental-practice's cost_factors had a real niche_research_topic_
+    // catalog entry (query + claim_hint both set) but ZERO fact cards ever,
+    // for any city — every cost_factors block across every dental-practice
+    // client silently stayed on stale/placeholder content and nothing in
+    // this checklist caught it, because 'authority_research' above only
+    // checks the subset of catalog topics cited_expert_guidance can reach,
+    // not the whole catalog. Found by accident, responding to a live SEO
+    // review, not by this checklist — exactly the gap this item closes.
+    // Scoped to topics NOT already covered by 'authority_research' (no
+    // double-reporting the same gap twice under two different labels).
+    // 'climate_data' excluded even if a catalog entry exists for it (found
+    // live on septic-services) — that block type is dataset-sourced (NOAA
+    // charts), not fact-card-sourced, by design (see pluscities_regenerate_
+    // block()'s own exemption list) — a catalog entry for it is structurally
+    // unreachable, not a real research gap, so flagging it here would be a
+    // false alarm.
+    $otherCatalogTopics = array_values(array_diff(array_keys($n['niche_research_topic_catalog'] ?? []), $catalogTopics, ['climate_data']));
+    if (!$otherCatalogTopics) {
+        $items[] = ['id' => 'other_topics_research', 'label' => 'Other catalog topics researched', 'status' => 'pass',
+            'detail' => 'N/A — no other niche_research_topic_catalog entries beyond cited_expert_guidance\'s own.'];
+    } else {
+        $st = pluscities_db()->prepare('SELECT COUNT(*) FROM fact_cards WHERE scope = "niche" AND scope_key = ? AND status = "active" AND topic = ?');
+        $neverResearched = [];
+        foreach ($otherCatalogTopics as $t) {
+            $st->execute([$n['niche_id'], $t]);
+            if ((int) $st->fetchColumn() === 0) $neverResearched[] = $t;
+        }
+        $items[] = $neverResearched
+            ? ['id' => 'other_topics_research', 'label' => 'Other catalog topics researched', 'status' => 'fail',
+                'detail' => 'Has a catalog entry (query + claim_hint) but ZERO fact cards, ever: ' . implode(', ', $neverResearched)
+                    . ' — any block using this topic silently writes with no real citation until this is researched (pluscities_research_niche_topic() or a manual pluscities_research_run() override).']
+            : ['id' => 'other_topics_research', 'label' => 'Other catalog topics researched', 'status' => 'pass',
+                'detail' => 'All ' . count($otherCatalogTopics) . ' other catalog topic(s) have at least one real fact card.'];
+    }
+
     // Opt-in, not required — a niche with no real deployed clients yet
     // (nothing to ground a real population cutoff in) correctly stays 'warn'
     // rather than 'fail'; see pluscities_city_tier_default_services()'s own
