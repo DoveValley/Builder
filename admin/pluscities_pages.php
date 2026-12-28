@@ -153,6 +153,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-pages-table{width:100%;border-collapse:collapse;background:#fff;}
 .pc-pages-table th{text-align:center;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;color:var(--pc-muted,#52607a);padding:10px 8px;background:var(--pc-mist,#f4f7fb);border-bottom:1px solid var(--pc-line,#e2e8f2);}
 .pc-pages-table th.pc-th-left{text-align:left;}
+.pc-col-summary-row td{text-align:center;padding:5px 8px;background:#fff;border-bottom:2px solid var(--pc-line,#e2e8f2);font-size:.82rem;}
 .pc-pages-table td{padding:10px 8px;border-bottom:1px solid var(--pc-mist,#f4f7fb);font-size:.85rem;text-align:center;vertical-align:middle;}
 .pc-pages-table td.pc-td-left{text-align:left;}
 .pc-pages-table tr:last-child td{border-bottom:none;}
@@ -420,20 +421,87 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         </details>
     </div>
 
+    <?php
+    // One number per column, not per row — a glance at the whole client's
+    // table without reading every row. Added 2026-12-29, Scott: "a checkmark
+    // means everything in that column is green... a number means there's N
+    // problems." Scoped to red+amber only, by Scott's own choice — gray
+    // ("not started yet") and blue ("optional, nothing to fix") are
+    // deliberately NOT problems, matching every color-meaning fix earlier
+    // this session. Researched/Up to Date/Live have no red or amber dot
+    // state at all under today's design (confirmed by reading their render
+    // code, not assumed) — they always show a checkmark, which is correct,
+    // not a gap: there's nothing in those 3 columns this summary could ever
+    // need to surface.
+    $pcColProblems = ['written' => 0, 'validated' => 0, 'approved' => 0, 'published' => 0];
+    foreach ($entry['rows_by_city'] as $cityRows) {
+        foreach ($cityRows as $r) {
+            $d = $r['dots'];
+            if (!$d['written'] && $d['pending_change']) $pcColProblems['written']++;
+            if (!$d['validated']) $pcColProblems['validated']++;
+            if (!$d['approved'] && $d['pending_change']) $pcColProblems['approved']++;
+            if (!$d['published'] && $d['pending_change']) $pcColProblems['published']++;
+        }
+    }
+    $pcColCell = function ($n) {
+        return $n ? '<span style="color:#991b1b;font-weight:700;">' . (int) $n . '</span>' : '<span style="color:#15803d;" title="Nothing in this column needs attention">&#10003;</span>';
+    };
+    ?>
     <table class="pc-pages-table">
     <thead><tr>
         <th style="width:28px;"></th>
         <th style="width:50px;" title="Empty circle — nothing locked. Half-filled — some blocks locked. Fully filled — every block locked, Regenerate skips the whole page.">Locked</th>
         <th class="pc-th-left">City/Page</th>
         <th>Researched</th><th>Up to Date</th><th>Written</th><th>Validated</th><th>Approved</th><th>Published</th><th>Live</th>
-    </tr></thead>
+    </tr>
+    <tr class="pc-col-summary-row" title="One number per column — how many pages in this table need real attention there. A checkmark means that column is entirely clear.">
+        <td></td>
+        <td></td>
+        <td class="pc-td-left" style="font-size:.72rem;color:var(--pc-muted,#52607a);">Needs attention:</td>
+        <td><span style="color:#15803d;">&#10003;</span></td>
+        <td><span style="color:#15803d;">&#10003;</span></td>
+        <td><?= $pcColCell($pcColProblems['written']) ?></td>
+        <td><?= $pcColCell($pcColProblems['validated']) ?></td>
+        <td><?= $pcColCell($pcColProblems['approved']) ?></td>
+        <td><?= $pcColCell($pcColProblems['published']) ?></td>
+        <td><span style="color:#15803d;">&#10003;</span></td>
+    </tr>
+    </thead>
     <tbody>
     <?php $pcClientNiche = pluscities_niche_resolved($entry['rows_by_city'] ? (reset($entry['rows_by_city'])[0]['client']['niche_id'] ?? '') : '') ?: []; ?>
     <?php foreach ($entry['rows_by_city'] as $cityId => $cityRows): $cityResearch = pluscities_city_research_coverage($cityId, $pcClientNiche); ?>
+        <?php
+        // Valid-city check — added 2026-12-29, Scott: "a lot of time tonight
+        // was spent because there weren't valid cities identified in the
+        // list." Reuses pluscities_check_service_radius() exactly as-is (it
+        // only ever reads $page['city_id'], so a synthetic one-key array is
+        // a real reuse, not a second copy of this logic) — the same check
+        // that was previously only ever discoverable buried inside a failing
+        // page's Validated popover, now surfaced once per city instead of
+        // once per page under it.
+        $pcCityValid = pluscities_check_service_radius(['city_id' => $cityId], $cityRows[0]['client']);
+        ?>
         <tr class="pc-city-group-row">
             <td><input type="checkbox" name="city_ids[]" value="<?= h($cityId) ?>" form="pc-research-form-<?= h($cid) ?>" class="pc-city-check"></td>
             <td></td>
-            <td class="pc-td-left" style="font-weight:700;"><?= h($cityId) ?></td>
+            <td class="pc-td-left" style="font-weight:700;">
+                <?= h($cityId) ?>
+                <?php if ($pcCityValid['result'] === 'pass'): ?>
+                    <span style="color:#15803d;" title="This city is on the client's real service area list">&#10003;</span>
+                <?php else: ?>
+                    <span style="color:#991b1b;font-weight:700;" title="<?= h($pcCityValid['detail']) ?>">&#10007; Not a valid city</span>
+                    <?php if (in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
+                        <form method="post" action="pluscities_pages_save.php" style="display:inline;" onsubmit="return confirm('Add <?= h($cityId) ?> to this client\'s service area? This is a real claim that the client serves this city.');">
+                            <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                            <input type="hidden" name="client_id" value="<?= h($cid) ?>">
+                            <input type="hidden" name="city" value="<?= h($filterCity) ?>">
+                            <input type="hidden" name="service" value="<?= h($filterService) ?>">
+                            <input type="hidden" name="city_id" value="<?= h($cityId) ?>">
+                            <button type="submit" name="action" value="add_service_area" class="btn-sm-outline" style="font-size:.68rem;padding:1px 6px;">Add to service area</button>
+                        </form>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </td>
             <td style="position:relative;">
                 <?php if ($cityResearch['status'] === 'current' && $cityResearch['researched'] === $cityResearch['total']): ?>
                     <span class="pc-dot on" title="Every research topic this niche needs has been researched for this city"></span>

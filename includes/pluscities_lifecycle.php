@@ -2856,6 +2856,20 @@ function pluscities_block_research_topic(string $block_type): ?string
  */
 function pluscities_block_input_hash(array $facts, array $clientFacts, array $context, array $extra = []): string
 {
+    // 'client_id' is logging metadata (added to $context 2026-12-29 so the
+    // writer functions could attribute an AI cost-log row to the right
+    // client), never a real content input — found live 2026-12-29: it broke
+    // staleness detection fleet-wide the moment it was added, because this
+    // function is fed by TWO separately hand-written $context builders
+    // (pluscities_regenerate_block() and pluscities_page_research_status(),
+    // whose own doc comment explicitly warns they must "mirror exactly, field
+    // for field") and only one of them got the new key. A page regenerated
+    // after that change would show "stale" again immediately, forever — the
+    // write-time hash included client_id, the check-time hash never did.
+    // Stripped here, once, so neither builder has to carry this field for
+    // the comparison to work, and no future metadata-only addition to
+    // $context can silently break this again the same way.
+    unset($context['client_id']);
     return hash('sha256', json_encode([$facts, $clientFacts, $context, $extra]));
 }
 
