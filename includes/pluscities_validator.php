@@ -252,12 +252,33 @@ function pluscities_check_invented_prices(array $blocks, array $client, string $
             if (!empty($census[$field])) $allowed[] = '$' . number_format((float) $census[$field]);
         }
     }
+    $db = pluscities_db();
     foreach ($blocks as $b) {
         if ($b['classification'] === 'client-supplied') continue; // the client's own words, not a claim to check
         $text = pluscities_block_body_text($b);
         if (preg_match_all('/\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?/', $text, $m)) {
+            // A dollar figure that comes from the block's own cited fact
+            // card (e.g. "average insurance claim was $17,240" tagged
+            // [[fact_id]]) isn't invented — it's a researched statistic,
+            // same tier as the price_ranges/census allowances above. Found
+            // live 2026-12-28: a real III claim-cost fact failed this check
+            // even though pluscities_check_unsupported_claim() already
+            // confirmed the tag itself is real and the number matches the
+            // fact's own quote.
+            $blockAllowed = $allowed;
+            $factIds = json_decode((string) ($b['fact_ids'] ?? '[]'), true) ?: [];
+            if ($factIds) {
+                $fcStmt = $db->prepare('SELECT claim, quote FROM fact_cards WHERE id IN (' . implode(',', array_fill(0, count($factIds), '?')) . ')');
+                $fcStmt->execute($factIds);
+                foreach ($fcStmt->fetchAll(PDO::FETCH_ASSOC) as $fc) {
+                    $factText = ($fc['claim'] ?? '') . ' ' . ($fc['quote'] ?? '');
+                    if (preg_match_all('/\$\d{1,3}(?:,\d{3})*(?:\.\d{2})?/', $factText, $fm)) {
+                        $blockAllowed = array_merge($blockAllowed, $fm[0]);
+                    }
+                }
+            }
             foreach ($m[0] as $found) {
-                if (!in_array($found, $allowed, true)) {
+                if (!in_array($found, $blockAllowed, true)) {
                     return ['check' => 'invented_prices', 'result' => 'fail',
                         'detail' => 'The "' . $b['block_type'] . '" block states a price (' . $found . ') the client never supplied.'];
                 }
