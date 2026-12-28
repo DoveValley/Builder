@@ -2353,7 +2353,17 @@ function pluscities_page_status(array $row): array
         } elseif ($checkName === 'stale_facts') {
             $draftBlock = ['category' => 'blocked_needs_regenerate', 'label' => 'Blocked — needs regenerate' . $suffix, 'detail' => $fail['detail'] ?? ''];
         } else {
-            $draftBlock = ['category' => 'blocked_other', 'label' => 'Blocked — ' . $checkName, 'detail' => $fail['detail'] ?? ''];
+            // Keyed by the REAL check name, not one shared "blocked_other"
+            // bucket — confirmed live, 2026-12-28: lumping banned_phrases,
+            // client_facts, and service_radius failures into one category
+            // made the per-client breakdown report "5 blocked on banned
+            // phrases" when it was actually 3 different, unrelated problems
+            // (a label collision, since only the last-seen page's label
+            // survived the breakdown's per-category dictionary). Each real
+            // check name is now its own category, so every distinct problem
+            // gets its own accurate count and label.
+            $niceCheckName = str_replace('_', ' ', $checkName);
+            $draftBlock = ['category' => 'blocked_' . $checkName, 'label' => 'Blocked — ' . $niceCheckName . $suffix, 'detail' => $fail['detail'] ?? ''];
         }
     } elseif (!$d['written']) {
         // Reached only when validation either passed or hasn't caught this
@@ -2399,11 +2409,14 @@ function pluscities_page_status(array $row): array
  */
 function pluscities_pages_status_breakdown(array $rows): array
 {
-    $order = [
-        'blocked_missing_citation', 'blocked_needs_regenerate', 'blocked_other',
-        'not_researched', 'needs_content', 'needs_validation',
-        'ready_to_approve', 'ready_to_publish', 'live_update_pending',
-    ];
+    // The two named-up-front categories first, then every OTHER real check
+    // name's own "blocked_<check>" category (each check now gets its own
+    // category — see pluscities_page_status()'s 2026-12-28 fix — so none of
+    // these collide or overwrite each other's label), then the rest in
+    // priority order.
+    $leadOrder = ['blocked_missing_citation', 'blocked_needs_regenerate'];
+    $trailOrder = ['not_researched', 'needs_content', 'needs_validation', 'ready_to_approve', 'ready_to_publish', 'live_update_pending'];
+
     $counts = [];
     $labels = [];
     foreach ($rows as $r) {
@@ -2413,8 +2426,12 @@ function pluscities_pages_status_breakdown(array $rows): array
         $counts[$cat] = ($counts[$cat] ?? 0) + 1;
         $labels[$cat] = $status['label'];
     }
+
+    $otherBlocked = array_filter(array_keys($counts), fn($cat) => str_starts_with($cat, 'blocked_') && !in_array($cat, $leadOrder, true));
+    sort($otherBlocked);
+
     $out = [];
-    foreach ($order as $cat) {
+    foreach (array_merge($leadOrder, $otherBlocked, $trailOrder) as $cat) {
         if (!empty($counts[$cat])) $out[] = ['label' => $labels[$cat], 'count' => $counts[$cat]];
     }
     return $out;

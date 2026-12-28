@@ -162,6 +162,7 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#d1d5db;}
 .pc-dot.on{background:#15803d;}
 .pc-dot.fail{background:#dc2626;cursor:pointer;}
+.pc-dot.pending{background:#d97706;}
 .pc-dot-btn{background:none;border:none;padding:4px;cursor:pointer;}
 .pc-page-link{font-weight:700;color:var(--pc-ink,#1c2b45);text-decoration:none;}
 .pc-page-link:hover{text-decoration:underline;}
@@ -370,6 +371,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <strong style="font-size:.82rem;">Select all:</strong>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-pages"> Pages</label>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
+        <label style="font-size:.84rem;" title="Everything except Live and Unpublished — the same set the status breakdown above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
     </div>
 
     <table class="pc-pages-table">
@@ -409,14 +411,14 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             </td>
             <td colspan="6"></td>
         </tr>
-        <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); ?>
+        <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); $pcNeedsUpdate = !in_array($pcStatus['category'], ['live', 'unpublished'], true); ?>
         <tr>
-            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>"></td>
+            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>"></td>
             <td class="pc-td-left" style="padding-left:24px;">
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <br>
                 <?php
-                $pcStatusClass = in_array($pcStatus['category'], ['blocked_missing_citation', 'blocked_needs_regenerate', 'blocked_other'], true) ? 'pc-status-pill-red'
+                $pcStatusClass = str_starts_with($pcStatus['category'], 'blocked_') ? 'pc-status-pill-red'
                     : (in_array($pcStatus['category'], ['ready_to_approve', 'ready_to_publish', 'live_update_pending'], true) ? 'pc-status-pill-amber'
                     : (in_array($pcStatus['category'], ['not_researched', 'needs_content', 'needs_validation'], true) ? 'pc-status-pill-gray' : ''));
                 ?>
@@ -447,7 +449,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <span class="pc-dot" title="No usable research exists yet for this page's own topics"></span>
                 <?php endif; ?>
             </td>
-            <td><span class="pc-dot <?= $d['written'] ? 'on' : '' ?>"></span><?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?></td>
+            <td><span class="pc-dot <?= $d['written'] ? 'on' : ($d['pending_change'] ? 'pending' : '') ?>" <?= (!$d['written'] && $d['pending_change']) ? 'title="Live page is unaffected — a newer draft needs this step before it can replace what\'s live"' : '' ?>></span><?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?></td>
             <td style="position:relative;">
                 <?php if ($d['validated']): ?>
                     <span class="pc-dot on"></span><?php if ($d['validated_at']): ?><span class="pc-date-code"><?= h($d['validated_at']) ?></span><?php endif; ?>
@@ -470,8 +472,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     </div>
                 <?php endif; ?>
             </td>
-            <td><span class="pc-dot <?= $d['approved'] ? 'on' : '' ?>"></span><?php if ($d['approved_at']): ?><span class="pc-date-code"><?= h($d['approved_at']) ?></span><?php endif; ?></td>
-            <td><span class="pc-dot <?= $d['published'] ? 'on' : '' ?>"></span><?php if ($d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
+            <td><span class="pc-dot <?= $d['approved'] ? 'on' : ($d['pending_change'] ? 'pending' : '') ?>" <?= (!$d['approved'] && $d['pending_change']) ? 'title="Live page is unaffected — a newer draft needs to be approved before it can replace what\'s live"' : '' ?>></span><?php if ($d['approved_at']): ?><span class="pc-date-code"><?= h($d['approved_at']) ?></span><?php endif; ?></td>
+            <td><span class="pc-dot <?= $d['published'] ? 'on' : ($d['pending_change'] ? 'pending' : '') ?>" <?= (!$d['published'] && $d['pending_change']) ? 'title="Live page is unaffected — a newer draft needs to be published to replace what\'s live"' : '' ?>></span><?php if ($d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
             <td><span class="pc-dot <?= $d['live'] ? 'on' : ($d['unpublished'] ? 'fail' : '') ?>" <?= $d['unpublished'] ? 'title="Unpublished — was live, pulled down"' : '' ?>></span><?php if ($d['live'] && $d['published_at']): ?><span class="pc-date-code"><?= h($d['published_at']) ?></span><?php endif; ?></td>
         </tr>
         <?php endforeach; ?>
@@ -524,6 +526,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         var cityBoxes    = details.querySelectorAll('.pc-city-check');
         var selectAllPages  = details.querySelector('.pc-select-all-pages');
         var selectAllCities = details.querySelector('.pc-select-all-cities');
+        var selectAllNeedsUpdate = details.querySelector('.pc-select-all-needs-update');
         var pagesActionEls  = details.querySelectorAll('.pc-pages-action-btn');
         var citiesActionEls = details.querySelectorAll('.pc-cities-action-btn');
         var countEl   = details.querySelector('.pc-research-count');
@@ -550,8 +553,10 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             rowBoxes.forEach(function (b) { b.disabled = (mode === 'cities'); });
             selectAllCities.disabled = (mode === 'pages');
             selectAllPages.disabled = (mode === 'cities');
+            selectAllNeedsUpdate.disabled = (mode === 'cities');
             if (mode !== 'cities') selectAllCities.checked = false;
             if (mode !== 'pages') selectAllPages.checked = false;
+            if (mode !== 'pages') selectAllNeedsUpdate.checked = false;
             pagesActionEls.forEach(function (el) { el.disabled = (mode === 'cities'); });
             citiesActionEls.forEach(function (el) { el.disabled = (mode === 'pages'); });
             pagesDisabledHint.style.display  = (mode === 'cities') ? '' : 'none';
@@ -566,6 +571,16 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         });
         selectAllCities.addEventListener('change', function () {
             cityBoxes.forEach(function (b) { b.checked = selectAllCities.checked; });
+            refreshMode();
+        });
+        // Checks exactly the rows flagged data-needs-update="1" (everything
+        // except Live/Unpublished — same definition the status breakdown
+        // line above uses) and clears every other page row, same all-or-
+        // nothing behavior as the plain "Pages" select-all.
+        selectAllNeedsUpdate.addEventListener('change', function () {
+            rowBoxes.forEach(function (b) {
+                b.checked = selectAllNeedsUpdate.checked && b.dataset.needsUpdate === '1';
+            });
             refreshMode();
         });
         refreshMode();
