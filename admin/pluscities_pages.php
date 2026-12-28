@@ -235,7 +235,7 @@ if ($downloadAgencyId): ?>
     <span><span class="pc-status-dot yellow"></span> Amber — your turn, one click away (approve/publish/regenerate)</span>
     <span><span class="pc-dot" style="width:11px;height:11px;"></span> Gray — not started yet, nothing wrong</span>
     <span><span class="pc-status-dot green"></span> Green — done</span>
-    <span><span class="pc-dot info" style="width:11px;height:11px;"></span> Blue — FYI only, nothing to fix</span>
+    <span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1d4ed8;"></span> Blue (client summary line only) — FYI only, nothing to fix</span>
 </p>
 
 <form method="post" action="pluscities_pages_save.php" id="pc-fleet-form" class="pc-bulk-bar">
@@ -433,10 +433,18 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     // code, not assumed) — they always show a checkmark, which is correct,
     // not a gap: there's nothing in those 3 columns this summary could ever
     // need to surface.
-    $pcColProblems = ['written' => 0, 'validated' => 0, 'approved' => 0, 'published' => 0];
-    foreach ($entry['rows_by_city'] as $cityRows) {
+    // 'uptodate' added 2026-12-29 — Scott chose to make the stale-research
+    // dot amber again (was blue/"info", not counted here) specifically so
+    // it's easier to see, understanding that folds it back in with genuine
+    // "your turn" items rather than keeping it visually separate as FYI-only.
+    $pcColProblems = ['uptodate' => 0, 'written' => 0, 'validated' => 0, 'approved' => 0, 'published' => 0];
+    $pcInvalidCities = 0;
+    foreach ($entry['rows_by_city'] as $cityId => $cityRows) {
+        $cityCheck = pluscities_check_service_radius(['city_id' => $cityId], $cityRows[0]['client']);
+        if ($cityCheck['result'] !== 'pass') $pcInvalidCities++;
         foreach ($cityRows as $r) {
             $d = $r['dots'];
+            if ($d['researched'] === 'stale') $pcColProblems['uptodate']++;
             if (!$d['written'] && $d['pending_change']) $pcColProblems['written']++;
             if (!$d['validated']) $pcColProblems['validated']++;
             if (!$d['approved'] && $d['pending_change']) $pcColProblems['approved']++;
@@ -457,9 +465,12 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <tr class="pc-col-summary-row" title="One number per column — how many pages in this table need real attention there. A checkmark means that column is entirely clear.">
         <td></td>
         <td></td>
-        <td class="pc-td-left" style="font-size:.72rem;color:var(--pc-muted,#52607a);">Needs attention:</td>
+        <td class="pc-td-left" style="font-size:.72rem;color:var(--pc-muted,#52607a);">
+            Needs attention:
+            <br>Cities: <?= $pcColCell($pcInvalidCities) ?>
+        </td>
         <td><span style="color:#15803d;">&#10003;</span></td>
-        <td><span style="color:#15803d;">&#10003;</span></td>
+        <td><?= $pcColCell($pcColProblems['uptodate']) ?></td>
         <td><?= $pcColCell($pcColProblems['written']) ?></td>
         <td><?= $pcColCell($pcColProblems['validated']) ?></td>
         <td><?= $pcColCell($pcColProblems['approved']) ?></td>
@@ -581,22 +592,21 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?>
                 <?php elseif ($d['researched'] === 'stale'): ?>
                     <?php
-                    // Blue "info", not amber — found live 2026-12-29 (Scott,
-                    // on a real medical-weight-loss row): amber now has a
-                    // defined meaning on this page, "your turn, one click
-                    // away" (the legend added 2026-12-28), and this state is
-                    // the opposite of that — nothing is required, nothing is
-                    // broken. Reusing amber here read as exactly the kind of
-                    // problem the legend promises amber means, even though
-                    // the text said "Optional." Color and text must agree.
-                    // Matches the breakdown line's own 'info' blue
-                    // (#1d4ed8, pluscities_pages.php's $bColor map) — same
-                    // meaning, same color, in both places now.
+                    // Back to amber 2026-12-29 (Scott, explicit call): was
+                    // blue/"info" specifically to avoid conflating with
+                    // amber's "your turn, one click away" meaning (see the
+                    // medical-weight-loss incident this same session) — but
+                    // the blue read as too easy to miss across a long table,
+                    // so Scott chose amber anyway, understanding this folds
+                    // it back in with genuine next-step items for the new
+                    // per-column "Needs attention" counter above. Text stays
+                    // "Not a problem" so it's still honestly labeled even
+                    // though the color no longer carries that distinction.
                     ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
-                        <span class="pc-dot info" title="Not a problem — newer research is available for this page, only if you want it"></span>
+                        <span class="pc-dot pending" title="Not a problem — newer research is available for this page, only if you want it"></span>
                     </button>
-                    <span class="pc-date-code" style="color:#1d4ed8;">Not a problem — newer research available</span>
+                    <span class="pc-date-code" style="color:#92400e;">Not a problem — newer research available</span>
                     <div class="pc-popover" id="pc-research-pop-<?= $i ?>">
                         <div style="font-weight:700;margin-bottom:4px;">Not a problem — nothing to fix here.</div>
                         <div>Newer research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
