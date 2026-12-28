@@ -786,7 +786,6 @@ function pluscities_write_service_area_block(array $client, array $page, array $
         if (($tc['city_id'] ?? '') === $page['city_id']) { $target = $tc; break; }
     }
     $hub = $client['identity']['hubs'][0] ?? [];
-    $mainServiceUrl = 'https://' . $client['domain'] . '/' . $page['service_key'] . '/';
     // Per-client, configurable — never hardcoded, per spec Section 5/15 (the
     // existing WP plugin already has this as lpc_base_path; fixing it
     // platform-wide here would be a real regression from what agencies can
@@ -819,7 +818,14 @@ function pluscities_write_service_area_block(array $client, array $page, array $
     return ['ok' => true, 'msg' => '', 'content' => [
         'drive_minutes'   => $target['drive_minutes'] ?? null,
         'hub_address'     => $hub['address'] ?? '',
-        'main_service_url' => $mainServiceUrl,
+        // 'main_service_url' removed 2026-12-28 -- confirmed via a live SEO
+        // review across both med-spa clients: this always pointed at
+        // https://{domain}/{service_key}/, a page type that has NEVER
+        // existed anywhere in this engine (every page is a specific
+        // city+service combo, no generic "about this service" page) --
+        // "More About This Service" 404'd on literally every page, every
+        // client, every time it was checked. No real target to point to
+        // instead, so the link is just gone rather than kept dead.
         'other_services_this_city' => $otherServiceLinks,
         'service_area_url' => $basePath,
     ], 'fact_ids' => []];
@@ -2043,9 +2049,6 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         // (e.g. other_services_this_city with an empty label/url) are
         // skipped rather than rendered as a blank pill.
         $links = [];
-        if (!empty($content['main_service_url'])) {
-            $links[] = ['url' => $content['main_service_url'], 'label' => 'More About This Service'];
-        }
         // 'in This City' was a literal, never-substituted placeholder — found
         // live 2026-12-26 via an SEO audit reading as exactly that on a real
         // page ("septic-tank-pumping in This City"). $city_id is already a

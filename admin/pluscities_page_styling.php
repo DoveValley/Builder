@@ -63,7 +63,7 @@ function pluscities_page_styling_sample_block_row(string $slug, string $label, a
             ]])];
         case 'service_area':
             return $common + ['content_json' => json_encode([
-                'main_service_url' => '#', 'service_area_url' => '#',
+                'service_area_url' => '#',
                 'other_services_this_city' => [['url' => '#', 'label' => 'Another Service']],
                 'hub_address' => $client['identity']['hubs'][0]['address'] ?? '123 Main St, Example City, TX', 'drive_minutes' => 15,
             ])];

@@ -585,7 +585,7 @@
             [
                 "Botox",
                 "3-4 months",
-                "None — return to normal activity immediately"
+                "Little to none; follow your provider's instructions"
             ],
             [
                 "Dermal Fillers",
@@ -751,6 +751,10 @@
         "cost_factors": {
             "query": "cosmetic treatment cost factors med spa pricing",
             "claim_hint": "What factors typically affect pricing for cosmetic/aesthetic medical spa treatments?"
+        },
+        "botox_neurotoxin_safety": {
+            "query": "Botox Cosmetic FDA boxed warning distant spread of toxin effect",
+            "claim_hint": "What does the FDA boxed warning for Botox Cosmetic (onabotulinumtoxinA) say about safety risks and when patients should seek immediate care?"
         }
     },
     "cited_expert_guidance_topics": {
@@ -760,6 +764,10 @@
         "microneedling": "skin_resurfacing_safety",
         "hydrafacial": "skin_resurfacing_safety",
         "iv-therapy": "iv_therapy_safety",
-        "medical-weight-loss": "weight_loss_medication_safety"
+        "medical-weight-loss": "weight_loss_medication_safety",
+        "botox": "botox_neurotoxin_safety",
+        "dysport": "botox_neurotoxin_safety",
+        "xeomin": "botox_neurotoxin_safety",
+        "jeuveau": "botox_neurotoxin_safety"
     }
 }
