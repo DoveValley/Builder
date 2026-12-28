@@ -239,7 +239,7 @@ if ($action === 'page') {
     }
 
     $schema = pluscities_assemble_schema($page, $client, $niche, $blocks, $page['slug'], $pageImage);
-    $breadcrumbHtml = pluscities_breadcrumb_nav_html($page, $client, $cityLabel, $serviceLabel);
+    $breadcrumbHtml = pluscities_breadcrumb_nav_html($page, $client, $niche, $cityLabel, $serviceLabel);
 
     // A non-empty per-page override (admin/pluscities_page.php's SEO fields,
     // added 2026-11-26) always wins; blank falls back to the same

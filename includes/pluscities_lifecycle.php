@@ -46,6 +46,33 @@ function pluscities_client_load(string $client_id): ?array
 }
 
 /**
+ * service_key => real stored slug, for every page that actually exists for
+ * this client/city — the single source of truth a page's slug was already
+ * resolved into once, at creation (pluscities_resolve_slug()), respecting
+ * whatever pattern that client actually uses (platform default, a not-yet-
+ * migrated old page, or a per-client slug_pattern override). Added
+ * 2026-12-28 after a live SEO review found THREE separate call sites
+ * (breadcrumb nav/schema, "Related Services" links) each hand-building a
+ * path with the OLD hardcoded nested pattern — broken on every single page
+ * platform-wide since the URL pattern changed to flat, not just the one
+ * page under review. Callers also get a real existence check for free: a
+ * service the client offers but that has no page built yet for this city
+ * simply isn't in the returned map, so a caller naturally stops linking to
+ * a combo that would 404 for a reason that has nothing to do with slugs.
+ *
+ * @return array<string,string> service_key => slug
+ */
+function pluscities_city_page_slugs(string $client_id, string $city_id): array
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT service_key, slug FROM pages WHERE client_id = ? AND city_id = ? AND status = "live"');
+    $st->execute([$client_id, $city_id]);
+    $out = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $out[$r['service_key']] = $r['slug'];
+    return $out;
+}
+
+/**
  * Canonical "XXX-XXX-XXXX" display format for a US phone number — found live
  * 2026-12-26: a client's hub phone is stored and used completely raw
  * (whatever an admin typed, e.g. "7193999600") everywhere across this

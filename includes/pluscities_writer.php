@@ -71,24 +71,35 @@ function pluscities_keyword_focus_instruction(array $context): string
  * call sites, same "empty string when there's nothing to say" contract. Added
  * 2026-12-26 after a live audit found a client's AI-written copy saying "our
  * technicians"/"our team" on a site whose own legal disclaimer (hardcoded in
- * the WP Builder template) says it's a referral service connecting homeowners
+ * the WP Builder template) says it's a referral service connecting customers
  * to INDEPENDENT providers — a direct, visible contradiction on the same
  * site. $context['business_model'] defaults to 'company' (today's behavior,
  * unchanged) via the two call sites below; only 'referral' adds an
  * instruction at all.
+ *
+ * Originally hardcoded "homeowners" and "a qualified technician" — written
+ * with a home-trades niche in mind but applied to EVERY referral-model
+ * niche verbatim. Found live 2026-12-28 on a real dental-practice page: its
+ * FAQ called patients "homeowners" and the dentist "a qualified technician"
+ * — wrong on both counts for a dental site, and would be equally wrong for
+ * lawyer ("clients"), commercial-printing ("customers"), insurance-agency
+ * ("clients"), etc. Rewritten to be genuinely niche-neutral — no noun here
+ * assumes what kind of business or customer this is.
  */
 function pluscities_voice_tone_instruction(array $context): string
 {
     if (($context['business_model'] ?? 'company') !== 'referral') return '';
-    return " This business connects homeowners with independent local providers — it does not perform "
+    return " This business connects customers with independent local providers — it does not perform "
         . "the work itself. Never say \"our technicians\", \"our team performs\", \"our crew\", or anything "
-        . "implying in-house staff. Use neutral phrasing instead: \"a qualified technician\", \"the "
-        . "professional handling your job\", \"your service provider\", or just describe what gets done "
-        . "without naming who does it. Also never promise something FREE (a free inspection, free "
-        . "assessment, free quote/estimate, free consultation) — that depends on whether the independent "
-        . "provider who takes the lead has agreed to it, which this business can't guarantee. Describe the "
-        . "same step without the word \"free\" (e.g. \"Assessment\" or \"Initial Visit\" instead of \"Free "
-        . "Assessment\") unless a client fact explicitly says pricing/cost for that step.";
+        . "implying in-house staff. Use neutral phrasing instead: \"the professional handling this\", \"your "
+        . "service provider\", \"the independent provider\", or just describe what gets done without naming "
+        . "who does it — never invent a specific job title or role (e.g. never say \"technician\", "
+        . "\"specialist\", or similar) unless one is given as a client fact. Also never promise something "
+        . "FREE (a free inspection, free assessment, free quote/estimate, free consultation) — that depends "
+        . "on whether the independent provider who takes the lead has agreed to it, which this business "
+        . "can't guarantee. Describe the same step without the word \"free\" (e.g. \"Assessment\" or "
+        . "\"Initial Visit\" instead of \"Free Assessment\") unless a client fact explicitly says pricing/"
+        . "cost for that step.";
 }
 
 /**
@@ -457,17 +468,30 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
 function pluscities_faq_real_data_facts(string $city_id, string $niche_id): array
 {
     $facts = [];
+    $niche = pluscities_niche_resolved($niche_id);
 
-    $housing = pluscities_dataset_get($city_id, 'census_acs')['values'] ?? null;
-    if ($housing) {
-        $parts = [];
-        if (!empty($housing['home_value_median'])) $parts[] = 'median home value $' . number_format((float) $housing['home_value_median']);
-        if (!empty($housing['year_built_median'])) $parts[] = 'median year built ' . (int) $housing['year_built_median'];
-        if (!empty($housing['homeownership_pct'])) $parts[] = 'homeownership rate ' . number_format((float) $housing['homeownership_pct'], 1) . '%';
-        if ($parts) $facts[] = 'Real Census housing data for this city: ' . implode(', ', $parts) . '.';
+    // Housing-stock Census data (home value/age/homeownership) used to be
+    // included for EVERY niche's FAQ unconditionally — found live 2026-12-28
+    // on a real dental-practice page, whose FAQ answered "Raleigh's median
+    // home was built in 1996, many residents are replacing older dental
+    // work" (a nonsensical stretch, dental care has nothing to do with home
+    // age). Gated on the niche's OWN `happy_path_city_blocks` — the same
+    // signal the rest of this engine already uses to mean "this data is
+    // actually part of this niche's real story" (lawyer/commercial-printing/
+    // insurance-agency have it there; dental-practice/med-spa only have
+    // housing_stock in their general pool, available but never promoted,
+    // which is exactly the niches this bug hit).
+    if (in_array('housing_stock', $niche['happy_path_city_blocks'] ?? [], true)) {
+        $housing = pluscities_dataset_get($city_id, 'census_acs')['values'] ?? null;
+        if ($housing) {
+            $parts = [];
+            if (!empty($housing['home_value_median'])) $parts[] = 'median home value $' . number_format((float) $housing['home_value_median']);
+            if (!empty($housing['year_built_median'])) $parts[] = 'median year built ' . (int) $housing['year_built_median'];
+            if (!empty($housing['homeownership_pct'])) $parts[] = 'homeownership rate ' . number_format((float) $housing['homeownership_pct'], 1) . '%';
+            if ($parts) $facts[] = 'Real Census housing data for this city: ' . implode(', ', $parts) . '.';
+        }
     }
 
-    $niche = pluscities_niche_resolved($niche_id);
     foreach (($niche['climate_chart_ids'] ?? []) as $chartId) {
         $p = pluscities_climate_chart_paths($city_id, (string) $chartId);
         if (!is_file($p['json'])) continue;
@@ -608,6 +632,18 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
     // some), so leaning on them is what makes a question genuinely specific
     // to THIS city instead of generic text with the city name swapped in.
     $realDataList = $real_data_facts ? "- " . implode("\n- ", $real_data_facts) . "\n" : '';
+    // Skip this whole instruction when there's genuinely nothing real to
+    // offer (e.g. a niche with no happy-path housing data and no climate
+    // charts, like dental-practice) — found live 2026-12-28: even with an
+    // empty $realDataList, the example phrase below ("housing age affect
+    // this service") still nudged the model toward inventing a housing-age
+    // angle out of nothing for a niche it has zero relevance to, rather
+    // than being read as "no real data available, skip this."
+    $realDataInstruction = $real_data_facts
+        ? "Real city-specific data already on this page — state this directly in plain text, NEVER "
+            . "inside [[ ]] brackets, and use at least one of these where it genuinely fits a question "
+            . "(e.g. how local rainfall/freeze patterns or housing age affect this service):\n$realDataList\n"
+        : '';
 
     $prompt = "Write 3 short FAQ question/answer pairs for a local-service landing page. "
         . "City: {$context['city_label']}. Service: {$context['service_label']}. Business: {$context['business_name']}."
@@ -619,9 +655,7 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
         . "warning signs in depth — do NOT re-answer those same topics here; ask about things only an "
         . "FAQ naturally covers well instead (licensing/credentials, service area or response time, "
         . "permits when real data supports it, guarantees, scheduling/payment).\n\n"
-        . "Real city-specific data already on this page — state this directly in plain text, NEVER "
-        . "inside [[ ]] brackets, and use at least one of these where it genuinely fits a question "
-        . "(e.g. how local rainfall/freeze patterns or housing age affect this service):\n$realDataList\n"
+        . $realDataInstruction
         . "Externally-sourced facts you may ALSO cite if one is genuinely relevant — tag the claim with "
         . "its [[fact_id]], copied exactly:\n$factList\n"
         . "The client's own facts, stated directly in plain text, NEVER inside [[ ]] brackets (that "
@@ -688,10 +722,21 @@ function pluscities_write_service_area_block(array $client, array $page, array $
     // somehow removed from the niche's own list since the client picked it.
     $svcLabels = [];
     foreach ($niche['services'] ?? [] as $svc) { $svcLabels[$svc['slug']] = $svc['label'] ?? $svc['slug']; }
+    // Real stored slugs for THIS city, not a hand-built path — found live
+    // 2026-12-28, same SEO review that caught the breadcrumb bug: this used
+    // to hand-build {base}/{city}/{service}/, the old nested pattern, broken
+    // on every page platform-wide since the URL pattern changed to flat.
+    // pluscities_city_page_slugs() is the single source of truth (the slug
+    // a page was actually resolved into at creation) — using it also means
+    // a service the client offers but that has no page built yet for this
+    // city is simply absent from the map, so it naturally stops being
+    // linked instead of 404ing for an unrelated reason.
+    $cityPageSlugs = pluscities_city_page_slugs((string) ($client['client_id'] ?? ''), $page['city_id']);
     $otherServiceLinks = [];
     foreach ($client['services'] ?? [] as $svcSlug) {
         if ($svcSlug === $page['service_key']) continue;
-        $otherServiceLinks[] = ['label' => $svcLabels[$svcSlug] ?? $svcSlug, 'url' => $basePath . $page['city_id'] . '/' . $svcSlug . '/'];
+        if (!isset($cityPageSlugs[$svcSlug])) continue;
+        $otherServiceLinks[] = ['label' => $svcLabels[$svcSlug] ?? $svcSlug, 'url' => $cityPageSlugs[$svcSlug]];
     }
 
     return ['ok' => true, 'msg' => '', 'content' => [
@@ -811,7 +856,7 @@ function pluscities_render_safety_toolkit(array $niche, string $domain): string
     $picked = array_slice($items, 0, 3);
 
     $html = '<section class="lpc-safety-toolkit lpc-fullbleed"><div class="lpc-band-inner">'
-        . '<p class="lpc-eyebrow">Homeowner Safety Toolkit</p>'
+        . '<p class="lpc-eyebrow">Safety Toolkit</p>'
         . '<h2>Before You Hire, Check This</h2>'
         . '<div class="lpc-safety-toolkit-grid">';
     foreach ($picked as $org) {

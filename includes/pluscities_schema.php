@@ -209,11 +209,14 @@ function pluscities_assemble_schema(array $page, array $client, ?array $niche, a
     // — never derived from this array. See file docblock.
     $basePath = '/' . trim($client['url_base_path'] ?? 'service-area', '/');
     $domain   = rtrim((string) ($client['domain'] ?? ''), '/');
+    $cityItem = ['@type' => 'ListItem', 'position' => 2, 'name' => $cityLabel];
+    $cityPageSlug = pluscities_city_representative_slug($client, $niche, $page);
+    if ($cityPageSlug !== null) $cityItem['item'] = 'https://' . $domain . $cityPageSlug;
     $schema[] = [
         '@context' => 'https://schema.org', '@type' => 'BreadcrumbList',
         'itemListElement' => [
             ['@type' => 'ListItem', 'position' => 1, 'name' => 'Service Area', 'item' => 'https://' . $domain . $basePath . '/'],
-            ['@type' => 'ListItem', 'position' => 2, 'name' => $cityLabel, 'item' => 'https://' . $domain . $basePath . '/' . $page['city_id'] . '/'],
+            $cityItem,
             ['@type' => 'ListItem', 'position' => 3, 'name' => $serviceLabel, 'item' => 'https://' . $domain . $pageUrl],
         ],
     ];
@@ -222,16 +225,45 @@ function pluscities_assemble_schema(array $page, array $client, ?array $niche, a
 }
 
 /**
+ * No real "city hub" page type exists in this engine — every page is a
+ * specific city+service combination, confirmed against the pages table
+ * (2026-12-28). The breadcrumb's middle crumb previously linked to a path
+ * that was NEVER a real page even before the URL-pattern change
+ * (/service-area/{city}/ — hand-built, not looked up), just less
+ * obviously broken under the old nested pattern. Rather than link
+ * nowhere, this resolves to the SAME city's niche-designated MAIN service
+ * page (its real, currently-live slug — pluscities_city_page_slugs() is
+ * the single source of truth, never a hand-built path) when one exists,
+ * giving the crumb real internal-link value instead of a 404. Returns null
+ * — render the crumb as plain text, not a link — only for the edge case
+ * where that city's main-service page itself doesn't exist yet.
+ */
+function pluscities_city_representative_slug(array $client, ?array $niche, array $page): ?string
+{
+    $mainSlug = null;
+    foreach (($niche['services'] ?? []) as $svc) {
+        if (!empty($svc['main'])) { $mainSlug = $svc['slug']; break; }
+    }
+    if ($mainSlug === null) return null;
+    $slugs = pluscities_city_page_slugs((string) ($client['client_id'] ?? ''), $page['city_id']);
+    return $slugs[$mainSlug] ?? null;
+}
+
+/**
  * The VISIBLE breadcrumb nav — relative urls, built independently of the
  * schema array above (see file docblock for why this separation is
  * non-negotiable, not a style preference).
  */
-function pluscities_breadcrumb_nav_html(array $page, array $client, string $cityLabel, string $serviceLabel): string
+function pluscities_breadcrumb_nav_html(array $page, array $client, ?array $niche, string $cityLabel, string $serviceLabel): string
 {
     $basePath = '/' . trim($client['url_base_path'] ?? 'service-area', '/');
+    $cityPageSlug = pluscities_city_representative_slug($client, $niche, $page);
+    $cityCrumb = $cityPageSlug !== null
+        ? '<a href="' . htmlspecialchars($cityPageSlug) . '">' . htmlspecialchars($cityLabel) . '</a>'
+        : '<span>' . htmlspecialchars($cityLabel) . '</span>';
     return '<nav class="lpc-breadcrumbs">'
         . '<a href="' . htmlspecialchars($basePath . '/') . '">Service Area</a> &rsaquo; '
-        . '<a href="' . htmlspecialchars($basePath . '/' . $page['city_id'] . '/') . '">' . htmlspecialchars($cityLabel) . '</a> &rsaquo; '
+        . $cityCrumb . ' &rsaquo; '
         . '<span>' . htmlspecialchars($serviceLabel) . '</span>'
         . '</nav>';
 }

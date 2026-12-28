@@ -434,7 +434,7 @@ function wpb_lb_block_service_areas(array $d, array $ctx): string
     $cities = array_values(array_filter(array_map('trim', explode("\n", $d['service_area_cities'] ?? ''))));
     $out = wpb_group_open('wpb-section wpb-service-areas-section');
     $out .= wpb_heading('Proudly Serving ' . $d['service_area_region'], 2);
-    $out .= wpb_paragraph($d['business_name'] . ' connects homeowners across ' . $d['service_area_region'] . ' with local ' . strtolower($d['niche']) . ' providers.');
+    $out .= wpb_paragraph($d['business_name'] . ' connects customers across ' . $d['service_area_region'] . ' with local ' . strtolower($d['niche']) . ' providers.');
     // Plain sentence instead of a pill grid (2026-12-25) — reads as real content rather than a
     // tag cloud, while still naming every real city for the same geo-relevance reason the pills
     // existed for in the first place.
@@ -475,7 +475,7 @@ function wpb_lb_block_about(array $d, array $ctx): string
     $out = wpb_group_open('wpb-section');
     $out .= '<!-- wp:columns --><div class="wp-block-columns"><!-- wp:column --><div class="wp-block-column">';
     $out .= wpb_heading('About ' . $d['business_name'], 1);
-    $out .= wpb_paragraph($d['business_name'] . ' is a free local referral service connecting homeowners across ' . $d['service_area_region'] . ' with independent, experienced ' . strtolower($d['niche']) . ' providers. We make it simple to find help that shows up on time and explains the work in plain language before it begins.');
+    $out .= wpb_paragraph($d['business_name'] . ' is a free local referral service connecting customers across ' . $d['service_area_region'] . ' with independent, experienced ' . strtolower($d['niche']) . ' providers. We make it simple to find help that shows up on time and explains the work in plain language before it begins.');
     // Real, site-specific substance beyond the generic paragraph above — blank = no extra
     // paragraph (same no-fallback reasoning as Common Problems/FAQs: a made-up claim about this
     // specific business would be worse than saying nothing).
@@ -492,7 +492,7 @@ function wpb_lb_block_about(array $d, array $ctx): string
 
 /** Terms and Privacy — original copy (not copied from any reference site), written for the
  *  referral-service model every WP Builder local-business site actually represents (connects
- *  homeowners to independent third-party providers; doesn't perform the work itself). Uses the
+ *  customers to independent third-party providers; doesn't perform the work itself). Uses the
  *  live domain (via $ctx['domain'], threaded through by wpb_write_profile_pages()) rather than the
  *  business name as the subject throughout, matching how the footer disclaimer refers to itself,
  *  and generalizes "septic" to $d[niche] so this reads correctly for every niche, not just this
@@ -514,7 +514,7 @@ function wpb_lb_block_terms(array $d, array $ctx): string
     $out .= wpb_paragraph("These Terms and Conditions (the \"Terms\") govern your use of $domain (the \"Site\"). By accessing or using the Site, you agree to be bound by these Terms. If you do not agree, please do not use the Site.");
 
     $out .= wpb_heading('A. What We Are', 3);
-    $out .= wpb_paragraph("$domain is a free referral service that helps homeowners connect with independent local $niche providers. We do not own, operate, or control any $niche business, and we do not perform $niche work ourselves. Photos and videos of technicians or providers shown on the Site are for illustration only and may depict models or stock imagery rather than an actual provider.");
+    $out .= wpb_paragraph("$domain is a free referral service that helps customers connect with independent local $niche providers. We do not own, operate, or control any $niche business, and we do not perform $niche work ourselves. Photos and videos of providers shown on the Site are for illustration only and may depict models or stock imagery rather than an actual provider.");
 
     $out .= wpb_heading('B. Eligibility', 3);
     $out .= wpb_paragraph('The Site is intended for use by individuals 18 years of age or older located in the United States. By using the Site, you confirm that you meet this requirement and agree to these Terms.');
@@ -573,7 +573,7 @@ function wpb_lb_block_privacy(array $d, array $ctx): string
     $niche = strtolower($d['niche']);
     $out = wpb_group_open('wpb-section');
     $out .= wpb_heading('Privacy Policy', 1);
-    $out .= wpb_paragraph("This Privacy Policy explains what information $domain (the \"Site\") collects when you use it, how that information is used and shared, and the choices available to you. The Site connects homeowners with independent local $niche providers and does not perform $niche work itself.");
+    $out .= wpb_paragraph("This Privacy Policy explains what information $domain (the \"Site\") collects when you use it, how that information is used and shared, and the choices available to you. The Site connects customers with independent local $niche providers and does not perform $niche work itself.");
     $out .= wpb_paragraph('By using the Site, you agree to the practices described in this policy. We may revise this policy from time to time; continued use of the Site after a revision is posted means you accept the updated policy.');
 
     $out .= wpb_heading('A. Information We Collect', 3);
@@ -794,7 +794,7 @@ wpb_register_profile(WPB_LB, [
     'description' => 'Builds a lean WordPress site (Home, About, Contact, Blog, Terms, Privacy) on '
         . 'the demo box from the fields below — no page-builder plugin, no imported template, just '
         . 'real core-block content with a simple header/footer, split hero, and basic on-page SEO. '
-        . 'Framed as a free referral service connecting homeowners with independent local providers '
+        . 'Framed as a free referral service connecting customers with independent local providers '
         . '(footer disclaimer + Terms/Privacy reflect this automatically) rather than a direct-service '
         . 'business. Optional fields (Common Problems, FAQs, Service Area link/cities, real Blog '
         . 'posts) only render once filled in — leave any of them blank and that section simply does '
