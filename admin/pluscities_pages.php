@@ -292,7 +292,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <span class="pc-client-summary-counts">
             <?= $s['total'] ?> page<?= $s['total'] === 1 ? '' : 's' ?>: <?= $s['live'] ?> live
             <?php foreach ($entry['breakdown'] as $b): ?>
-                · <span style="color:#991b1b;font-weight:700;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
+                <?php $bColor = ['red' => '#991b1b', 'amber' => '#92400e', 'gray' => '#52607a'][$b['severity']] ?? '#52607a'; ?>
+                · <span style="color:<?= $bColor ?>;font-weight:700;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
             <?php endforeach; ?>
         </span>
         <?= pluscities_render_active_jobs_html($activeJobs) ?>
@@ -381,9 +382,14 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-pages"> Pages</label>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
         <label style="font-size:.84rem;" title="Everything except Live and Unpublished — the same set the status breakdown above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
-        <label style="font-size:.84rem;" title="The Validated dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="validated"> Needs validated</label>
-        <label style="font-size:.84rem;" title="The Approved dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="approved"> Needs approved</label>
-        <label style="font-size:.84rem;" title="The Published dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="published"> Needs published</label>
+        <details style="display:inline-block;">
+            <summary style="display:inline;cursor:pointer;font-size:.84rem;color:var(--pc-muted,#52607a);">Advanced: select by one pipeline step</summary>
+            <span style="display:inline-flex;gap:8px;margin-left:8px;">
+                <label style="font-size:.84rem;" title="The Validated dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="validated"> Needs validated</label>
+                <label style="font-size:.84rem;" title="The Approved dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="approved"> Needs approved</label>
+                <label style="font-size:.84rem;" title="The Published dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="published"> Needs published</label>
+            </span>
+        </details>
     </div>
 
     <table class="pc-pages-table">
@@ -430,9 +436,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <br>
                 <?php
-                $pcStatusClass = str_starts_with($pcStatus['category'], 'blocked_') ? 'pc-status-pill-red'
-                    : (in_array($pcStatus['category'], ['ready_to_approve', 'ready_to_publish', 'live_update_pending'], true) ? 'pc-status-pill-amber'
-                    : (in_array($pcStatus['category'], ['not_researched', 'needs_content', 'needs_validation'], true) ? 'pc-status-pill-gray' : ''));
+                $pcSeverity = pluscities_page_status_severity($pcStatus['category']);
+                $pcStatusClass = $pcSeverity === 'none' ? '' : 'pc-status-pill-' . $pcSeverity;
                 ?>
                 <?php if ($pcStatusClass): ?>
                     <span class="pc-status-pill <?= $pcStatusClass ?>" <?= !empty($pcStatus['detail']) ? 'title="' . h($pcStatus['detail']) . '"' : '' ?>><?= h($pcStatus['label']) ?></span>

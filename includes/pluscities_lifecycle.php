@@ -2379,17 +2379,30 @@ function pluscities_pages_rows_filter(array $rows, string $filterCity, string $f
 /**
  * One page's real triage bucket — live / failing / pending — the three
  * buckets the Pages screen's 2026-12-23 client-grouped redesign summarizes
- * each client by. "Failing" covers both an active validation failure and a
- * page that was live and got pulled down (unpublished) — both are
- * regressions worth a red flag, not just "hasn't gotten there yet" like an
- * ordinary in-progress page.
+ * each client by. Rewritten 2026-12-28 to derive from pluscities_page_
+ * status() instead of its own separate logic — confirmed live the two had
+ * quietly drifted apart: this function checked `$d['live']` BEFORE
+ * `$d['unpublished']`/validation, so a live page with a blocked pending
+ * draft bucketed as "live" (green dot) while the same row's status pill
+ * correctly showed "Blocked — missing citation" (red). One client could
+ * show a green traffic-light dot next to a breakdown line listing real
+ * failures. Now there is exactly one classifier; this just reads its
+ * verdict.
+ *
+ * "Unpublished" also moved from "failing" to "pending" here — the original
+ * 2026-12-23 reasoning (a page that was live and got pulled down is a
+ * regression worth a red flag) assumed unpublish always means something
+ * broke. The Oklahoma relocation (2026-12-28) established the opposite
+ * real case: unpublished is often a deliberate, intentional retirement
+ * (precision-foundation-specialists' old Arkansas pages), not a problem to
+ * fix. pluscities_page_status() already treats it as a neutral status, not
+ * a failure — this just stops disagreeing with it.
  */
 function pluscities_page_row_bucket(array $row): string
 {
-    $d = $row['dots'];
-    if ($d['live']) return 'live';
-    if ($d['unpublished']) return 'failing';
-    if ($row['validation_current'] && !pluscities_validation_all_pass($row['validation'])) return 'failing';
+    $category = pluscities_page_status($row)['category'];
+    if ($category === 'live') return 'live';
+    if (str_starts_with($category, 'blocked_')) return 'failing';
     return 'pending';
 }
 
@@ -2492,7 +2505,7 @@ function pluscities_page_status(array $row): array
  * opening the client. Ordered by urgency: content gaps (real work) before
  * one-click fixes (approve/publish) before informational states.
  *
- * @return array<int, array{label:string, count:int}>
+ * @return array<int, array{label:string, count:int, severity:string}>
  */
 function pluscities_pages_status_breakdown(array $rows): array
 {
@@ -2519,9 +2532,35 @@ function pluscities_pages_status_breakdown(array $rows): array
 
     $out = [];
     foreach (array_merge($leadOrder, $otherBlocked, $trailOrder) as $cat) {
-        if (!empty($counts[$cat])) $out[] = ['label' => $labels[$cat], 'count' => $counts[$cat]];
+        if (!empty($counts[$cat])) {
+            $out[] = ['label' => $labels[$cat], 'count' => $counts[$cat], 'severity' => pluscities_page_status_severity($cat)];
+        }
     }
     return $out;
+}
+
+/**
+ * The ONE place a status category maps to a severity color — used for both
+ * the per-page status pill (admin/pluscities_pages.php) and the per-client
+ * breakdown line above, so they can't visually disagree. Added 2026-12-28:
+ * before this, the breakdown line rendered every entry in the same alarming
+ * red regardless of category, so "3 ready to approve" (routine, one click)
+ * looked exactly as urgent as "17 blocked on missing citations" (a real
+ * content gap) — no way to tell at a glance which of a client's problems
+ * actually needs new work versus just needs a button pressed.
+ */
+function pluscities_page_status_severity(string $category): string
+{
+    if ($category === 'live' || $category === 'unpublished') return 'none'; // each already has its own display
+    if (str_starts_with($category, 'blocked_')) return 'red';
+    if (in_array($category, ['ready_to_approve', 'ready_to_publish', 'live_update_pending'], true)) return 'amber';
+    // 'not_researched'/'needs_content'/'needs_validation', and the defensive
+    // 'unknown' fallback — all a real pill, not nothing. 'unknown' matters
+    // here specifically: pluscities_page_status()'s own comment calls it
+    // "unreachable in practice," and silently rendering no pill at all for
+    // an unreachable-in-theory case is exactly how it would go unnoticed if
+    // it ever did happen — gray + its real label is the honest fallback.
+    return 'gray';
 }
 
 /**
