@@ -2073,6 +2073,59 @@ function pluscities_unpublish_page(string $page_id, string $actor): bool
 }
 
 /**
+ * Removes a city from a client's target_cities list and unpublishes any
+ * currently-live pages for that client+city — the two things that need to
+ * happen together so a dropped city doesn't leave orphaned live pages
+ * serving an area the client no longer targets. Built 2026-12-28: a city
+ * can get ADDED to target_cities automatically (Add Page / the bulk-create
+ * job both do this, admin/pluscities_page_add_save.php), but nothing in the
+ * panel could ever remove one — confirmed live, camas-wa/botox on
+ * complete-beauty-medical-spa-and-salon was live and failing the
+ * service_radius check with no clean way to take it off the list at all.
+ *
+ * Does NOT delete the pages — same precedent as the Oklahoma relocation's
+ * old Arkansas pages (soft, reversible: unpublish, not purge). Re-adding the
+ * city later would need those pages re-approved/republished, which is the
+ * correct friction for bringing a dropped market back rather than silently
+ * resurrecting old content.
+ *
+ * Role check lives HERE, not just at the UI's confirm step — a capability
+ * enforced only in the UI is not actually enforced (same reasoning as
+ * pluscities_publish_page()'s own $actor_role gate).
+ *
+ * @return array{ok:bool, msg:string, unpublished:int}
+ */
+function pluscities_remove_target_city(string $client_id, string $city_id, string $actor, string $actor_role = 'super_admin'): array
+{
+    if (!in_array($actor_role, ['super_admin', 'agency_admin'], true)) {
+        return ['ok' => false, 'msg' => 'Only an Agency Admin or Platform Admin can remove a target city.', 'unpublished' => 0];
+    }
+    $client = pluscities_client_load($client_id);
+    if (!$client) return ['ok' => false, 'msg' => 'Client not found.', 'unpublished' => 0];
+
+    $found = false;
+    $client['target_cities'] = array_values(array_filter($client['target_cities'] ?? [], function ($tc) use ($city_id, &$found) {
+        if (($tc['city_id'] ?? '') === $city_id) { $found = true; return false; }
+        return true;
+    }));
+    if (!$found) return ['ok' => false, 'msg' => 'This city is not on the client\'s target-cities list.', 'unpublished' => 0];
+
+    pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $client_id . '.json', $client);
+
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT page_id FROM pages WHERE client_id = ? AND city_id = ? AND status = "live"');
+    $st->execute([$client_id, $city_id]);
+    $unpublished = 0;
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pageId) {
+        if (pluscities_unpublish_page((string) $pageId, $actor)) $unpublished++;
+    }
+
+    pluscities_log_event($actor, 'remove_target_city', 'client:' . $client_id,
+        'removed city "' . $city_id . '" — unpublished ' . $unpublished . ' live page(s)');
+    return ['ok' => true, 'msg' => '', 'unpublished' => $unpublished];
+}
+
+/**
  * Delete: a real, permanent removal (pages row + its blocks + its revision
  * history) — unlike pluscities_unpublish_page() above, nothing is kept and
  * nothing can restore it. Reserved for a page that should never have
@@ -2092,6 +2145,16 @@ function pluscities_delete_page(string $page_id, string $actor): bool
 
     $db->prepare('DELETE FROM revisions WHERE page_id = ?')->execute([$page_id]);
     $db->prepare('DELETE FROM blocks WHERE page_id = ?')->execute([$page_id]);
+    // overrides (manual validator-check overrides) and clicks (call/analytics
+    // tracking) both carry their own page_id column and were being left
+    // orphaned here — found 2026-12-28 while building the city-removal
+    // cleanup and asking the same question of this existing function.
+    // Matters beyond tidiness: page_id is built deterministically from
+    // client_id+city_id+service_key, so if the same city+service combo is
+    // ever re-created after a delete, the new page would get the identical
+    // page_id and could inherit these old rows.
+    $db->prepare('DELETE FROM overrides WHERE page_id = ?')->execute([$page_id]);
+    $db->prepare('DELETE FROM clicks WHERE page_id = ?')->execute([$page_id]);
     $db->prepare('DELETE FROM pages WHERE page_id = ?')->execute([$page_id]);
 
     $clientFile = PLUSCITIES_CLIENTS_DIR . $clientId . '.json';

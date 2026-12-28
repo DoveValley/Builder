@@ -46,6 +46,35 @@ $actor   = lpc_current_actor_role() . ':' . (lpc_current_actor_identity()['name'
 // override would be a real workflow gap.
 $forceRegen = !empty($_POST['force_regen']);
 
+// Remove city — city-scoped (city_ids[], like the Research form this button
+// sits next to), not page-scoped, so it's handled standalone here rather
+// than falling into the page_ids[] loop below. See pluscities_remove_
+// target_city()'s own doc comment for why this exists: a city could be
+// auto-ADDED to target_cities (Add Page) but nothing could ever remove one.
+if ($action === 'remove_city') {
+    $clientId = trim((string) ($_POST['client_id'] ?? ''));
+    if (!$clientId || !pluscities_actor_can_access_client($clientId)) {
+        header('Location: ' . $redirectTo('error:Client not found')); exit;
+    }
+    $cityIds = $_POST['city_ids'] ?? [];
+    if (!$cityIds) {
+        header('Location: ' . $redirectTo('error:No cities selected')); exit;
+    }
+    $removed = 0;
+    $totalUnpublished = 0;
+    $cityFailMsgs = [];
+    foreach ($cityIds as $cityId) {
+        $r = pluscities_remove_target_city($clientId, (string) $cityId, $actor, lpc_current_actor_role());
+        if ($r['ok']) { $removed++; $totalUnpublished += $r['unpublished']; }
+        else $cityFailMsgs[] = "$cityId: {$r['msg']}";
+    }
+    $msg = $removed
+        ? 'success:Removed ' . $removed . ' cit' . ($removed === 1 ? 'y' : 'ies') . ', unpublished ' . $totalUnpublished . ' live page(s)'
+            . ($cityFailMsgs ? ' — ' . implode('; ', $cityFailMsgs) : '')
+        : 'error:' . implode('; ', $cityFailMsgs ?: ['Nothing removed']);
+    header('Location: ' . $redirectTo($msg)); exit;
+}
+
 // Fleet-wide actions (2026-12-23, the Pages screen's client-grouped
 // redesign) — act on every page this actor can see under the CURRENT city/
 // service/client_id filter, not on submitted checkboxes at all. Reuses the

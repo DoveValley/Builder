@@ -343,6 +343,15 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 <input type="checkbox" name="force" value="1" class="pc-cities-action-btn"> Re-research even if already done
             </label>
             <span class="pc-cities-disabled-hint" style="display:none;font-size:.78rem;color:#991b1b;">Uncheck the page checkbox(es) below first — Pages and Cities selections can't be used at the same time.</span>
+            <?php if (in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
+                <button type="button" class="btn-sm-danger pc-cities-action-btn pc-remove-city-btn" disabled title="Takes the selected city off this client's target list and unpublishes its live pages">Remove city</button>
+                <span class="pc-remove-city-confirm" style="display:none;align-items:center;gap:6px;">
+                    <span style="font-size:.78rem;color:#991b1b;">Type <strong>REMOVE</strong> to take the selected city off this client's target list and unpublish its live pages:</span>
+                    <input type="text" class="pc-remove-city-confirm-input" autocomplete="off" style="width:90px;">
+                    <button type="submit" name="action" value="remove_city" formaction="pluscities_pages_save.php" class="btn-sm-danger pc-remove-city-confirm-btn" disabled>Confirm Remove</button>
+                    <button type="button" class="btn-sm-outline pc-remove-city-cancel-btn">Cancel</button>
+                </span>
+            <?php endif; ?>
         </div>
         <p style="color:var(--pc-muted,#52607a);font-size:.76rem;margin:0 0 6px;">
             Check one or more cities below (not pages), click Research — it auto-finds an official source for every
@@ -372,6 +381,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-pages"> Pages</label>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
         <label style="font-size:.84rem;" title="Everything except Live and Unpublished — the same set the status breakdown above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
+        <label style="font-size:.84rem;" title="The Validated dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="validated"> Needs validated</label>
+        <label style="font-size:.84rem;" title="The Approved dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="approved"> Needs approved</label>
+        <label style="font-size:.84rem;" title="The Published dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="published"> Needs published</label>
     </div>
 
     <table class="pc-pages-table">
@@ -413,7 +425,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         </tr>
         <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); $pcNeedsUpdate = !in_array($pcStatus['category'], ['live', 'unpublished'], true); ?>
         <tr>
-            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>"></td>
+            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>"></td>
             <td class="pc-td-left" style="padding-left:24px;">
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <br>
@@ -527,6 +539,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         var selectAllPages  = details.querySelector('.pc-select-all-pages');
         var selectAllCities = details.querySelector('.pc-select-all-cities');
         var selectAllNeedsUpdate = details.querySelector('.pc-select-all-needs-update');
+        var selectAllNeedsEls = details.querySelectorAll('.pc-select-all-needs');
         var pagesActionEls  = details.querySelectorAll('.pc-pages-action-btn');
         var citiesActionEls = details.querySelectorAll('.pc-cities-action-btn');
         var countEl   = details.querySelector('.pc-research-count');
@@ -538,6 +551,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             var n = details.querySelectorAll('.pc-city-check:checked').length;
             countEl.textContent = n;
             submitBtn.disabled = (n === 0);
+            if (removeCityBtn) removeCityBtn.disabled = (n === 0);
         }
 
         // Pages and Cities are mutually exclusive selections — checking any
@@ -554,9 +568,11 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             selectAllCities.disabled = (mode === 'pages');
             selectAllPages.disabled = (mode === 'cities');
             selectAllNeedsUpdate.disabled = (mode === 'cities');
+            selectAllNeedsEls.forEach(function (el) { el.disabled = (mode === 'cities'); });
             if (mode !== 'cities') selectAllCities.checked = false;
             if (mode !== 'pages') selectAllPages.checked = false;
             if (mode !== 'pages') selectAllNeedsUpdate.checked = false;
+            if (mode !== 'pages') selectAllNeedsEls.forEach(function (el) { el.checked = false; });
             pagesActionEls.forEach(function (el) { el.disabled = (mode === 'cities'); });
             citiesActionEls.forEach(function (el) { el.disabled = (mode === 'pages'); });
             pagesDisabledHint.style.display  = (mode === 'cities') ? '' : 'none';
@@ -583,6 +599,22 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             });
             refreshMode();
         });
+        // "Needs validated/approved/published" — each checks exactly the
+        // rows where that specific dot isn't green yet (data-validated/
+        // -approved/-published, already written per row for the dot
+        // rendering itself), same all-or-nothing behavior as the others.
+        // Lets a batch be worked stage by stage (e.g. Regenerate a mixed
+        // set, then re-select only "Needs validated" to Validate just
+        // those, then "Needs approved" for whichever of those passed).
+        selectAllNeedsEls.forEach(function (checkbox) {
+            checkbox.addEventListener('change', function () {
+                var field = checkbox.dataset.needsField;
+                rowBoxes.forEach(function (b) {
+                    b.checked = checkbox.checked && b.dataset[field] === '0';
+                });
+                refreshMode();
+            });
+        });
         refreshMode();
 
         var topicSelect = details.querySelector('.pc-research-topic');
@@ -596,6 +628,12 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         var sourceUrlInput = details.querySelector('.pc-research-source-url');
         var modeField = details.querySelector('.pc-research-mode');
         researchForm.addEventListener('submit', function (e) {
+            // Remove-city's confirm button lives in this same <form> (so it
+            // can reuse the city checkboxes) via formaction, not a second
+            // form — so this handler, built for Research, must get out of
+            // the way for it. Its own confirm/validation lives separately,
+            // wired below alongside the type-to-confirm UI.
+            if (e.submitter && e.submitter.value === 'remove_city') return;
             var n = details.querySelectorAll('.pc-city-check:checked').length;
             var manual = sourceUrlInput.value.trim() !== '';
             if (manual && hintInput.value.trim() === '') {
@@ -633,6 +671,45 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                 deleteBtn.style.display = 'inline-block';
                 deleteInput.value = '';
                 deleteConfirmBtn.disabled = true;
+            });
+        }
+
+        // Remove city — same type-to-confirm shape as Delete above, just
+        // scoped to .pc-city-check instead of .pc-row-check and living in
+        // the research form (via formaction) so it can reuse those same
+        // checkboxes rather than a second set.
+        var removeCityBtn = details.querySelector('.pc-remove-city-btn');
+        var removeCityConfirm = details.querySelector('.pc-remove-city-confirm');
+        var removeCityInput = details.querySelector('.pc-remove-city-confirm-input');
+        var removeCityConfirmBtn = details.querySelector('.pc-remove-city-confirm-btn');
+        if (removeCityBtn) {
+            removeCityBtn.addEventListener('click', function () {
+                if (!details.querySelectorAll('.pc-city-check:checked').length) {
+                    alert('Select at least one city first.');
+                    return;
+                }
+                removeCityBtn.style.display = 'none';
+                removeCityConfirm.style.display = 'inline-flex';
+            });
+            removeCityInput.addEventListener('input', function () {
+                removeCityConfirmBtn.disabled = (removeCityInput.value !== 'REMOVE');
+            });
+            details.querySelector('.pc-remove-city-cancel-btn').addEventListener('click', function () {
+                removeCityConfirm.style.display = 'none';
+                removeCityBtn.style.display = 'inline-block';
+                removeCityInput.value = '';
+                removeCityConfirmBtn.disabled = true;
+            });
+            researchForm.addEventListener('submit', function (e) {
+                if (!e.submitter || e.submitter.value !== 'remove_city') return;
+                if (removeCityInput.value !== 'REMOVE') { e.preventDefault(); return; }
+                var n = details.querySelectorAll('.pc-city-check:checked').length;
+                var names = Array.prototype.map.call(details.querySelectorAll('.pc-city-check:checked'), function (cb) {
+                    return cb.value;
+                }).join(', ');
+                if (!confirm('Remove ' + n + ' cit' + (n === 1 ? 'y' : 'ies') + ' (' + names + ') from this client\'s target list and unpublish their live pages? This can be undone later only by re-adding the city and republishing.')) {
+                    e.preventDefault();
+                }
             });
         }
 
