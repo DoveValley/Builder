@@ -424,7 +424,20 @@ function pluscities_editable_block_topic_hint(string $block_type): string
             . 'If a cited fact includes an actual number (a price range, percentage, etc.), state that number directly in the '
             . 'text rather than describing cost only in vague terms like "varies" — a real figure is more useful to a reader '
             . 'than a generality, as long as it\'s the exact number the cited fact actually gives',
-        'cited_expert_guidance'  => 'advice attributed to a real, named, citable expert source — this section must actually reference a real external authority, not generic reassurance',
+        // Reworded 2026-12-29 — found live across 2 niches regardless of
+        // correct topic mapping (precision-foundation-specialists AND
+        // dsi-professional-restoration, 28 real hallucinated-citation
+        // events): the old wording ("must actually reference a real
+        // external authority, not generic reassurance") explicitly forbade
+        // this ONE block type from using the normal "nothing real fits —
+        // write it in plain general terms with no attribution" fallback
+        // every other block already has above. When the one real cited
+        // fact is a technical standard or statistic rather than something
+        // that reads naturally as "advice," the model had nowhere safe to
+        // go and invented a better-fitting fake citation instead. Now it
+        // explicitly points back at the SAME fallback rule instead of
+        // blocking it.
+        'cited_expert_guidance'  => 'a real finding, standard, or recommendation from the one cited external source provided below — restate what that source actually says and its real-world implication for this service, in plain language. Do not reach for a different-sounding "expert advice" framing than what the cited fact actually supports. If that one real fact genuinely doesn\'t fit what this section needs to say, follow the normal rule above: write it in plain general terms with no attribution rather than invent a better-sounding citation',
         'maintenance'            => 'ongoing upkeep or care the customer can do BETWEEN professional visits for this specific service',
         'before_the_tech_arrives' => 'concrete, immediate safety steps a homeowner should take RIGHT NOW while waiting for help to arrive for this specific service — e.g. how to shut off the relevant utility (water main, breaker), what areas to stay away from, and what to photograph/document for an insurance claim before anything gets cleaned up or moved',
     ];

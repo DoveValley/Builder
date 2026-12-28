@@ -2975,6 +2975,26 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
         }
     }
 
+    // "Never attempted" vs "tried, genuinely nothing findable" — added
+    // 2026-12-29. Found live: Scott asking why the dot didn't show "research
+    // not run" for 9 towns whose 'hazards' topic turned out to have simply
+    // never been attempted — the popover's one blanket "these just don't
+    // have a findable source" message couldn't tell the two apart, because
+    // nothing recorded a failed attempt anywhere before today
+    // (pluscities_research_city_all_topics() now logs one 'research_topic_
+    // failed' event per real failure). A topic with no such event for this
+    // city genuinely has never been tried; this just reads that back.
+    $attemptedTopics = [];
+    if ($missing) {
+        $evStmt = $db->prepare('SELECT detail FROM events WHERE action = "research_topic_failed" AND target = ?');
+        $evStmt->execute(['city:' . $city_id]);
+        foreach ($evStmt->fetchAll(PDO::FETCH_COLUMN) as $detail) {
+            $attemptedTopics[strtok((string) $detail, ':')] = true;
+        }
+    }
+    $neverAttempted = array_values(array_filter($missing, fn($t) => !isset($attemptedTopics[$t])));
+    $triedNotFound = array_values(array_filter($missing, fn($t) => isset($attemptedTopics[$t])));
+
     // Green once ANYTHING has been found, not only at 100% — added 2026-12-23
     // after Scott's own call: some topics (HOA rules specifically) have no
     // findable public source in most cities at all (private neighborhood
@@ -2986,7 +3006,8 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
     // no longer treated as a reason to show red.
     $status = $researched === 0 ? 'none' : 'current';
     $total = count($neededTopics) + count($neededNicheTopics) + ($needsNeighborhoods ? 2 : 0);
-    return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing, 'last_at' => $lastAt];
+    return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing,
+            'never_attempted' => $neverAttempted, 'tried_not_found' => $triedNotFound, 'last_at' => $lastAt];
 }
 
 /** Compact date code for a status dot — e.g. "12/23 8:11pm", or just

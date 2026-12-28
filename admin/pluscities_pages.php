@@ -450,8 +450,14 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                         <span class="pc-date-code"><?= (int) $cityResearch['researched'] ?>/<?= (int) $cityResearch['total'] ?><?php if ($cityResearch['last_at']): ?> · <?= h(pluscities_short_datetime($cityResearch['last_at'], false)) ?><?php endif; ?></span>
                     </button>
                     <div class="pc-popover" id="pc-city-research-pop-<?= h($cityId) ?>">
-                        <div>Not found (likely no public source exists): <strong><?= h(implode(', ', $cityResearch['missing'])) ?></strong></div>
-                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">This city is done — these just don't have a findable official source. "Research" below will retry them if you want another attempt.</div>
+                        <?php if ($cityResearch['never_attempted']): ?>
+                            <div>Never attempted: <strong><?= h(implode(', ', $cityResearch['never_attempted'])) ?></strong></div>
+                            <div style="margin-top:4px;color:var(--pc-muted,#52607a);">Worth a real attempt — click "Research" below.</div>
+                        <?php endif; ?>
+                        <?php if ($cityResearch['tried_not_found']): ?>
+                            <div style="margin-top:<?= $cityResearch['never_attempted'] ? '10px' : '0' ?>;">Tried, nothing found: <strong><?= h(implode(', ', $cityResearch['tried_not_found'])) ?></strong></div>
+                            <div style="margin-top:4px;color:var(--pc-muted,#52607a);">This city is done on these — no public source exists. "Research" below will retry if you want another attempt anyway.</div>
+                        <?php endif; ?>
                     </div>
                 <?php else: ?>
                     <span class="pc-dot" title="This city has never been researched"></span>

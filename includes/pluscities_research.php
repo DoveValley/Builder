@@ -710,6 +710,18 @@ function pluscities_research_city_all_topics(string $city_id, bool $force = fals
             continue;
         }
         $r = pluscities_research_city_topic($city_id, $topic, $force, $deferWrite);
+        // A failed attempt previously left no trace anywhere — "never tried"
+        // and "tried, genuinely nothing findable" were indistinguishable in
+        // the data itself, not just the display. Found live 2026-12-29:
+        // the Researched dot's popover reassured "these just don't have a
+        // findable source" for topics that, in several real cases, had
+        // simply never been attempted at all — one logged event here is
+        // what pluscities_city_research_coverage() now checks to tell the
+        // two apart, reusing the same events table every other action
+        // already logs to, not a new table.
+        if (!$r['ok']) {
+            pluscities_log_event('system:research', 'research_topic_failed', 'city:' . $city_id, $topic . ': ' . $r['msg']);
+        }
         $results[$topic] = $deferWrite
             ? ['ok' => $r['ok'], 'msg' => $r['msg'], 'skipped' => false,
                'pending_card' => $r['card'] ?? null, 'deactivate_ids' => $r['deactivate_ids'] ?? []]
