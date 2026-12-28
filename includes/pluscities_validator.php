@@ -242,6 +242,41 @@ function pluscities_content_has_banned_phrase(array $content, array $client, ?ar
 }
 
 /**
+ * The general pre-save retry trigger — reuses the REAL, stored-block
+ * validator check functions directly against not-yet-saved content (wrapped
+ * into the one shape they all expect), rather than keeping a second,
+ * parallel copy of each check's logic. Added 2026-12-28 alongside the
+ * invented_prices case specifically, generalized from the banned_phrases-
+ * only version built hours earlier the same day: Scott's framing was "we'll
+ * have many [clients], they'll all run into this" — true of banned phrases,
+ * then immediately true again of invented prices (a med-spa cost_factors
+ * fact with no real number in it, the writer inventing "$200 and $600"
+ * anyway). Add another check's function call here if a future one earns the
+ * same treatment — this is the one place that decision lives, not
+ * re-derived per call site.
+ *
+ * Only covers checks that can be evaluated from ONE block's own content +
+ * the client/niche/city context (banned_phrases, invented_prices) — a check
+ * that needs OTHER pages/blocks to evaluate (cannibalization, wrong_city)
+ * doesn't fit this shape and isn't attempted here.
+ */
+function pluscities_content_needs_retry(array $content, array $factIds, string $blockType, array $client, ?array $nicheResolved, string $city_id): bool
+{
+    if (pluscities_content_has_banned_phrase($content, $client, $nicheResolved)) return true;
+
+    $fakeBlock = [
+        'block_type' => $blockType,
+        'classification' => 'editable',
+        'content_json' => json_encode($content),
+        'fact_ids' => json_encode($factIds),
+    ];
+    $priceCheck = pluscities_check_invented_prices([$fakeBlock], $client, $city_id);
+    if ($priceCheck['result'] !== 'pass') return true;
+
+    return false;
+}
+
+/**
  * The deterministic half of keeping a banned phrase out — applied to a
  * just-generated block's content right after writing, before it's ever
  * saved. Unlike pluscities_content_has_banned_phrase()'s retry trigger

@@ -292,8 +292,14 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <span class="pc-client-summary-counts">
             <?= $s['total'] ?> page<?= $s['total'] === 1 ? '' : 's' ?>: <?= $s['live'] ?> live
             <?php foreach ($entry['breakdown'] as $b): ?>
-                <?php $bColor = ['red' => '#991b1b', 'amber' => '#92400e', 'gray' => '#52607a'][$b['severity']] ?? '#52607a'; ?>
-                · <span style="color:<?= $bColor ?>;font-weight:700;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
+                <?php
+                $bColor = ['red' => '#991b1b', 'amber' => '#92400e', 'gray' => '#52607a', 'info' => '#1d4ed8'][$b['severity']] ?? '#52607a';
+                // 'info' (optional, nothing actually wrong) deliberately NOT
+                // bold — bold is reserved for the real-problem/next-step
+                // entries so it stays the visual priority at a glance.
+                $bWeight = $b['severity'] === 'info' ? '400' : '700';
+                ?>
+                · <span style="color:<?= $bColor ?>;font-weight:<?= $bWeight ?>;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
             <?php endforeach; ?>
         </span>
         <?= pluscities_render_active_jobs_html($activeJobs) ?>
@@ -455,12 +461,21 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <span class="pc-dot on" title="This page's content has been generated from today's research"></span>
                     <?php if ($d['written_at']): ?><span class="pc-date-code"><?= h($d['written_at']) ?></span><?php endif; ?>
                 <?php elseif ($d['researched'] === 'stale'): ?>
+                    <?php
+                    // Amber, not red (was .pc-dot.fail — same red as a real hard
+                    // failure elsewhere on this page) — found live 2026-12-28,
+                    // Scott: "red is bad, amber is warning... what is this?" This
+                    // state means "newer research exists, not yet picked up," an
+                    // OPTIONAL improvement, never a blocker — the page is still
+                    // fully live and valid right now. Red claimed otherwise.
+                    ?>
                     <button type="button" class="pc-dot-btn" onclick="document.getElementById('pc-research-pop-<?= $i ?>').classList.toggle('open')">
-                        <span class="pc-dot fail" title="Needs Regenerate — this page's content predates research that's now available"></span>
+                        <span class="pc-dot pending" title="Optional — newer research is available for this page"></span>
                     </button>
+                    <span class="pc-date-code" style="color:#92400e;">Optional: newer research available</span>
                     <div class="pc-popover" id="pc-research-pop-<?= $i ?>">
-                        <div>Needs Regenerate — real research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
-                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">Not yet reflected in this page's content — Regenerate unlocked blocks to pick it up.</div>
+                        <div>Optional — newer research now exists for: <strong><?= h(implode(', ', $r['research']['stale_topics'])) ?></strong></div>
+                        <div style="margin-top:6px;color:var(--pc-muted,#52607a);">This page is still live and valid right now — nothing is broken. Regenerate unlocked blocks only if you want to pick up the newer research.</div>
                     </div>
                 <?php else: ?>
                     <span class="pc-dot" title="No usable research exists yet for this page's own topics"></span>

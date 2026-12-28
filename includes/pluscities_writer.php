@@ -130,6 +130,33 @@ function pluscities_banned_phrases_instruction(array $bannedList): string
 }
 
 /**
+ * Narrows the "commonly-known industry figure" carve-out that appears just
+ * before this call in both pluscities_write_editable_block() and
+ * pluscities_write_items_block() — that carve-out exists for genuinely safe
+ * generic claims (a typical DURATION, "the procedure takes 10-15 minutes"),
+ * but its wording was loose enough that the writer applied it to PRICES too,
+ * which have their own separate, zero-tolerance, non-overridable rule
+ * (pluscities_check_invented_prices()). Found live 2026-12-28: a med-spa
+ * cost_factors fact card with NO real number in it at all ("Pricing is
+ * influenced by provider experience, location, demand" — no dollar figure)
+ * still got a confident, specific "$200 and $600" invented into the body —
+ * exactly the shape of claim this carve-out was (wrongly) read as permitting.
+ * One shared function, called from both writer functions, so the scope-down
+ * can't drift out of sync between them the way the banned-phrases
+ * instruction once did.
+ */
+function pluscities_price_discipline_instruction(): string
+{
+    return " That \"commonly-known figure\" allowance above is for a typical DURATION or TIMEFRAME only "
+        . "(e.g. \"the procedure typically takes 10-15 minutes\") — it does NOT extend to prices or dollar "
+        . "amounts of any kind. Never state a specific price, price range, or dollar figure unless it is "
+        . "either copied from the client's own facts above, or comes with its own [[fact_id]] tag from a "
+        . "fact in list 1 whose own claim text actually contains that number. If neither source has a real "
+        . "number, discuss what influences cost in general terms and state no number at all — this is a "
+        . "hard rule with no exception.";
+}
+
+/**
  * The standard client-profile facts a spine block may state directly (per
  * spec Section 4's "client profile" allowed source) — one place, so every
  * block that needs them builds the same list the same way.
@@ -398,7 +425,9 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
         . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
         . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
         . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
-        . "id) for a claim that isn't word-for-word backed by list 1. The same discipline applies with NO "
+        . "id) for a claim that isn't word-for-word backed by list 1."
+        . pluscities_price_discipline_instruction()
+        . " The same discipline applies with NO "
         . "tag involved at all: do NOT name any specific agency, organization, standards body, or "
         . "authority anywhere in BODY text — not \"the EPA,\" not a state agency, not an invented-sounding "
         . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "
@@ -498,7 +527,9 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
         . "technicians can help\") need no tag. This includes a commonly-known industry range or figure "
         . "(e.g. a typical interval or timeframe) — if you mention one, state it in plain text with NO "
         . "bracket tag at all; never invent a tag (of any format, even one that merely LOOKS like a real "
-        . "id) for a claim that isn't word-for-word backed by list 1. The same discipline applies with NO "
+        . "id) for a claim that isn't word-for-word backed by list 1."
+        . pluscities_price_discipline_instruction()
+        . " The same discipline applies with NO "
         . "tag involved at all: do NOT name any specific agency, organization, standards body, or "
         . "authority anywhere in BODY text — not \"the EPA,\" not a state agency, not an invented-sounding "
         . "trade association, nothing — UNLESS that exact sentence is immediately followed by one of list "

@@ -1252,7 +1252,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result   = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
         if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
-        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+        if ($result['ok'] && pluscities_content_needs_retry($result['content'], $result['fact_ids'], $block['block_type'], $client, $niche, $block['city_id'])) {
             $retry = pluscities_write_faq_block($facts, $clientFacts, $context, $realData);
             if ($retry['ok']) {
                 $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
@@ -1326,7 +1326,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
         if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
-        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+        if ($result['ok'] && pluscities_content_needs_retry($result['content'], $result['fact_ids'], $block['block_type'], $client, $niche, $block['city_id'])) {
             $retry = pluscities_write_items_block($itemsInstructions[$block['block_type']], $facts, $clientFacts, $context);
             if ($retry['ok']) {
                 $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
@@ -1439,7 +1439,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         }
         $result = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
         if ($result['ok']) $result['content'] = pluscities_apply_phrase_replacements($result['content'], $niche);
-        if ($result['ok'] && pluscities_content_has_banned_phrase($result['content'], $client, $niche)) {
+        if ($result['ok'] && pluscities_content_needs_retry($result['content'], $result['fact_ids'], $block['block_type'], $client, $niche, $block['city_id'])) {
             $retry = pluscities_write_editable_block($block['block_type'], pluscities_editable_block_topic_hint($block['block_type']), $facts, $editableClientFacts, $context);
             if ($retry['ok']) {
                 $retry['content'] = pluscities_apply_phrase_replacements($retry['content'], $niche);
@@ -2536,6 +2536,26 @@ function pluscities_pages_status_breakdown(array $rows): array
             $out[] = ['label' => $labels[$cat], 'count' => $counts[$cat], 'severity' => pluscities_page_status_severity($cat)];
         }
     }
+
+    // Separate from the category breakdown above on purpose — "newer
+    // research exists" (dots.researched === 'stale') is orthogonal to a
+    // page's main status, not a replacement for it: a page can be fully
+    // 'live' and still have this. Added 2026-12-28, Scott: "where does it
+    // explain the red dots... how do I get communication as to what the
+    // problem is" — this was previously visible only by opening a client
+    // and scanning every row; now it's in the one place everything else
+    // already is. Its own 'info' severity (neither red/amber/gray) is
+    // deliberate — it isn't a problem at all, just an available upgrade,
+    // and conflating it with "amber = a real next step" would blur the
+    // exact distinction Scott asked for.
+    $staleResearchCount = 0;
+    foreach ($rows as $r) {
+        if (($r['dots']['researched'] ?? '') === 'stale') $staleResearchCount++;
+    }
+    if ($staleResearchCount > 0) {
+        $out[] = ['label' => 'optional — newer research available', 'count' => $staleResearchCount, 'severity' => 'info'];
+    }
+
     return $out;
 }
 
