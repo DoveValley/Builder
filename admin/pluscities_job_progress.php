@@ -160,6 +160,13 @@ lpc_admin_open('pluscities_pages', $title);
             stale: 'The background job stopped unexpectedly (' + s.done + ' of ' + s.total + ' completed before it died). ' + cfg.staleHint,
             pending: 'Starting…'
         }[s.state] || s.state;
+        // Real AI spend so far for this run, not an estimate — only present
+        // on a regenerate_unlocked bulk_action (pluscities_bulk_action_job_
+        // status() only computes it for that action, since 'validate' makes
+        // no writer calls at all).
+        if (typeof s.ai_cost_so_far === 'number') {
+            label += ' ($' + s.ai_cost_so_far.toFixed(4) + ' in AI costs so far, ' + s.ai_calls_so_far + ' call' + (s.ai_calls_so_far === 1 ? '' : 's') + '.)';
+        }
         stateEl.textContent = label;
         resultsEl.innerHTML = (s.results || []).map(function(r) {
             var pillClass = r.status === 'ok' ? 'pc-bulk-pill-ok' : (r.status === 'partial' ? 'pc-bulk-pill-partial' : 'pc-bulk-pill-failed');

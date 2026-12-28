@@ -15,6 +15,31 @@
  */
 
 /**
+ * Logs one real, metered Anthropic call to the ai_usage table — added
+ * 2026-12-29 after reconstructing a cost estimate by hand for a 68-page
+ * regenerate run with no real usage data anywhere to just read. Called
+ * right after every anthropic_message() below, including a rejected retry
+ * attempt (each one is a real billed call whether or not its content gets
+ * kept). No-ops silently on a missing client_id or a failed API call (no
+ * 'usage' key at all) — same "don't log zero-cost noise" rule sales_
+ * prospecting.php's own cost log already follows.
+ *
+ * cost_usd uses ANTHROPIC_FAST's published rate directly — every writer
+ * call below uses the default model (nothing here overrides to
+ * ANTHROPIC_SMART); if that ever changes, thread the real model string
+ * through instead of hardcoding the rate here.
+ */
+function pluscities_log_ai_usage(string $client_id, string $action, array $usage): void
+{
+    $inTok = (int) ($usage['input_tokens'] ?? 0);
+    $outTok = (int) ($usage['output_tokens'] ?? 0);
+    if ($client_id === '' || ($inTok === 0 && $outTok === 0)) return;
+    $cost = ($inTok / 1_000_000) * 1.0 + ($outTok / 1_000_000) * 5.0;
+    pluscities_db()->prepare('INSERT INTO ai_usage (client_id, action, model, input_tokens, output_tokens, cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$client_id, $action, ANTHROPIC_FAST, $inTok, $outTok, $cost, gmdate('c')]);
+}
+
+/**
  * Shared prompt fragment, used by every AI-writer function below — states
  * the page's real primary keyword as the section's required central subject
  * and, if the niche service has any, offers secondary keywords as optional
@@ -460,6 +485,7 @@ function pluscities_write_editable_block(string $block_type, string $heading_hin
     // not a cleanup.
     for ($attempt = 1; $attempt <= 2; $attempt++) {
         $res = anthropic_message($prompt, ['max_tokens' => 500]);
+        pluscities_log_ai_usage((string) ($context['client_id'] ?? ''), $block_type, $res['usage'] ?? []);
         if (!($res['ok'] ?? false)) {
             return ['ok' => false, 'msg' => $res['error'] ?? 'Writer call failed.', 'content' => null, 'fact_ids' => []];
         }
@@ -552,6 +578,7 @@ function pluscities_write_items_block(string $items_instruction, array $fact_car
     $validIds = array_column($fact_cards, 'id');
     for ($attempt = 1; $attempt <= 2; $attempt++) {
         $res = anthropic_message($prompt, ['max_tokens' => 600]);
+        pluscities_log_ai_usage((string) ($context['client_id'] ?? ''), 'items', $res['usage'] ?? []);
         if (!($res['ok'] ?? false)) return ['ok' => false, 'msg' => $res['error'] ?? 'Writer call failed.', 'content' => null, 'fact_ids' => []];
         $raw  = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim((string) $res['text']));
         $json = json_decode(trim($raw), true);
@@ -803,6 +830,7 @@ function pluscities_write_faq_block(array $fact_cards, array $client_facts, arra
     $validIds = array_column($fact_cards, 'id');
     for ($attempt = 1; $attempt <= 2; $attempt++) {
         $res = anthropic_message($prompt, ['max_tokens' => 600]);
+        pluscities_log_ai_usage((string) ($context['client_id'] ?? ''), 'faq', $res['usage'] ?? []);
         if (!($res['ok'] ?? false)) return ['ok' => false, 'msg' => $res['error'] ?? 'Writer call failed.', 'content' => null, 'fact_ids' => []];
         $raw  = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim((string) $res['text']));
         $json = json_decode(trim($raw), true);
@@ -1426,6 +1454,7 @@ function pluscities_write_automatic_block(string $block_type, array $dataset, ar
             . $context['service_label'] . " business's landing page. Reply as plain text, one sentence "
             . "only, no JSON, no quotes.";
         $res = anthropic_message($prompt, ['max_tokens' => 80]);
+        pluscities_log_ai_usage((string) ($context['client_id'] ?? ''), 'soils_geology', $res['usage'] ?? []);
         $intro = ($res['ok'] ?? false) ? trim((string) $res['text']) : '';
         $values = $dataset['values'] ?? [];
         $riskCopy = isset($values['risk']) ? pluscities_soil_snapshot_copy((string) $values['risk']) : null;
@@ -1442,6 +1471,7 @@ function pluscities_write_automatic_block(string $block_type, array $dataset, ar
         . "local housing-stock data section for {$context['city_label']}, for a " . $context['service_label']
         . " business's landing page. Reply as plain text, one sentence only, no JSON, no quotes.";
     $res = anthropic_message($prompt, ['max_tokens' => 80]);
+    pluscities_log_ai_usage((string) ($context['client_id'] ?? ''), 'housing_stock', $res['usage'] ?? []);
     $intro = ($res['ok'] ?? false) ? trim((string) $res['text']) : '';
 
     return ['ok' => true, 'msg' => '', 'content' => [

@@ -175,7 +175,13 @@ function anthropic_message(string $prompt, array $opts = []): array
     // for the answer alone silently truncates it.
     return ['ok' => true, 'text' => anthropic_text_of(is_array($j) ? $j : null), 'error' => '',
             'code' => $code, 'rate_limited' => false,
-            'stop_reason' => (string) ($j['stop_reason'] ?? '')];
+            'stop_reason' => (string) ($j['stop_reason'] ?? ''),
+            // Real token counts straight from the API response — added
+            // 2026-12-29, the model/opts passed in already pick the rate;
+            // a caller that wants real cost (not a reconstructed estimate)
+            // just reads this instead of guessing from prompt length.
+            'usage' => ['input_tokens' => (int) ($j['usage']['input_tokens'] ?? 0),
+                        'output_tokens' => (int) ($j['usage']['output_tokens'] ?? 0)]];
 }
 
 /**

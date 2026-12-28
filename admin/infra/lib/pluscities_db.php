@@ -215,6 +215,26 @@ function pluscities_db(): PDO
         $db->exec('ALTER TABLE clicks ADD COLUMN number_shown TEXT DEFAULT ""');
     }
 
+    // Real per-call AI spend, not an estimate — added 2026-12-29 after
+    // reconstructing a cost estimate by hand for a 68-page regenerate run
+    // (no usage data existed anywhere to just read). Same shape as
+    // sales_prospecting.php's sales_cost_log: one row per metered call, so
+    // "cost of this run" and "lifetime cost of this client" are both real
+    // SUM()s over this table. cost_usd is computed at log time from
+    // ANTHROPIC_FAST's own published rate, not recomputed on every read.
+    $db->exec('CREATE TABLE IF NOT EXISTS ai_usage (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id     TEXT NOT NULL,
+        action        TEXT NOT NULL,
+        model         TEXT NOT NULL,
+        input_tokens  INTEGER NOT NULL,
+        output_tokens INTEGER NOT NULL,
+        cost_usd      REAL NOT NULL,
+        created_at    TEXT NOT NULL
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_client ON ai_usage(client_id)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_ai_usage_created_at ON ai_usage(created_at)');
+
     return $db;
 }
 

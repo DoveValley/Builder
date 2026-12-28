@@ -819,7 +819,21 @@ function pluscities_bulk_action_job_status(string $client_id, string $run_id): ?
     require_once __DIR__ . '/multisite/batch.php';
     if (!preg_match('/^[A-Za-z0-9._-]{1,64}$/', $run_id)) return null;
     $file = rtrim(PLUSCITIES_BULK_RUNS_DIR, '/') . '/' . $client_id . '/bulk_action/runs/' . $run_id . '.json';
-    return ms_read_run($file);
+    $run = ms_read_run($file);
+    // Real spend so far for THIS run, not an estimate — added 2026-12-29.
+    // ai_usage has no run_id column (a regenerate call has no concept of
+    // "which bulk run" at the point it logs), so this scopes by the one
+    // thing it does have: every row for this client timestamped at or after
+    // the run's own started_at. Good enough for "what is this run costing
+    // me" without threading a run_id through 5 writer call sites for it.
+    if ($run && ($run['action'] ?? '') === 'regenerate_unlocked' && !empty($run['started_at'])) {
+        $st = pluscities_db()->prepare('SELECT COUNT(*) n, SUM(cost_usd) total FROM ai_usage WHERE client_id = ? AND created_at >= ?');
+        $st->execute([$client_id, $run['started_at']]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        $run['ai_cost_so_far'] = round((float) ($row['total'] ?? 0), 4);
+        $run['ai_calls_so_far'] = (int) ($row['n'] ?? 0);
+    }
+    return $run;
 }
 
 /** The client's own currently-running bulk-action job, if any — same shape
@@ -1204,6 +1218,7 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
     // it itself. Same function pluscities_sync.php/pluscities_schema.php
     // already use for the real visible city name.
     $context = [
+        'client_id' => $block['client_id'],
         'city_label' => pluscities_city_label($block['city_id']),
         'service_label' => $serviceLabel,
         'business_name' => $client['identity']['business_name'] ?? '',
