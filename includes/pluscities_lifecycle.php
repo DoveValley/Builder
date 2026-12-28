@@ -193,6 +193,59 @@ function pluscities_restore_client(string $client_id, string $stamp, string $act
 }
 
 /**
+ * Irreversibly finishes what pluscities_delete_client() deliberately leaves
+ * undone — added 2026-12-28 after a quarantined client (cornerstone-
+ * foundation-repair, deleted over a month earlier with no restore in sight)
+ * left 15 live/approved/published pages, 225 blocks, and 15 revisions
+ * sitting in pluscities.db with no client record pointing to them anymore.
+ * Unreachable, not gone: real dead rows a cascade-on-delete would have
+ * avoided, but cascading delete_client itself would break the restore
+ * path's whole point (an un-quarantined client coming back exactly as it
+ * was, nothing to rebuild) — so this is a separate, explicit action instead
+ * of a change to delete's own behavior.
+ *
+ * Requires the exact business name, same as pluscities_delete_client() —
+ * this is the one action in the pair with no way back afterward.
+ *
+ * @return array{ok:bool,msg:string}
+ */
+function pluscities_purge_client(string $client_id, string $stamp, string $confirm_name, string $actor): array
+{
+    $jsonFile = PLUSCITIES_CLIENTS_DELETED_DIR . $client_id . '.' . $stamp . '.json';
+    if (!is_file($jsonFile)) return ['ok' => false, 'msg' => 'Quarantined record not found.'];
+
+    $record = json_decode((string) file_get_contents($jsonFile), true);
+    $realName = trim((string) ($record['identity']['business_name'] ?? ''));
+    if ($realName === '' || trim($confirm_name) !== $realName) {
+        return ['ok' => false, 'msg' => 'Typed name did not match this client\'s exact business name — nothing was purged.'];
+    }
+
+    $db = pluscities_db();
+    $pageIds = $db->prepare('SELECT page_id FROM pages WHERE client_id = ?');
+    $pageIds->execute([$client_id]);
+    $pageIds = $pageIds->fetchAll(PDO::FETCH_COLUMN);
+
+    $db->beginTransaction();
+    if ($pageIds) {
+        $placeholders = implode(',', array_fill(0, count($pageIds), '?'));
+        foreach (['blocks', 'revisions', 'overrides', 'clicks'] as $table) {
+            $db->prepare("DELETE FROM $table WHERE page_id IN ($placeholders)")->execute($pageIds);
+        }
+    }
+    $db->prepare('DELETE FROM pages WHERE client_id = ?')->execute([$client_id]);
+    $db->commit();
+
+    @unlink($jsonFile);
+    @unlink(PLUSCITIES_CLIENTS_DELETED_DIR . $client_id . '.' . $stamp . '.secret.txt');
+
+    // events is the audit trail, not state to clean up -- left untouched on
+    // purpose, same as the manual cleanup this codifies.
+    pluscities_log_event($actor, 'purge_client', 'client:' . $client_id,
+        'business_name=' . $realName . ' pages_removed=' . count($pageIds));
+    return ['ok' => true, 'msg' => '"' . $realName . '" and its ' . count($pageIds) . ' page(s) were permanently purged.'];
+}
+
+/**
  * Which pluscities_clients/*.json ids the current actor may see — Platform
  * Owner sees all, Agency Admin/Editor see only their own agency's. Shared by
  * admin/pluscities_pages.php (listing) and admin/pluscities_pages_save.php

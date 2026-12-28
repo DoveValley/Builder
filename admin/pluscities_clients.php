@@ -251,7 +251,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
 <div class="pc-card">
     <details>
         <summary style="cursor:pointer;font-weight:700;">Deleted Clients (<?= count($deletedClients) ?>)</summary>
-        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 10px;">Soft-deleted clients, newest first. Restoring puts the record (and its API key) back exactly as it was.</p>
+        <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:8px 0 10px;">Soft-deleted clients, newest first. Restoring puts the record (and its API key, and its pages) back exactly as it was. Purging permanently deletes the record and every one of its pages — use it for a client that's never coming back.</p>
         <?php foreach ($deletedClients as $dc): ?>
             <div class="pc-row">
                 <div>
@@ -260,7 +260,7 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                         <?= h($dc['domain'] ?: 'no domain on file') ?> &middot; deleted <?= h($dc['deleted_at']) ?>
                     </div>
                 </div>
-                <div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                     <form method="post" action="pluscities_clients_save.php" style="margin:0;" onsubmit="return confirm('Restore &quot;<?= h(addslashes($dc['business_name'])) ?>&quot;? It will reappear in the Clients list above exactly as it was when deleted.');">
                         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
                         <input type="hidden" name="action" value="restore_client">
@@ -268,11 +268,30 @@ lpc_admin_open($filterAgency ? 'agencies' : 'pluscities_clients', 'Clients');
                         <input type="hidden" name="stamp" value="<?= h($dc['stamp']) ?>">
                         <button type="submit" class="btn-sm-outline">Restore</button>
                     </form>
+                    <form method="post" action="pluscities_clients_save.php" style="margin:0;display:flex;gap:6px;align-items:center;"
+                          onsubmit="return pcConfirmPurgeClient(this, <?= json_encode($dc['business_name']) ?>);">
+                        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                        <input type="hidden" name="action" value="purge_client">
+                        <input type="hidden" name="client_id" value="<?= h($dc['client_id']) ?>">
+                        <input type="hidden" name="stamp" value="<?= h($dc['stamp']) ?>">
+                        <input type="text" name="confirm_name" placeholder="Type &quot;<?= h($dc['business_name']) ?>&quot; to confirm" style="font-size:.78rem;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;min-width:200px;">
+                        <button type="submit" class="btn-sm-danger">Purge</button>
+                    </form>
                 </div>
             </div>
         <?php endforeach; ?>
     </details>
 </div>
+<script>
+function pcConfirmPurgeClient(form, expectedName) {
+    var typed = form.querySelector('[name="confirm_name"]').value.trim();
+    if (typed !== expectedName) {
+        alert('Type the exact business name ("' + expectedName + '") to confirm.');
+        return false;
+    }
+    return confirm('Permanently delete "' + expectedName + '" and every one of its pages from the database? This cannot be undone — Restore will no longer bring anything back.');
+}
+</script>
 <?php endif; endif; ?>
 
 <div class="pc-card">

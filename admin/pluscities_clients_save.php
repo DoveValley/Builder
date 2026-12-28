@@ -356,6 +356,20 @@ if ($action === 'restore_client') {
     exit;
 }
 
+if ($action === 'purge_client') {
+    // Platform Admin only, same trust boundary as delete/restore — this one
+    // has no undo at all, unlike either of those.
+    if (lpc_current_actor_role() !== 'super_admin') {
+        header('Location: pluscities_clients.php?msg=error:Not+authorized'); exit;
+    }
+    $clientId    = trim((string) ($_POST['client_id'] ?? ''));
+    $stamp       = trim((string) ($_POST['stamp'] ?? ''));
+    $confirmName = (string) ($_POST['confirm_name'] ?? '');
+    $result = pluscities_purge_client($clientId, $stamp, $confirmName, $actor);
+    header('Location: pluscities_clients.php?msg=' . ($result['ok'] ? 'success:' : 'error:') . urlencode($result['msg']));
+    exit;
+}
+
 if ($action === 'push_live') {
     // Added 2026-12-27 after repeatedly needing to force a client's
     // WordPress plugin to refetch when nothing about the EDIT itself
