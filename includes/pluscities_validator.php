@@ -29,7 +29,7 @@ function pluscities_check_unsupported_claim(array $blocks): array
         // citation at all. client_grounded distinguishes that legitimate case
         // from a block that genuinely has nothing backing it.
         if (!$factIds && !(int) ($b['client_grounded'] ?? 0)) {
-            return ['check' => 'unsupported_claim', 'result' => 'fail',
+            return ['check' => 'unsupported_claim', 'result' => 'fail', 'topic' => (string) $b['block_type'],
                 'detail' => 'The "' . $b['block_type'] . '" block has no cited facts or client facts backing it.'];
         }
     }
@@ -332,12 +332,17 @@ function pluscities_check_stale_facts(array $blocks, PDO $db): array
     if (!$allFactIds) return ['check' => 'stale_facts', 'result' => 'pass', 'detail' => ''];
 
     $placeholders = implode(',', array_fill(0, count($allFactIds), '?'));
-    $st = $db->prepare("SELECT id, status FROM fact_cards WHERE id IN ($placeholders)");
+    $st = $db->prepare("SELECT id, topic, status, expires_at FROM fact_cards WHERE id IN ($placeholders)");
     $st->execute(array_values(array_unique($allFactIds)));
+    $today = gmdate('Y-m-d');
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $fc) {
         if ($fc['status'] !== 'active') {
-            return ['check' => 'stale_facts', 'result' => 'fail',
-                'detail' => 'Fact ' . $fc['id'] . ' is now "' . $fc['status'] . '" — needs re-research before this page should rely on it.'];
+            return ['check' => 'stale_facts', 'result' => 'fail', 'topic' => $fc['topic'],
+                'detail' => 'Fact ' . $fc['id'] . ' (topic: ' . $fc['topic'] . ') is now "' . $fc['status'] . '" — needs re-research before this page should rely on it.'];
+        }
+        if (!empty($fc['expires_at']) && $fc['expires_at'] < $today) {
+            return ['check' => 'stale_facts', 'result' => 'fail', 'topic' => $fc['topic'],
+                'detail' => 'Fact ' . $fc['id'] . ' (topic: ' . $fc['topic'] . ') expired on ' . $fc['expires_at'] . ' — needs re-research before this page should rely on it.'];
         }
     }
     return ['check' => 'stale_facts', 'result' => 'pass', 'detail' => ''];

@@ -2136,6 +2136,22 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
     $st->execute(array_keys($clients));
     $pages = $st->fetchAll(PDO::FETCH_ASSOC);
 
+    // Age in days — pages has no created_at of its own. revisions.created_at
+    // is NOT a usable proxy (confirmed live, 2026-12-28): a revision row is
+    // only ever inserted on PUBLISH, so every still-draft page — exactly the
+    // ones an age most needs to flag — would show no age at all. The
+    // events log's own create_page entry exists regardless of publish state
+    // and is the real creation timestamp. One batch query across every page
+    // here rather than one per row.
+    $firstRevAt = [];
+    if ($pages) {
+        $targets = array_map(fn($p) => 'page:' . $p['page_id'], $pages);
+        $pagePlaceholders = implode(',', array_fill(0, count($targets), '?'));
+        $evSt = $db->prepare("SELECT target, MIN(timestamp) AS first_at FROM events WHERE action = 'create_page' AND target IN ($pagePlaceholders) GROUP BY target");
+        $evSt->execute($targets);
+        foreach ($evSt->fetchAll(PDO::FETCH_ASSOC) as $r) $firstRevAt[substr($r['target'], 5)] = $r['first_at'];
+    }
+
     $rows = [];
     foreach ($pages as $page) {
         $client = $clients[$page['client_id']];
@@ -2251,6 +2267,9 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
             ],
             'validation' => $validation,
             'validation_current' => $validationCurrent,
+            'age_days' => isset($firstRevAt[$page['page_id']])
+                ? (int) floor((time() - strtotime($firstRevAt[$page['page_id']])) / 86400)
+                : null,
         ];
     }
     return $rows;
@@ -2285,6 +2304,120 @@ function pluscities_page_row_bucket(array $row): string
     if ($d['unpublished']) return 'failing';
     if ($row['validation_current'] && !pluscities_validation_all_pass($row['validation'])) return 'failing';
     return 'pending';
+}
+
+/**
+ * One clear, plain-English status per page — the single answer a glance at
+ * the Pages screen should give, replacing "read 7 dots and click the red one
+ * to find out why" (Scott's own framing, 2026-12-28, after apex-dental-
+ * institute's 20 stuck pages turned out to look "researched" and "up to
+ * date" while actually blocked on a missing niche-level citation). The dot
+ * matrix itself isn't removed — this sits alongside it as the primary read.
+ *
+ * Priority order matters: a live page with a pending draft change is still
+ * "Live" first and foremost (the site itself is fine right now) with the
+ * draft's own state folded in as a qualifier, never the reverse.
+ *
+ * @return array{category:string,label:string,detail:string}
+ */
+function pluscities_page_status(array $row): array
+{
+    $d = $row['dots'];
+
+    if ($d['unpublished']) {
+        return ['category' => 'unpublished', 'label' => 'Unpublished', 'detail' => ''];
+    }
+
+    // The CURRENT draft's own blocking reason, if any — shared by both a
+    // never-published page and a live page with a pending change, so the
+    // two cases don't need two copies of the same failure-reading logic.
+    //
+    // Validation is checked BEFORE "written" on purpose, confirmed live
+    // against apex-dental-institute's own stuck pages (2026-12-28): a block
+    // with no citable fact and content_json left genuinely empty fails BOTH
+    // the written check AND unsupported_claim for the exact same root cause
+    // (the writer had nothing to write from). Checking "written" first
+    // reported the generic "Needs content" and silently hid the real,
+    // actionable reason — the missing citation — behind a less useful label.
+    $draftBlock = null;
+    if ($row['validation_current'] && !pluscities_validation_all_pass($row['validation'])) {
+        $fail = null;
+        foreach ($row['validation']['results'] ?? [] as $check) {
+            if (($check['result'] ?? '') !== 'pass') { $fail = $check; break; }
+        }
+        $checkName = $fail['check'] ?? '';
+        $topic = $fail['topic'] ?? null;
+        $suffix = $topic ? ' for "' . $topic . '"' : '';
+        if ($checkName === 'unsupported_claim') {
+            $draftBlock = ['category' => 'blocked_missing_citation', 'label' => 'Blocked — missing citation' . $suffix, 'detail' => $fail['detail'] ?? ''];
+        } elseif ($checkName === 'stale_facts') {
+            $draftBlock = ['category' => 'blocked_needs_regenerate', 'label' => 'Blocked — needs regenerate' . $suffix, 'detail' => $fail['detail'] ?? ''];
+        } else {
+            $draftBlock = ['category' => 'blocked_other', 'label' => 'Blocked — ' . $checkName, 'detail' => $fail['detail'] ?? ''];
+        }
+    } elseif (!$d['written']) {
+        // Reached only when validation either passed or hasn't caught this
+        // yet — a genuinely fresh, never-attempted block, not the same
+        // missing-citation case the branch above already handles.
+        $draftBlock = ['category' => 'needs_content', 'label' => 'Needs content'];
+    } elseif (!$row['validation_current']) {
+        $draftBlock = $d['researched'] === 'none'
+            ? ['category' => 'not_researched', 'label' => 'Not researched yet']
+            : ['category' => 'needs_validation', 'label' => 'Needs validation'];
+    } elseif (!$d['approved']) {
+        $draftBlock = ['category' => 'ready_to_approve', 'label' => 'Ready to approve'];
+    } elseif (!$d['live']) {
+        $draftBlock = ['category' => 'ready_to_publish', 'label' => 'Ready to publish'];
+    }
+
+    if ($d['live'] && $d['pending_change']) {
+        if ($draftBlock === null) return ['category' => 'live_update_pending', 'label' => 'Live — update pending', 'detail' => ''];
+        return ['category' => $draftBlock['category'], 'label' => 'Live — update pending (' . lcfirst($draftBlock['label']) . ')', 'detail' => $draftBlock['detail'] ?? ''];
+    }
+
+    if ($d['live']) {
+        return ['category' => 'live', 'label' => 'Live', 'detail' => ''];
+    }
+
+    // Unreachable in practice — the elseif chain above covers every case
+    // where $d['live'] is false — but never surface a null status over a
+    // defensible unknown one if the dots data is ever in a shape this
+    // function didn't anticipate.
+    if ($draftBlock === null) return ['category' => 'unknown', 'label' => 'Status unclear — open the page', 'detail' => ''];
+
+    return $draftBlock + ['detail' => $draftBlock['detail'] ?? ''];
+}
+
+/**
+ * Per-client status breakdown for the collapsed summary row — e.g.
+ * "17 blocked on missing citations · 3 ready to approve" instead of a bare
+ * "20 failing" count, so the SHAPE of what's wrong is visible without
+ * opening the client. Ordered by urgency: content gaps (real work) before
+ * one-click fixes (approve/publish) before informational states.
+ *
+ * @return array<int, array{label:string, count:int}>
+ */
+function pluscities_pages_status_breakdown(array $rows): array
+{
+    $order = [
+        'blocked_missing_citation', 'blocked_needs_regenerate', 'blocked_other',
+        'not_researched', 'needs_content', 'needs_validation',
+        'ready_to_approve', 'ready_to_publish', 'live_update_pending',
+    ];
+    $counts = [];
+    $labels = [];
+    foreach ($rows as $r) {
+        $status = pluscities_page_status($r);
+        $cat = $status['category'];
+        if ($cat === 'live' || $cat === 'unpublished') continue; // not "wrong" — not part of this breakdown
+        $counts[$cat] = ($counts[$cat] ?? 0) + 1;
+        $labels[$cat] = $status['label'];
+    }
+    $out = [];
+    foreach ($order as $cat) {
+        if (!empty($counts[$cat])) $out[] = ['label' => $labels[$cat], 'count' => $counts[$cat]];
+    }
+    return $out;
 }
 
 /**
@@ -2500,13 +2633,24 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
     // hardcodes that topic (pluscities_block_research_topic('faq')) and
     // every niche has an FAQ.
     $neededTopics = ['permits' => true];
+    // Niche-scoped topics (e.g. dental-practice's cost_factors) live in the
+    // niche's OWN catalog, keyed by niche_id not city_id, and are a disjoint
+    // set from $catalog above — a topic can be in one or the other, never
+    // both. Split here so each gets looked up against the right scope below;
+    // mixing them into one city-scoped query is the bug that let a city show
+    // fully "Researched" while a niche-wide fact every one of its pages
+    // actually needs was never found at all (confirmed live,
+    // apex-dental-institute's cost_factors gap, 2026-12-28).
+    $neededNicheTopics = [];
     $needsNeighborhoods = false;
     $pool = array_merge($niche['city_blocks'] ?? [], $niche['always_city_blocks'] ?? [],
         $niche['service_blocks'] ?? [], $niche['always_service_blocks'] ?? []);
     foreach (array_unique($pool) as $blockType) {
         if ($blockType === 'neighborhoods') { $needsNeighborhoods = true; continue; }
         $topic = pluscities_block_research_topic((string) $blockType);
-        if ($topic !== null && isset($catalog[$topic])) $neededTopics[$topic] = true;
+        if ($topic === null) continue;
+        if (isset($catalog[$topic])) $neededTopics[$topic] = true;
+        elseif (isset($niche['niche_research_topic_catalog'][$topic])) $neededNicheTopics[$topic] = true;
     }
 
     $missing = [];
@@ -2516,6 +2660,13 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
     foreach (array_keys($neededTopics) as $topic) {
         $factStmt->execute([$city_id, $topic]);
         $checkedAt = $factStmt->fetchColumn();
+        if ($checkedAt !== false) { $researched++; if ($checkedAt > $lastAt) $lastAt = $checkedAt; } else { $missing[] = $topic; }
+    }
+
+    $nicheFactStmt = $db->prepare('SELECT checked_at FROM fact_cards WHERE scope = "niche" AND scope_key = ? AND topic = ? AND status = "active"');
+    foreach (array_keys($neededNicheTopics) as $topic) {
+        $nicheFactStmt->execute([(string) ($niche['niche_id'] ?? ''), $topic]);
+        $checkedAt = $nicheFactStmt->fetchColumn();
         if ($checkedAt !== false) { $researched++; if ($checkedAt > $lastAt) $lastAt = $checkedAt; } else { $missing[] = $topic; }
     }
 
@@ -2538,7 +2689,7 @@ function pluscities_city_research_coverage(string $city_id, array $niche): array
     // 'missing'/the X-of-Y count stays available for the popover, it's just
     // no longer treated as a reason to show red.
     $status = $researched === 0 ? 'none' : 'current';
-    $total = count($neededTopics) + ($needsNeighborhoods ? 2 : 0);
+    $total = count($neededTopics) + count($neededNicheTopics) + ($needsNeighborhoods ? 2 : 0);
     return ['status' => $status, 'researched' => $researched, 'total' => $total, 'missing' => $missing, 'last_at' => $lastAt];
 }
 

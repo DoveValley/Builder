@@ -94,6 +94,14 @@ $rows = pluscities_pages_rows_filter($allRows, $filterCity, $filterService);
 
 $fleetSummary = pluscities_pages_summarize($rows);
 
+// Page ids whose live content cites a now-stale/expired fact — a one-time
+// lookup set, not recomputed per row. Scoped to this actor's own accessible
+// clients already, same as everything else on this screen.
+$pcAtRiskPageIds = [];
+foreach (pluscities_fact_cards_at_risk() as $atRisk) {
+    foreach ($atRisk['live_pages'] as $lp) $pcAtRiskPageIds[$lp['page_id']] = $atRisk['reason'];
+}
+
 // Grouped by client, each with its own traffic-light summary — sorted red
 // (failing) first, then yellow (pending), then green (all live), and
 // alphabetically by business name within each group, so whatever needs
@@ -102,6 +110,12 @@ $rowsByClient = [];
 foreach ($rows as $r) $rowsByClient[$r['page']['client_id']][] = $r;
 $clientList = [];
 foreach ($rowsByClient as $cid => $clientRows) {
+    // Oldest-stuck-first within each client — the page that's been silently
+    // sitting longest is the one costing the most lost indexing time, so it
+    // should be the first thing seen on open, not buried alphabetically by
+    // city. Rows with no age (never generated a revision) sort last, not
+    // first — a null isn't "oldest."
+    usort($clientRows, fn($a, $b) => ($b['age_days'] ?? -1) <=> ($a['age_days'] ?? -1));
     $byCity = [];
     foreach ($clientRows as $r) $byCity[$r['page']['city_id']][] = $r;
     ksort($byCity);
@@ -109,6 +123,7 @@ foreach ($rowsByClient as $cid => $clientRows) {
         'client_id' => $cid,
         'business_name' => $clientRows[0]['client']['identity']['business_name'] ?? $cid,
         'summary' => pluscities_pages_summarize($clientRows),
+        'breakdown' => pluscities_pages_status_breakdown($clientRows),
         'rows_by_city' => $byCity,
     ];
 }
@@ -152,6 +167,11 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-page-link:hover{text-decoration:underline;}
 .pc-unpublished-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#991b1b;}
 .pc-pending-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fef3c7;color:#92400e;}
+.pc-status-pill{display:inline-block;font-size:.7rem;font-weight:700;padding:2px 9px;border-radius:10px;cursor:default;}
+.pc-status-pill-red{background:#fee2e2;color:#991b1b;}
+.pc-status-pill-amber{background:#fef3c7;color:#92400e;}
+.pc-status-pill-gray{background:#eef1f6;color:#52607a;}
+.pc-stale-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fde68a;color:#78350f;}
 .pc-date-code{display:block;font-size:.62rem;color:var(--pc-muted,#52607a);white-space:nowrap;}
 .pc-popover{display:none;position:absolute;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:12px 14px;min-width:280px;text-align:left;font-size:.8rem;}
 .pc-popover.open{display:block;}
@@ -270,8 +290,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <span class="pc-client-summary-name"><?= h($entry['business_name']) ?></span>
         <span class="pc-client-summary-counts">
             <?= $s['total'] ?> page<?= $s['total'] === 1 ? '' : 's' ?>: <?= $s['live'] ?> live
-            <?php if ($s['pending']): ?>· <?= $s['pending'] ?> pending<?php endif; ?>
-            <?php if ($s['failing']): ?>· <span style="color:#991b1b;font-weight:700;"><?= $s['failing'] ?> failing</span><?php endif; ?>
+            <?php foreach ($entry['breakdown'] as $b): ?>
+                · <span style="color:#991b1b;font-weight:700;"><?= (int) $b['count'] ?> <?= h(lcfirst($b['label'])) ?></span>
+            <?php endforeach; ?>
         </span>
         <?= pluscities_render_active_jobs_html($activeJobs) ?>
         <a class="pc-client-view-link" href="pluscities_client_overview.php?client_id=<?= h($cid) ?>">View client &rarr;</a>
@@ -388,13 +409,26 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             </td>
             <td colspan="6"></td>
         </tr>
-        <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; ?>
+        <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); ?>
         <tr>
             <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>"></td>
             <td class="pc-td-left" style="padding-left:24px;">
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
+                <br>
+                <?php
+                $pcStatusClass = in_array($pcStatus['category'], ['blocked_missing_citation', 'blocked_needs_regenerate', 'blocked_other'], true) ? 'pc-status-pill-red'
+                    : (in_array($pcStatus['category'], ['ready_to_approve', 'ready_to_publish', 'live_update_pending'], true) ? 'pc-status-pill-amber'
+                    : (in_array($pcStatus['category'], ['not_researched', 'needs_content', 'needs_validation'], true) ? 'pc-status-pill-gray' : ''));
+                ?>
+                <?php if ($pcStatusClass): ?>
+                    <span class="pc-status-pill <?= $pcStatusClass ?>" <?= !empty($pcStatus['detail']) ? 'title="' . h($pcStatus['detail']) . '"' : '' ?>><?= h($pcStatus['label']) ?></span>
+                    <?php if (($r['age_days'] ?? null) !== null): ?><span class="pc-date-code"><?= (int) $r['age_days'] ?>d old</span><?php endif; ?>
+                <?php endif; ?>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
-                <?php if ($d['pending_change']): ?><span class="pc-pending-pill" title="Live page is unaffected — a newer draft exists and needs Validate/Approve/Publish again before it replaces what's live">Update pending</span><?php endif; ?>
+                <?php if ($d['pending_change'] && !$pcStatusClass): ?><span class="pc-pending-pill" title="Live page is unaffected — a newer draft exists and needs Validate/Approve/Publish again before it replaces what's live">Update pending</span><?php endif; ?>
+                <?php if (isset($pcAtRiskPageIds[$p['page_id']])): ?>
+                    <span class="pc-stale-pill" title="<?= h($pcAtRiskPageIds[$p['page_id']]) ?>">Stale citation — live</span>
+                <?php endif; ?>
             </td>
             <td><!-- Researched is a per-CITY fact, shown once on the city row above, not repeated per page --></td>
             <td style="position:relative;">

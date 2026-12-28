@@ -183,6 +183,66 @@ function pluscities_fact_card_row_decode(array $row): array
 }
 
 /**
+ * Fact cards that are superseded or past their own expires_at, together with
+ * which currently-LIVE pages (if any) cite them. A stale/expired citation
+ * sitting in a draft is low-urgency — the validator already blocks that
+ * draft from publishing. The same citation already published, and possibly
+ * already indexed by Google, is the real risk this exists to surface —
+ * nothing anywhere else lists this fleet-wide (found 2026-12-28 while
+ * tracing a "superseded" fact that only ever showed up buried in one page's
+ * own validation_json).
+ *
+ * Scoped to the calling actor's own accessible clients, same as the rest of
+ * the Pages screen — this is a "what's yours to fix" list, not a fleet-wide
+ * inventory.
+ *
+ * @return array<int, array{fact_id:string,scope:string,scope_key:string,
+ *   topic:string,reason:string,live_pages:array<int,array{page_id:string,client_id:string}>}>
+ */
+function pluscities_fact_cards_at_risk(): array
+{
+    $db = pluscities_db();
+    $today = gmdate('Y-m-d');
+    $st = $db->prepare(
+        'SELECT id, scope, scope_key, topic, status, expires_at FROM fact_cards
+         WHERE status != "active" OR (expires_at IS NOT NULL AND expires_at != "" AND expires_at < ?)'
+    );
+    $st->execute([$today]);
+    $atRisk = $st->fetchAll(PDO::FETCH_ASSOC);
+    if (!$atRisk) return [];
+
+    $accessible = [];
+    foreach (pluscities_client_ids_for_current_actor() as $cid => $c) {
+        if (pluscities_actor_can_access_client($cid)) $accessible[$cid] = true;
+    }
+
+    $pageStmt = $db->prepare(
+        'SELECT p.page_id, p.client_id FROM blocks b JOIN pages p ON p.page_id = b.page_id
+         WHERE p.status = "live" AND b.fact_ids LIKE ?'
+    );
+
+    $out = [];
+    foreach ($atRisk as $fc) {
+        $pageStmt->execute(['%"' . $fc['id'] . '"%']);
+        $livePages = [];
+        foreach ($pageStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            if (isset($accessible[$p['client_id']])) $livePages[] = $p;
+        }
+        if (!$livePages) continue; // not this actor's concern right now — no live page of theirs cites it
+
+        $out[] = [
+            'fact_id' => $fc['id'],
+            'scope' => $fc['scope'],
+            'scope_key' => $fc['scope_key'],
+            'topic' => $fc['topic'],
+            'reason' => $fc['status'] !== 'active' ? ('Marked "' . $fc['status'] . '"') : ('Expired ' . $fc['expires_at']),
+            'live_pages' => $livePages,
+        ];
+    }
+    return $out;
+}
+
+/**
  * Extracts plain text from a fetched PDF via `pdftotext` (poppler-utils) —
  * shelling out to an available system tool, same spirit as the fleet's own
  * NOAA python3 subprocess bridge, rather than pulling in a PHP PDF library
