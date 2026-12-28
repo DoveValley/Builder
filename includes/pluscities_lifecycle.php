@@ -2150,6 +2150,47 @@ function pluscities_remove_target_city(string $client_id, string $city_id, strin
 }
 
 /**
+ * Add a target city — the counterpart to pluscities_remove_target_city()
+ * above, closing the gap found 2026-12-29: an EXISTING page can be blocked
+ * on service_radius because its city was simply never added to
+ * target_cities in the first place (dsi-professional-restoration's
+ * florence-co — a real next-door neighbor of an already-targeted city,
+ * just never formally listed). Before this, the only way to fix that page
+ * was editing the client's JSON directly.
+ *
+ * Marks confirmed_by_client true rather than trying to guess a real
+ * drive_minutes figure — clicking this button on an already-live,
+ * already-blocked page IS the human confirmation pluscities_check_
+ * service_radius() asks for; a guessed number would just be theater.
+ *
+ * Same role gate as remove — this is a trust-relevant list (which cities
+ * this client claims to serve), not a cosmetic setting.
+ *
+ * @return array{ok:bool, msg:string}
+ */
+function pluscities_add_target_city(string $client_id, string $city_id, string $actor, string $actor_role = 'super_admin'): array
+{
+    if (!in_array($actor_role, ['super_admin', 'agency_admin'], true)) {
+        return ['ok' => false, 'msg' => 'Only an Agency Admin or Platform Admin can add a target city.'];
+    }
+    $client = pluscities_client_load($client_id);
+    if (!$client) return ['ok' => false, 'msg' => 'Client not found.'];
+
+    foreach ($client['target_cities'] ?? [] as $tc) {
+        if (($tc['city_id'] ?? '') === $city_id) return ['ok' => false, 'msg' => 'This city is already on the target-cities list.'];
+    }
+
+    $client['target_cities'][] = [
+        'city_id' => $city_id,
+        'drive_minutes' => $client['radius_minutes'] ?? 45,
+        'confirmed_by_client' => true,
+    ];
+    pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $client_id . '.json', $client);
+    pluscities_log_event($actor, 'add_target_city', 'client:' . $client_id, 'added city "' . $city_id . '"');
+    return ['ok' => true, 'msg' => ''];
+}
+
+/**
  * Delete: a real, permanent removal (pages row + its blocks + its revision
  * history) — unlike pluscities_unpublish_page() above, nothing is kept and
  * nothing can restore it. Reserved for a page that should never have
@@ -2277,6 +2318,20 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
 
         $research = pluscities_page_research_status($page, $pageBlocks);
 
+        // Lock state — added 2026-12-29, Scott: the Pages list had no way to
+        // SEE which pages were locked after the bulk Lock/Unlock buttons were
+        // added, only the single-page editor did. $pageBlocks is already
+        // loaded above for Written/Researched, so this is just a count, not
+        // a new query. Three real states, not a severity color — locked is a
+        // deliberate choice, not a problem, so it gets its own pill rather
+        // than reusing red/amber/green/blue (each of which already has a
+        // defined meaning on this page).
+        $lockedBlockCount = 0;
+        foreach ($pageBlocks as $b) { if ((int) $b['locked'] === 1) $lockedBlockCount++; }
+        $lockState = $pageBlocks === [] ? 'none'
+            : ($lockedBlockCount === count($pageBlocks) ? 'full'
+            : ($lockedBlockCount > 0 ? 'partial' : 'none'));
+
         $validation = json_decode($page['validation_json'] ?: '[]', true) ?: [];
         $validationCurrent = ($validation['hash_checked_against'] ?? null) === $page['draft_hash'];
         $validated = $validationCurrent && pluscities_validation_all_pass($validation);
@@ -2347,6 +2402,7 @@ function pluscities_pages_rows_for_actor(string $clientIdFilter = ''): array
                 'live'       => $isLive,
                 'unpublished' => $page['status'] === 'unpublished',
                 'pending_change' => $isLive && $hasPendingChange,
+                'lock_state' => $lockState,
                 'written_at'   => pluscities_short_datetime($writtenAtShown),
                 'validated_at' => pluscities_short_datetime($validatedAtShown),
                 'approved_at'  => pluscities_short_datetime($approvedAtShown),

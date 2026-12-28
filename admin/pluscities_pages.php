@@ -174,6 +174,9 @@ lpc_admin_open($filterClient ? 'pluscities_clients' : 'pluscities_pages', $filte
 .pc-status-pill-amber{background:#fef3c7;color:#92400e;}
 .pc-status-pill-gray{background:#eef1f6;color:#52607a;}
 .pc-stale-pill{display:inline-block;margin-left:8px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;padding:2px 8px;border-radius:10px;background:#fde68a;color:#78350f;}
+.pc-lock-dot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #1e293b;background:#fff;box-sizing:border-box;}
+.pc-lock-dot.partial{background:linear-gradient(90deg,#1e293b 50%,#fff 50%);}
+.pc-lock-dot.full{background:#1e293b;}
 .pc-date-code{display:block;font-size:.62rem;color:var(--pc-muted,#52607a);white-space:nowrap;}
 .pc-action-line{display:inline-block;margin-top:3px;font-size:.72rem;color:var(--pc-ink,#1c2b45);max-width:380px;}
 .pc-legend{display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-size:.78rem;color:var(--pc-muted,#52607a);margin:4px 0 14px;padding:8px 12px;background:var(--pc-mist,#f4f7fb);border-radius:8px;}
@@ -297,7 +300,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 </form>
 
 <?php $i = 0; foreach ($clientList as $entry): $cid = $entry['client_id']; $s = $entry['summary']; $activeJobs = pluscities_active_jobs_for_client($cid); ?>
-<details class="pc-client-details" data-client-id="<?= h($cid) ?>">
+<details class="pc-client-details" data-client-id="<?= h($cid) ?>" <?= ($clientIdFilter !== '' && $clientIdFilter === $cid) ? 'open' : '' ?>>
     <summary class="pc-client-summary">
         <span class="pc-status-dot <?= $s['status'] ?>"></span>
         <span class="pc-client-summary-name"><?= h($entry['business_name']) ?></span>
@@ -336,6 +339,8 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <label style="font-size:.78rem;color:var(--pc-muted,#52607a);display:flex;align-items:center;gap:4px;" title="Regenerate every selected block even if its research/client facts haven't changed — otherwise unchanged blocks are skipped automatically">
             <input type="checkbox" name="force_regen" value="1"> Force
         </label>
+        <button type="submit" name="action" value="lock" class="btn-sm-outline pc-pages-action-btn" title="Lock every block on each selected page — locked blocks are skipped by Regenerate and future batch rewrites">Lock selected</button>
+        <button type="submit" name="action" value="unlock" class="btn-sm-outline pc-pages-action-btn" title="Unlock every block on each selected page">Unlock selected</button>
         <span class="pc-pages-disabled-hint" style="display:none;font-size:.78rem;color:#991b1b;">Uncheck the city checkbox(es) below first — Pages and Cities selections can't be used at the same time.</span>
         <?php if (in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
             <button type="button" class="btn-sm-danger pc-pages-action-btn pc-delete-btn">Delete selected</button>
@@ -400,8 +405,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-pages"> Pages</label>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
         <label style="font-size:.84rem;" title="Everything except Live and Unpublished — the same set the status breakdown above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
-        <details style="display:inline-block;">
-            <summary style="display:inline;cursor:pointer;font-size:.84rem;color:var(--pc-muted,#52607a);">Advanced: select by one pipeline step</summary>
+        <label style="font-size:.84rem;" title="Not a problem — the page is live and valid, but newer research exists than what it was generated from"><input type="checkbox" class="pc-select-all-needs" data-needs-field="staleResearch" data-needs-match="1"> Newer research available</label>
+        <details style="display:inline-block;" open>
+            <summary style="display:inline;cursor:pointer;font-size:.84rem;color:var(--pc-muted,#52607a);">Select by one pipeline step</summary>
             <span style="display:inline-flex;gap:8px;margin-left:8px;">
                 <label style="font-size:.84rem;" title="The Validated dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="validated"> Needs validated</label>
                 <label style="font-size:.84rem;" title="The Approved dot isn't green yet"><input type="checkbox" class="pc-select-all-needs" data-needs-field="approved"> Needs approved</label>
@@ -413,6 +419,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <table class="pc-pages-table">
     <thead><tr>
         <th style="width:28px;"></th>
+        <th style="width:50px;" title="Empty circle — nothing locked. Half-filled — some blocks locked. Fully filled — every block locked, Regenerate skips the whole page.">Locked</th>
         <th class="pc-th-left">City/Page</th>
         <th>Researched</th><th>Up to Date</th><th>Written</th><th>Validated</th><th>Approved</th><th>Published</th><th>Live</th>
     </tr></thead>
@@ -421,6 +428,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <?php foreach ($entry['rows_by_city'] as $cityId => $cityRows): $cityResearch = pluscities_city_research_coverage($cityId, $pcClientNiche); ?>
         <tr class="pc-city-group-row">
             <td><input type="checkbox" name="city_ids[]" value="<?= h($cityId) ?>" form="pc-research-form-<?= h($cid) ?>" class="pc-city-check"></td>
+            <td></td>
             <td class="pc-td-left" style="font-weight:700;"><?= h($cityId) ?></td>
             <td style="position:relative;">
                 <?php if ($cityResearch['status'] === 'current' && $cityResearch['researched'] === $cityResearch['total']): ?>
@@ -449,7 +457,16 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         </tr>
         <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); $pcNeedsUpdate = !in_array($pcStatus['category'], ['live', 'unpublished'], true); ?>
         <tr>
-            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>"></td>
+            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>" data-stale-research="<?= $d['researched'] === 'stale' ? '1' : '0' ?>"></td>
+            <td>
+                <?php if ($d['lock_state'] === 'full'): ?>
+                    <span class="pc-lock-dot full" title="Every block on this page is locked — Regenerate and batch rewrites skip it entirely"></span>
+                <?php elseif ($d['lock_state'] === 'partial'): ?>
+                    <span class="pc-lock-dot partial" title="Some blocks on this page are locked — Regenerate skips those, still touches the rest"></span>
+                <?php else: ?>
+                    <span class="pc-lock-dot" title="Nothing on this page is locked"></span>
+                <?php endif; ?>
+            </td>
             <td class="pc-td-left" style="padding-left:24px;">
                 <a class="pc-page-link" href="pluscities_page.php?page_id=<?= h($p['page_id']) ?>"><?= h($p['service_key']) ?></a>
                 <br>
@@ -462,6 +479,16 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
                     <?php if (($r['age_days'] ?? null) !== null): ?><span class="pc-date-code"><?= (int) $r['age_days'] ?>d old</span><?php endif; ?>
                     <?php $pcAction = pluscities_page_status_action($pcStatus['category']); ?>
                     <?php if ($pcAction !== ''): ?><br><span class="pc-action-line"><?= h($pcAction) ?></span><?php endif; ?>
+                    <?php if ($pcStatus['category'] === 'blocked_service_radius' && in_array(lpc_current_actor_role(), ['super_admin', 'agency_admin'], true)): ?>
+                        <form method="post" action="pluscities_pages_save.php" style="display:inline;" onsubmit="return confirm('Add <?= h($p['city_id']) ?> to this client\'s service area? This is a real claim that the client serves this city.');">
+                            <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+                            <input type="hidden" name="client_id" value="<?= h($cid) ?>">
+                            <input type="hidden" name="city" value="<?= h($filterCity) ?>">
+                            <input type="hidden" name="service" value="<?= h($filterService) ?>">
+                            <input type="hidden" name="city_id" value="<?= h($p['city_id']) ?>">
+                            <button type="submit" name="action" value="add_service_area" class="btn-sm-outline" style="font-size:.72rem;padding:2px 7px;margin-top:3px;">Add <?= h($p['city_id']) ?> to service area</button>
+                        </form>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <?php if ($d['unpublished']): ?><span class="pc-unpublished-pill">Unpublished</span><?php endif; ?>
                 <?php if ($d['pending_change'] && !$pcStatusClass): ?><span class="pc-pending-pill" title="Live page is unaffected — a newer draft exists and needs Validate/Approve/Publish again before it replaces what's live">Update pending</span><?php endif; ?>
@@ -555,6 +582,22 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
 
 <script>
 (function () {
+    // Re-check whichever rows a just-completed bulk action acted on, and
+    // open their client section — added 2026-12-29, Scott: "leave that row
+    // selected... that way I know what I just did." admin/pluscities_
+    // pages_save.php carries the exact page_ids it touched back as
+    // ?selected[]=... on its redirect; this is the only place that reads it.
+    var pcReselect = <?= json_encode(array_values(array_map('strval', (array) ($_GET['selected'] ?? [])))) ?>;
+    if (pcReselect.length) {
+        pcReselect.forEach(function (id) {
+            document.querySelectorAll('.pc-row-check[value="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]').forEach(function (cb) {
+                cb.checked = true;
+                var details = cb.closest('.pc-client-details');
+                if (details) details.open = true;
+            });
+        });
+    }
+
     var regenAllBtn = document.getElementById('pc-regen-all-btn');
     var forceRegenEl = document.getElementById('pc-fleet-force-regen');
     if (regenAllBtn) {
@@ -666,8 +709,13 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         selectAllNeedsEls.forEach(function (checkbox) {
             checkbox.addEventListener('change', function () {
                 var field = checkbox.dataset.needsField;
+                // Default '0' ("this pipeline step isn't done yet") for
+                // Validated/Approved/Published; "Newer research available"
+                // sets data-needs-match="1" to select the OPPOSITE sense —
+                // rows where data-stale-research genuinely IS '1', not '0'.
+                var match = checkbox.dataset.needsMatch || '0';
                 rowBoxes.forEach(function (b) {
-                    b.checked = checkbox.checked && b.dataset[field] === '0';
+                    b.checked = checkbox.checked && b.dataset[field] === match;
                 });
                 refreshMode();
             });

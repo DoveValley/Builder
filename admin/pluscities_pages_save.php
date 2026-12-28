@@ -26,8 +26,8 @@ $backParams = array_filter([
     'city'      => trim((string) ($_POST['city'] ?? '')),
     'service'   => trim((string) ($_POST['service'] ?? '')),
 ]);
-$redirectTo = function (string $msg) use ($backParams): string {
-    return 'pluscities_pages.php?' . http_build_query($backParams + ['msg' => $msg]);
+$redirectTo = function (string $msg, array $extra = []) use ($backParams): string {
+    return 'pluscities_pages.php?' . http_build_query($backParams + $extra + ['msg' => $msg]);
 };
 
 $token = $_POST['csrf_token'] ?? '';
@@ -73,6 +73,21 @@ if ($action === 'remove_city') {
             . ($cityFailMsgs ? ' — ' . implode('; ', $cityFailMsgs) : '')
         : 'error:' . implode('; ', $cityFailMsgs ?: ['Nothing removed']);
     header('Location: ' . $redirectTo($msg)); exit;
+}
+
+// Add to service area — the one-click fix for a page blocked on
+// service_radius because its city was never added to target_cities at all
+// (found live 2026-12-29, dsi-professional-restoration/florence-co). Single
+// city, triggered from that one blocked row rather than the city checkboxes,
+// since this is "fix this specific page's problem," not a city-wide sweep.
+if ($action === 'add_service_area') {
+    $clientId = trim((string) ($_POST['client_id'] ?? ''));
+    $cityId = trim((string) ($_POST['city_id'] ?? ''));
+    if (!$clientId || !pluscities_actor_can_access_client($clientId) || !$cityId) {
+        header('Location: ' . $redirectTo('error:Client or city not found')); exit;
+    }
+    $r = pluscities_add_target_city($clientId, $cityId, $actor, lpc_current_actor_role());
+    header('Location: ' . $redirectTo($r['ok'] ? 'success:Added ' . $cityId . ' to the service area' : 'error:' . $r['msg'])); exit;
 }
 
 // Fleet-wide actions (2026-12-23, the Pages screen's client-grouped
@@ -203,6 +218,19 @@ foreach ($pageIds as $pageId) {
             if (!$r['ok']) { $anyFail = true; $failMsgs[] = "$pageId block $blockId: {$r['msg']}"; }
         }
         if (!$anyFail) $okCount++;
+    } elseif ($action === 'lock' || $action === 'unlock') {
+        // Bulk version of admin/pluscities_page.php's existing single-page
+        // Lock All/Unlock All — same per-block pluscities_set_block_lock()
+        // call, just looped over every selected page's blocks instead of one
+        // page's. Added 2026-12-29, Scott: working through a 133-page client
+        // row by row on the single-page editor was the actual bottleneck.
+        $lock = $action === 'lock';
+        $blocksStmt = $db->prepare('SELECT id FROM blocks WHERE page_id = ?');
+        $blocksStmt->execute([$pageId]);
+        foreach ($blocksStmt->fetchAll(PDO::FETCH_COLUMN) as $blockId) {
+            pluscities_set_block_lock((int) $blockId, $lock, $actor);
+        }
+        $okCount++;
     }
 }
 
@@ -212,4 +240,9 @@ if ($failMsgs) {
     $remaining = count($failMsgs) - count($shown);
     $msg .= ' Issues: ' . implode('; ', $shown) . ($remaining > 0 ? ' (+' . $remaining . ' more)' : '');
 }
-header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg));
+// Carries the acted-on page_ids back so the list can re-check those exact
+// rows and keep their client's <details> open — added 2026-12-29, Scott:
+// "leave that row selected... that way I know what I just did and if I want
+// to do something else on that row." Harmless for 'delete' (the rows are
+// simply gone, nothing matches on reload).
+header('Location: ' . $redirectTo(($failMsgs ? 'warning:' : 'success:') . $msg, ['selected' => $pageIds]));

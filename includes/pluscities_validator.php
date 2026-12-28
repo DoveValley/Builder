@@ -152,6 +152,7 @@ function pluscities_check_wrong_city(array $blocks, string $city_id, PDO $db): a
  */
 function pluscities_check_client_facts(array $blocks, array $client): array
 {
+    $realPhonesDisplay = array_values(array_filter(array_map(fn($h) => $h['phone'] ?? '', $client['identity']['hubs'] ?? [])));
     $realPhones = array_map(fn($h) => preg_replace('/\D/', '', $h['phone'] ?? ''), $client['identity']['hubs'] ?? []);
     $realLicenses = array_map(fn($l) => $l['number'] ?? '', $client['licenses'] ?? []);
 
@@ -161,8 +162,14 @@ function pluscities_check_client_facts(array $blocks, array $client): array
             foreach ($m[0] as $found) {
                 $digits = preg_replace('/\D/', '', $found);
                 if ($realPhones && !in_array($digits, $realPhones, true)) {
+                    // Real value included, not just "it's wrong" — added
+                    // 2026-12-29, Scott: having to ask what the real number
+                    // actually is defeats the point of a self-serve action
+                    // line. Same reasoning as the detail text everywhere else
+                    // on this check — the fix is "use the real one," so show it.
                     return ['check' => 'client_facts', 'result' => 'fail',
-                        'detail' => 'The "' . $b['block_type'] . '" block shows a phone number that doesn\'t match the client\'s real number.'];
+                        'detail' => 'The "' . $b['block_type'] . '" block shows "' . $found . '", which doesn\'t match the client\'s real number'
+                            . ($realPhonesDisplay ? ' (' . implode(', ', $realPhonesDisplay) . ')' : '') . '.'];
                 }
             }
         }
@@ -170,7 +177,8 @@ function pluscities_check_client_facts(array $blocks, array $client): array
             foreach ($m[0] as $found) {
                 if ($realLicenses && !in_array($found, $realLicenses, true)) {
                     return ['check' => 'client_facts', 'result' => 'fail',
-                        'detail' => 'The "' . $b['block_type'] . '" block shows a license number that doesn\'t match any of the client\'s real licenses.'];
+                        'detail' => 'The "' . $b['block_type'] . '" block shows "' . $found . '", which doesn\'t match any of the client\'s real licenses'
+                            . ($realLicenses ? ' (' . implode(', ', $realLicenses) . ')' : '') . '.'];
                 }
             }
         }
@@ -272,6 +280,14 @@ function pluscities_content_needs_retry(array $content, array $factIds, string $
     ];
     $priceCheck = pluscities_check_invented_prices([$fakeBlock], $client, $city_id);
     if ($priceCheck['result'] !== 'pass') return true;
+
+    // Catches a fabricated phone/license number before it's ever saved —
+    // added 2026-12-29 after a real one slipped through on dsi-professional-
+    // restoration (two pages each cited a different invented phone number,
+    // neither the client's real one). Same reuse pattern as the price check
+    // above: the real validator function, not a second copy of its logic.
+    $factsCheck = pluscities_check_client_facts([$fakeBlock], $client);
+    if ($factsCheck['result'] !== 'pass') return true;
 
     return false;
 }

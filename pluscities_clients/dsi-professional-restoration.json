@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "water-damage-restoration",
     "domain": "dsiprofessionalrestoration.com",
-    "site_rev": 224,
+    "site_rev": 250,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-28T17:54:47+00:00",
+    "last_seen_at": "2026-12-28T19:16:12+00:00",
     "class_prefix": "lpc-dsiprofessionalrestoration",
     "radius_minutes": 45,
     "identity": {
@@ -295,6 +295,11 @@
         },
         {
             "city_id": "the-pinery-co",
+            "drive_minutes": 15,
+            "confirmed_by_client": false
+        },
+        {
+            "city_id": "florence-co",
             "drive_minutes": 15,
             "confirmed_by_client": false
         }
