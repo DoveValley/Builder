@@ -924,6 +924,50 @@ function pluscities_set_page_slug(string $page_id, string $new_slug, string $act
     return ['ok' => true, 'msg' => '', 'needs_confirm' => false];
 }
 
+/**
+ * Every real old slug a client's pages have ever had, mapped to each page's
+ * CURRENT live slug — built from the events log (pluscities_set_page_slug()
+ * already logs every 'edit_slug' as "old -> new"), not a separate table.
+ * Added 2026-12-28 after a live SEO review found a real, Google-ranked page
+ * (a page-10 ranking) 404ing on its pre-migration URL: the 2026-12-27 URL-
+ * pattern change (see pluscities_resolve_slug()) was applied retroactively
+ * to several real clients with NO redirect from old to new — accepted at
+ * the time because those clients' pages were verified not yet indexed, but
+ * this client's weren't checked the same way and turned out to already
+ * rank. A page edited more than once collects every distinct old slug it
+ * ever had (not just the immediately-prior one), since any of them could be
+ * the one a search engine actually has on file; slugs containing "test"
+ * (scratch/experimental edits unrelated to the real migration) are excluded.
+ *
+ * @return array<string,string> old slug => current slug, both leading/
+ *   trailing-slash-normalized exactly as stored
+ */
+function pluscities_client_slug_redirects(string $client_id): array
+{
+    $db = pluscities_db();
+    $st = $db->prepare('SELECT page_id, slug FROM pages WHERE client_id = ?');
+    $st->execute([$client_id]);
+    $currentSlugs = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) $currentSlugs[$p['page_id']] = $p['slug'];
+    if (!$currentSlugs) return [];
+
+    $placeholders = implode(',', array_fill(0, count($currentSlugs), '?'));
+    $targets = array_map(fn($pid) => 'page:' . $pid, array_keys($currentSlugs));
+    $st2 = $db->prepare("SELECT target, detail FROM events WHERE action = 'edit_slug' AND target IN ($placeholders) ORDER BY id ASC");
+    $st2->execute($targets);
+
+    $redirects = [];
+    foreach ($st2->fetchAll(PDO::FETCH_ASSOC) as $e) {
+        $pageId = substr($e['target'], strlen('page:'));
+        if (!preg_match('/^(.*?) -> (.*)$/', $e['detail'], $m)) continue;
+        $old = $m[1];
+        $current = $currentSlugs[$pageId] ?? null;
+        if ($current === null || $old === $current || strpos($old, 'test') !== false) continue;
+        $redirects[$old] = $current;
+    }
+    return $redirects;
+}
+
 /** Edit: saves content, auto-locks the block (protects a human edit from a
  *  future Regenerate silently overwriting it), origin=edited. */
 function pluscities_edit_block(int $block_id, array $content, string $actor): bool

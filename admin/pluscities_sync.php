@@ -157,6 +157,12 @@ if ($action === 'manifest') {
         // discovery. Null when the client has disabled the hub page
         // entirely (same flag that 404s the real hub route).
         'hub_url' => $hubEnabled ? '/' . $basePath . '/' : null,
+        // Old slug -> current slug, every page that's ever been re-slugged
+        // (pluscities_client_slug_redirects()) — sent on every manifest
+        // regardless of site_rev, same "takes effect immediately" reasoning
+        // as pill_enabled/pill_text above, since a missing 301 on an already-
+        // indexed page is urgent in a way a content tweak isn't.
+        'redirects' => pluscities_client_slug_redirects($client['client_id']),
     ]);
     exit;
 }

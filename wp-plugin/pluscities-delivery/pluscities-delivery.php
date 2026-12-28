@@ -380,6 +380,16 @@ function pluscities_delivery_sync_if_needed() {
     update_option('pluscities_pill_text', (string) ($manifest['pill_text'] ?? 'All Service Areas'));
     update_option('pluscities_prefix_service_pages', array_key_exists('prefix_service_pages', $manifest) && !$manifest['prefix_service_pages'] ? 0 : 1);
 
+    // Old-slug -> current-slug 301 redirects — same unconditional-every-
+    // manifest treatment as the pill settings above. Added 2026-12-28 after
+    // a live SEO review found a real, already-ranked page 404ing on its
+    // pre-migration URL with no redirect in place. One option per old slug
+    // (pluscities_redirect_<md5>), checked in the main route below before
+    // giving up and letting WordPress 404.
+    foreach ((array) ($manifest['redirects'] ?? []) as $oldUrl => $newUrl) {
+        update_option('pluscities_redirect_' . md5((string) $oldUrl), (string) $newUrl);
+    }
+
     // base_path drives the actual REGISTERED rewrite rules (hub route +
     // prefixed-service-page catch-all), not just an option value read fresh
     // each request the way the two above are — a real bug found live
@@ -758,6 +768,20 @@ add_action('template_redirect', function () {
     $page   = $pageId ? get_transient('pluscities_page_' . $pageId) : false;
     if ($pageId && !$page) $page = pluscities_delivery_fetch_page($pageId);
 
+    // No current page at this exact URL — check whether it's a page that
+    // moved (re-slugged) rather than one that never existed, before falling
+    // through to pluscities_delivery_output_page()'s own 404. A real 301
+    // here, not a client-side redirect, so a search engine that already has
+    // this URL indexed transfers ranking signal to the new one instead of
+    // losing it to a hard 404.
+    if (!$pageId) {
+        $redirectTo = get_option('pluscities_redirect_' . md5($url));
+        if ($redirectTo) {
+            wp_redirect($redirectTo, 301);
+            exit;
+        }
+    }
+
     pluscities_delivery_output_page($page);
 });
 
@@ -805,6 +829,10 @@ add_action('template_redirect', function () {
     $pageId = get_option('pluscities_page_url_' . md5($url));
     $page   = $pageId ? get_transient('pluscities_page_' . $pageId) : false;
     if ($pageId && !$page) $page = pluscities_delivery_fetch_page($pageId);
+    if (!$pageId) {
+        $redirectTo = get_option('pluscities_redirect_' . md5($url));
+        if ($redirectTo) { wp_redirect($redirectTo, 301); exit; }
+    }
     if (!$page) return; // genuinely not ours either — leave WordPress's real 404 alone
 
     // WordPress already flagged this request 404 (that's the only reason
