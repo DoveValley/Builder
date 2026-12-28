@@ -117,20 +117,21 @@
         },
         {
             "slug": "magazine-printing",
-            "label": "Magazine & Publication Printing",
-            "primary_keyword": "magazine printing services",
+            "label": "Magazine Printing",
+            "primary_keyword": "magazine printing",
             "primary_keyword_data": {
-                "volume": "390",
-                "kd": "17",
-                "cpc": "10.14",
-                "score": 5,
+                "volume": "2400",
+                "kd": "19",
+                "cpc": "9.04",
+                "score": 8,
                 "provider": "dataforseo",
-                "checked_at": "2026-12-27T05:52:16+00:00"
+                "checked_at": "2026-12-28T06:18:18+00:00"
             },
             "secondary_keywords": [
                 "magazine printer",
                 "publication printing",
-                "booklet printing"
+                "booklet printing",
+                "magazine printing services"
             ],
             "photo": {
                 "default_image_path": "niche_default_images/commercial-printing/commercial-printing_svc_magazine-printing_eafa77.webp"
@@ -158,9 +159,13 @@
             }
         }
     ],
-    "blocks_off": [],
+    "blocks_off": [
+        "housing_stock"
+    ],
     "service_blocks_off": [],
-    "happy_path_city_blocks": null,
+    "happy_path_city_blocks": [
+        "reviews_from_city"
+    ],
     "happy_path_service_blocks": [
         "why_choose_us",
         "cited_expert_guidance"

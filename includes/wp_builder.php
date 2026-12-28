@@ -235,13 +235,13 @@ function wpb_deploy_mu_plugin_dir(string $domain, string $localDir): void
 }
 
 /** Deploys the shared base chrome plus a profile's own chrome_dir override, if it has one. Idempotent — safe on both create and update. */
-function wpb_deploy_profile_chrome(string $domain, array $profile): void
+function wpb_deploy_profile_chrome(string $domain, array $profile, string $phone = ''): void
 {
     wpb_deploy_mu_plugin_dir($domain, __DIR__ . '/../wp-plugin/wp-builder-site');
     if (!empty($profile['chrome_dir'])) {
         wpb_deploy_mu_plugin_dir($domain, $profile['chrome_dir']);
     }
-    wpb_clear_astra_demo_leftovers($domain);
+    wpb_clear_astra_demo_leftovers($domain, $phone);
 }
 
 /**
@@ -260,7 +260,7 @@ function wpb_deploy_profile_chrome(string $domain, array $profile): void
  * CSS reset above that hides Astra's native .site-footer/.site-header —
  * these Astra-native HTML zones should render nothing, not something stale.
  */
-function wpb_clear_astra_demo_leftovers(string $domain): void
+function wpb_clear_astra_demo_leftovers(string $domain, string $phone = ''): void
 {
     $dir = wpb_site_dir($domain);
     $getCmd = wpb_wp_cli($domain, 'option get astra-settings --format=json') . ' 2>/dev/null';
@@ -289,6 +289,29 @@ function wpb_clear_astra_demo_leftovers(string $domain): void
             $changed = true;
         }
     }
+
+    // header-button1-link-option carries the starter-template's own call
+    // button href (found live 2026-12-28 on precisionfoundationspecialists.com:
+    // a stale Arkansas number, "tel:4793915511", left over from the original
+    // import, sitting in the Astra header builder's mobile-menu call button —
+    // completely independent of wpb_phone/the mu-plugin chrome's own phone
+    // display, so no amount of updating the registry's `phone` field ever
+    // touched it). Unlike the text leftovers above, blanking this would turn
+    // a wrong-but-dialable button into a dead one — it's corrected to the
+    // real client phone instead, every time this runs, not just cleared.
+    if ($phone !== '') {
+        $digits = preg_replace('/\D/', '', $phone);
+        $wantUrl = 'tel:' . $digits;
+        $current = $settings['header-button1-link-option']['url'] ?? '';
+        if ($digits !== '' && $current !== $wantUrl) {
+            $settings['header-button1-link-option'] = array_merge(
+                is_array($settings['header-button1-link-option'] ?? null) ? $settings['header-button1-link-option'] : [],
+                ['url' => $wantUrl]
+            );
+            $changed = true;
+        }
+    }
+
     if (!$changed) return;
 
     // Staged through a file, not inlined as a shell argument — the full
@@ -772,7 +795,7 @@ function wpb_create_site(string $profileKey, string $domain, array $rawInput, ar
     wpb_ensure_https_siteurl($domain);
     wpb_clear_stray_custom_css($domain);
     $d = wpb_normalize_for_profile($profile, $rawInput);
-    wpb_deploy_profile_chrome($domain, $profile);
+    wpb_deploy_profile_chrome($domain, $profile, (string) ($d['phone'] ?? ''));
     $photos = wpb_resolve_photos($profile, $domain, $files, $d);
     $siteTitle = wpb_apply_site_options($domain, $profile, $d, $photos);
     $pageIds = wpb_write_profile_pages($profileKey, $profile, $domain, $d, $photos);
@@ -828,7 +851,7 @@ function wpb_update_site(string $domain, array $rawInput, array $files): array
     }
 
     $d = wpb_normalize_for_profile($profile, $merged);
-    wpb_deploy_profile_chrome($domain, $profile);
+    wpb_deploy_profile_chrome($domain, $profile, (string) ($d['phone'] ?? ''));
     // Same strip_internal_badges check wpb_create_site() runs — but that one only ever fires at
     // clone time, so any site created before this check existed (or before its profile opted in)
     // never got cleaned up. Found 2026-12-25: this exact badge, linking to the real internal admin
