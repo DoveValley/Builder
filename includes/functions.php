@@ -45,6 +45,7 @@ require_once __DIR__ . '/pluscities_city_info.php';
 require_once __DIR__ . '/pluscities_images.php';
 require_once __DIR__ . '/pluscities_writer.php';
 require_once __DIR__ . '/pluscities_validator.php';
+require_once __DIR__ . '/pluscities_concurrency.php';
 require_once __DIR__ . '/pluscities_lifecycle.php';
 require_once __DIR__ . '/pluscities_users.php';
 require_once __DIR__ . '/pluscities_schema.php';

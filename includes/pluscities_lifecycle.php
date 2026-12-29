@@ -706,9 +706,12 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
         }
     }
 
-    foreach ($blockIds as $bid) {
-        pluscities_regenerate_block($bid, $actor);
-    }
+    // Concurrent, not one-at-a-time — same mechanism the "Regenerate
+    // unlocked" bulk action already proved safe at the block level (2026-12-
+    // 26), moved to a shared file (pluscities_concurrency.php) 2026-12-29 so
+    // page creation could reach it too. New-page block writes have no
+    // cross-block dependency, same as regeneration's.
+    pluscities_run_blocks_concurrently($blockIds, $actor, false);
 
     // Area Map — city-level furniture, drawn once per city_id and shared by
     // every client's pages for that city (includes/pluscities_area_map.php).
