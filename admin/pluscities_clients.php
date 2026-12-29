@@ -41,6 +41,30 @@ if (!empty($_GET['msg'])) {
 // error, never on a normal page view, so a stale draft can't silently leak
 // into an unrelated later visit.
 $wizardDraft = ($alert && $alert['type'] === 'error') ? ($_SESSION['pc_wizard_draft'] ?? null) : null;
+
+// Sales CRM add-on (SALES_CRM_SPEC.md), Phase 5: "Create client" on a Won
+// lead opens this same wizard with name/phone/domain/niche filled in —
+// reuses the existing $wd()/wizardDraft field-prefill mechanism (normally
+// error-recovery only) rather than adding a second prefill path, since the
+// two can never be active at once (?from_lead= is only set on a normal,
+// non-error page view). $fromLeadId rides along as a hidden field so
+// pluscities_clients_save.php's 'create' action can save it onto the new
+// client record.
+$fromLeadId = 0;
+if ($wizardDraft === null && !empty($_GET['from_lead'])) {
+    require_once __DIR__ . '/../includes/sales_prospecting.php';
+    require_once __DIR__ . '/../includes/sales_crm_demo.php';
+    $fromLead = sales_get_prospect((int) $_GET['from_lead']);
+    if ($fromLead) {
+        $fromLeadId = (int) $fromLead['id'];
+        $wizardDraft = [
+            'business_name' => $fromLead['business_name'],
+            'domain'        => $fromLead['domain'],
+            'hub_phone'     => $fromLead['phone'],
+            'niche_id'      => sales_crm_pluscities_niche_id((string) $fromLead['niche']) ?? '',
+        ];
+    }
+}
 $wd = fn($name) => h((string) ($wizardDraft[$name] ?? ''));
 
 // Filtered through pluscities_actor_can_access_client(), not just the
@@ -306,6 +330,7 @@ function pcConfirmPurgeClient(form, expectedName) {
     <form method="post" action="pluscities_clients_save.php" id="pc-new-client-form">
         <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
         <input type="hidden" name="action" value="create">
+        <?php if ($fromLeadId): ?><input type="hidden" name="lead_id" value="<?= (int) $fromLeadId ?>"><?php endif; ?>
 
         <div class="pc-step-panel is-active" data-step-panel="1">
             <div class="pc-form-row">

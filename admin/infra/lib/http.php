@@ -15,7 +15,7 @@ function infra_http_calls_reset(): void { $GLOBALS['__infra_http_calls'] = 0; }
 /**
  * @param string $method GET|POST|PUT|DELETE
  * @param string $url
- * @param array  $opts   headers[], body(string|array), verify(bool), timeout(int), capture_headers(bool)
+ * @param array  $opts   headers[], body(string|array), verify(bool), timeout(int), capture_headers(bool), follow_redirects(bool)
  * @return array{code:int,raw:string,json:mixed,error:string,headers:array<string,string>}
  */
 function infra_http(string $method, string $url, array $opts = []): array
@@ -62,6 +62,16 @@ function infra_http(string $method, string $url, array $opts = []): array
          */
         CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
     ]);
+    // Opt-in only — every existing caller is unaffected (same convention as
+    // capture_headers above). Added for Sales CRM's homepage fetch
+    // (includes/sales_crm_demo_build_cli.php): a real small-business site
+    // returning an ordinary http->https or no-www->www 301/302 was being
+    // read as "blocked" (an empty body on the redirect response itself),
+    // when the real page was one hop away the whole time.
+    if (!empty($opts['follow_redirects'])) {
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
+    }
     if (array_key_exists('body', $opts)) {
         $body = is_string($opts['body']) ? $opts['body'] : json_encode($opts['body']);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -76,6 +86,7 @@ function infra_http(string $method, string $url, array $opts = []): array
 
     $raw   = curl_exec($ch);
     $code  = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
     $error = curl_error($ch);
     curl_close($ch);
 
@@ -91,6 +102,7 @@ function infra_http(string $method, string $url, array $opts = []): array
         'raw'   => is_string($raw) ? $raw : '',
         'json'  => $json,
         'error' => $error,
+        'effective_url' => $effectiveUrl,
     ];
 }
 

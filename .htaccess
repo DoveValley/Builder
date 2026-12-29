@@ -57,6 +57,9 @@ Options -Indexes
     RewriteRule ^blog/?$ blog.php [L,QSA]
     RewriteRule ^blog/([a-zA-Z0-9-]+)/?$ blog.php?slug=$1 [L,QSA]
 
+    # Sales CRM prospect previews (SALES_CRM_SPEC.md) — /preview/<24-char token>
+    RewriteRule ^preview/([a-f0-9]{24})/?$ prospect_preview.php?t=$1 [L,QSA]
+
     # Don't rewrite requests for real files or directories
     # (e.g. /admin, /assets, /uploads, /data, /index.php, /page.php).
     RewriteCond %{REQUEST_FILENAME} !-f

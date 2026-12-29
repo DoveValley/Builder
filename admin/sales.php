@@ -9,6 +9,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/sales_prospecting.php';
+require_once __DIR__ . '/../includes/sales_crm.php';
 require_once __DIR__ . '/lpc_admin_layout.php';
 
 if (empty($_SESSION['admin_logged_in'])) { header('Location: login.php'); exit; }
@@ -57,13 +58,22 @@ $filters = [
 $rows = sales_list_prospects(array_filter($filters, fn($v) => $v !== ''));
 
 $knownNiches = sales_db()->query('SELECT DISTINCT niche FROM sales_prospects ORDER BY niche')->fetchAll(PDO::FETCH_COLUMN);
+require_once __DIR__ . '/../includes/sales_crm_demo.php';
+require_once __DIR__ . '/../includes/sales_crm_batch.php';
+$nicheServicesMap = [];
+foreach ($knownNiches as $n) $nicheServicesMap[$n] = sales_crm_niche_services($n);
 $knownStates = sales_db()->query('SELECT DISTINCT state FROM sales_prospects ORDER BY state')->fetchAll(PDO::FETCH_COLUMN);
 
-$statusLabels = [
-    'new' => 'New', 'contacted' => 'Contacted', 'qualified' => 'Qualified',
-    'qualified_has_pages' => 'Qualified - has pages',
-    'not_interested' => 'Not interested', 'won' => 'Won', 'lost' => 'Lost',
-];
+// Single source of truth, shared with sales_save.php and sales_lead.php —
+// see includes/sales_crm.php's docblock for why this used to be three
+// independently hand-kept copies.
+$statusLabels = sales_crm_status_labels();
+
+$jumpLeadId = isset($_GET['jump']) ? sales_crm_parse_reference((string) $_GET['jump']) : null;
+if ($jumpLeadId !== null) {
+    header('Location: sales_lead.php?id=' . $jumpLeadId);
+    exit;
+}
 
 function sales_sort_link(string $col, string $label, array $filters): string
 {
@@ -87,6 +97,11 @@ function sales_sort_link(string $col, string $label, array $filters): string
 </head>
 <?php lpc_admin_open('sales', 'Sales'); ?>
 <?php pluscities_sales_subtabs('prospecting'); ?>
+<form method="get" action="sales.php" style="display:flex;gap:6px;align-items:center;margin:0 0 12px;">
+    <label for="sales-jump-input" style="font-size:.82rem;color:var(--pc-muted,#52607a);">Open lead:</label>
+    <input type="text" id="sales-jump-input" name="jump" placeholder="10764 or MT-10764" style="width:150px;">
+    <button type="submit" class="btn-sm-outline">Open</button>
+</form>
 <style>
 .sales-suggestions{position:absolute;left:0;right:0;z-index:20;border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;margin-top:4px;max-height:240px;overflow-y:auto;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.12);}
 .sales-suggestions div{padding:7px 10px;font-size:.82rem;cursor:pointer;border-bottom:1px solid #f1f5f9;}
@@ -414,6 +429,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
         <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:220px;">
         <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline" disabled>Verify homepage contains phrase</button>
+        <button type="button" id="sales-build-demos-btn" class="btn-sm-outline" disabled>Build demos + printouts</button>
     </div>
     <small style="color:var(--pc-muted,#52607a);display:block;margin:4px 0 10px;">
         Check leads in the table below (or use the header checkbox to select all currently shown), then
@@ -449,13 +465,14 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <tr data-id="<?= (int) $r['id'] ?>">
                 <td class="sales-check-col">
                     <input type="checkbox" class="sales-row-check" data-id="<?= (int) $r['id'] ?>"
+                        data-niche="<?= h($r['niche']) ?>"
                         data-domain-rank-missing="<?= $r['domain_rank'] === null ? '1' : '0' ?>"
                         data-is-wordpress="<?= h($r['is_wordpress']) ?>"
                         data-office-missing="<?= ($r['office_cities'] === '' && $r['is_wordpress'] === 'yes') ? '1' : '0' ?>"
                         data-bbb-missing="<?= $r['bbb_url'] === '' ? '1' : '0' ?>"
                         data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>">
                 </td>
-                <td><?= h($r['business_name']) ?></td>
+                <td><a href="sales_lead.php?id=<?= (int) $r['id'] ?>"><?= h($r['business_name']) ?></a></td>
                 <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
                     <div style="color:var(--pc-muted,#52607a);font-size:.74rem;">via "<?= h($r['niche_keyword']) ?>"</div>
                 <?php endif; ?></td>
@@ -1052,8 +1069,21 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
 
     /* ---- inline status/notes/refresh on the results table ---- */
     document.querySelectorAll('.sales-status-select').forEach(function(el) {
+        var prevValue = el.value;
         el.addEventListener('change', function() {
-            post('sales_save.php', {id: el.dataset.id, action: 'update', status: el.value});
+            var newValue = el.value;
+            post('sales_save.php', {id: el.dataset.id, action: 'update', status: newValue}).then(function(s) {
+                // Some statuses (Mailed, Calling, Demo booked, Demo done, Won, Later) need a
+                // next step + date, which this inline dropdown has no field for — open the
+                // company page to finish the change instead of failing silently.
+                if (s.error) {
+                    alert(s.error + ' Opening the company page to set it there.');
+                    el.value = prevValue;
+                    window.location.href = 'sales_lead.php?id=' + el.dataset.id;
+                    return;
+                }
+                prevValue = newValue;
+            });
         });
     });
     document.querySelectorAll('.sales-notes-input').forEach(function(el) {
@@ -1082,7 +1112,8 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
     var verifyBtn = document.getElementById('sales-verify-keyword-btn');
     var verifyPhraseInput = document.getElementById('sales-verify-phrase');
-    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, verifyBtn].filter(Boolean);
+    var buildDemosBtn = document.getElementById('sales-build-demos-btn');
+    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, verifyBtn, buildDemosBtn].filter(Boolean);
 
     function selectedRows() { return rowCheckboxes.filter(function(cb) { return cb.checked; }); }
 
@@ -1201,6 +1232,129 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             }).catch(function(err) { alert('Could not reach the server to start the check: ' + err); resetBtn(); });
         });
     }
+
+    /* ---- Phase 3: batch "Build demos + printouts" ---- */
+    var nicheServicesMap = <?= json_encode($nicheServicesMap) ?>;
+    var batchLimit = <?= (int) SALES_CRM_BATCH_LIMIT ?>;
+    function isFixableSkipReason(reason) {
+        return reason === 'Missing mailing address' || reason === 'Missing target town' || reason.indexOf('Town "') === 0;
+    }
+
+    function goToBatch(ids, service, finishBtn) {
+        post('sales_batch_save.php', { action: 'queue_batch', service: service, 'ids[]': ids }).then(function(s) {
+            if (finishBtn) { finishBtn.disabled = false; finishBtn.textContent = 'Build demos + printouts'; updateSelectionUI(); }
+            if (s.error) { alert(s.error); return; }
+            window.location.href = 'sales_batch.php?ids=' + s.demo_ids.join(',');
+        });
+    }
+
+    // "Fill in what's missing" popup — only ever SAVES the exact text typed into
+    // a field; a blank field is left alone (never guessed, never defaulted).
+    // Only shown for leads missing something fixable here (a town or a mailing
+    // address) — a lead skipped for an unfixable reason (no niche support, lead
+    // deleted) is just listed, not given input fields that couldn't help anyway.
+    function showMissingFieldsModal(skipped, ids, service, readyIds) {
+        var fixable = skipped.filter(function(sk) { return isFixableSkipReason(sk.reason); });
+        var unfixable = skipped.filter(function(sk) { return !isFixableSkipReason(sk.reason); });
+
+        var overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;';
+        var box = document.createElement('div');
+        box.style.cssText = 'background:#fff;border-radius:10px;padding:20px 24px;max-width:640px;width:92%;max-height:84vh;overflow-y:auto;';
+        var rowsHtml = fixable.map(function(sk, i) {
+            return '<div style="border:1px solid var(--pc-line,#e2e8f2);border-radius:8px;padding:10px 12px;margin-bottom:10px;">'
+                + '<strong>' + sk.business_name + '</strong> <span style="color:var(--pc-muted,#52607a);font-size:.8rem;">(' + sk.reason + ')</span>'
+                + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
+                + '<input type="text" placeholder="Target town" data-lead="' + sk.lead_id + '" data-field="target_towns" style="flex:1;min-width:120px;">'
+                + '<input type="text" placeholder="Mailing street" data-lead="' + sk.lead_id + '" data-field="mailing_street" style="flex:2;min-width:140px;">'
+                + '<input type="text" placeholder="City" data-lead="' + sk.lead_id + '" data-field="mailing_city" style="flex:1;min-width:90px;">'
+                + '<input type="text" placeholder="ST" maxlength="2" data-lead="' + sk.lead_id + '" data-field="mailing_state" style="width:45px;">'
+                + '<input type="text" placeholder="Zip" data-lead="' + sk.lead_id + '" data-field="mailing_zip" style="width:70px;">'
+                + '</div></div>';
+        }).join('');
+        var unfixableHtml = unfixable.length
+            ? '<p style="font-size:.84rem;color:var(--pc-muted,#52607a);">Can\'t be included (not fixable here): '
+                + unfixable.map(function(sk) { return sk.business_name + ' — ' + sk.reason; }).join('; ') + '</p>'
+            : '';
+        box.innerHTML = '<h3 style="margin-top:0;">Fill in what\'s missing</h3>'
+            + '<p style="font-size:.84rem;color:var(--pc-muted,#52607a);">Leave a field blank to leave that lead out of this batch — nothing is guessed or auto-filled.</p>'
+            + rowsHtml + unfixableHtml
+            + '<div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">'
+            + '<button type="button" class="btn-open" id="scrm-missing-save">Save &amp; build</button>'
+            + (readyIds && readyIds.length ? '<button type="button" class="btn-sm-outline" id="scrm-missing-build-ready">Build the ' + readyIds.length + ' ready now, skip the rest</button>' : '')
+            + '<button type="button" class="btn-sm-outline" id="scrm-missing-cancel">Cancel</button>'
+            + '</div>';
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+
+        box.querySelector('#scrm-missing-cancel').addEventListener('click', function() {
+            document.body.removeChild(overlay);
+            buildDemosBtn.disabled = false; buildDemosBtn.textContent = 'Build demos + printouts'; updateSelectionUI();
+        });
+        var buildReadyBtn = box.querySelector('#scrm-missing-build-ready');
+        if (buildReadyBtn) {
+            buildReadyBtn.addEventListener('click', function() {
+                document.body.removeChild(overlay);
+                goToBatch(readyIds, service, buildDemosBtn);
+            });
+        }
+        box.querySelector('#scrm-missing-save').addEventListener('click', function() {
+            var fills = {};
+            box.querySelectorAll('input[data-lead]').forEach(function(inp) {
+                var val = inp.value.trim();
+                if (!val) return;
+                var leadId = inp.dataset.lead;
+                fills[leadId] = fills[leadId] || {};
+                fills[leadId][inp.dataset.field] = val;
+            });
+            var saveBtn = box.querySelector('#scrm-missing-save');
+            saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+            post('sales_batch_save.php', { action: 'fill_missing_and_queue', service: service, 'ids[]': ids, fills: JSON.stringify(fills) }).then(function(s) {
+                document.body.removeChild(overlay);
+                if (s.error) {
+                    alert(s.error + (s.skipped && s.skipped.length ? '\n\nStill skipped:\n' + s.skipped.map(function(sk) { return sk.business_name + ': ' + sk.reason; }).join('\n') : ''));
+                    buildDemosBtn.disabled = false; buildDemosBtn.textContent = 'Build demos + printouts'; updateSelectionUI();
+                    return;
+                }
+                window.location.href = 'sales_batch.php?ids=' + s.demo_ids.join(',');
+            });
+        });
+    }
+
+    buildDemosBtn.addEventListener('click', function() {
+        var rows = selectedRows();
+        if (!rows.length) { alert('Select at least one lead first.'); return; }
+        if (rows.length > batchLimit) { alert('Limit ' + batchLimit + ' per batch — ' + rows.length + ' selected. Pick fewer.'); return; }
+        var niches = Array.from(new Set(rows.map(function(cb) { return cb.dataset.niche; })));
+        if (niches.length > 1) { alert('Selected leads must all be the same niche to build in one batch (found: ' + niches.join(', ') + ').'); return; }
+        var services = nicheServicesMap[niches[0]] || [];
+        if (!services.length) { alert('No demo support for niche "' + niches[0] + '" yet.'); return; }
+        var labels = services.map(function(s, i) { return (i + 1) + ') ' + s.label; }).join('\n');
+        var pick = prompt('Pick a service for this batch:\n' + labels + '\n\nType the number:', '1');
+        if (pick === null) return;
+        var idx = parseInt(pick, 10) - 1;
+        if (!services[idx]) { alert('Not a valid choice.'); return; }
+        var service = services[idx].slug;
+        var ids = rows.map(function(cb) { return cb.dataset.id; });
+
+        buildDemosBtn.disabled = true; buildDemosBtn.textContent = 'Checking…';
+        post('sales_batch_save.php', { action: 'validate_batch', service: service, 'ids[]': ids }).then(function(s) {
+            if (s.error) { alert(s.error); buildDemosBtn.disabled = false; buildDemosBtn.textContent = 'Build demos + printouts'; updateSelectionUI(); return; }
+            if (!s.skipped || !s.skipped.length) { goToBatch(ids, service, buildDemosBtn); return; }
+            if (!s.valid || !s.valid.length) {
+                // Nobody in this selection is buildable yet — still worth offering the
+                // popup if any of the skips are fixable, instead of a dead-end alert.
+                if (s.skipped.some(function(sk) { return isFixableSkipReason(sk.reason); })) {
+                    showMissingFieldsModal(s.skipped, ids, service, []);
+                } else {
+                    alert('Nothing to build:\n' + s.skipped.map(function(sk) { return sk.business_name + ': ' + sk.reason; }).join('\n'));
+                    buildDemosBtn.disabled = false; buildDemosBtn.textContent = 'Build demos + printouts'; updateSelectionUI();
+                }
+                return;
+            }
+            showMissingFieldsModal(s.skipped, ids, service, s.valid.map(String));
+        });
+    });
 })();
 </script>
 

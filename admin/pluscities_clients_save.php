@@ -136,6 +136,9 @@ if ($action === 'create') {
     // wizard's own grid. Validated below once $cities/$validServices are
     // known, same "never trust blindly" discipline as everything else here.
     $excludedComboLines = array_values(array_filter(array_map('trim', explode("\n", (string) ($_POST['excluded_combos'] ?? ''))), fn($v) => $v !== ''));
+    // Sales CRM add-on (SALES_CRM_SPEC.md), Phase 5: "Create client" from a
+    // Won lead — optional, absent for every other caller of this same action.
+    $leadId = (int) ($_POST['lead_id'] ?? 0) ?: null;
 
     if ($businessName === '' || $domain === '' || $agencyId === '' || $nicheId === '' || $hubAddress === '' || $hubPhone === ''
         || !$cities || !$services) {
@@ -179,6 +182,18 @@ if ($action === 'create') {
         $existing = json_decode((string) file_get_contents($f), true);
         if ($existing && strcasecmp(trim((string) ($existing['domain'] ?? '')), $domain) === 0) {
             $name = $existing['identity']['business_name'] ?? $existing['client_id'];
+            // Spec: "If a client already exists, link it instead" — only when
+            // this came from a lead (a plain domain collision from the normal
+            // wizard still correctly rejects below, same as always).
+            if ($leadId !== null) {
+                $existing['lead_id'] = $leadId;
+                pluscities_atomic_write_json($f, $existing);
+                unset($_SESSION['pc_wizard_draft']);
+                require_once __DIR__ . '/../includes/sales_prospecting.php';
+                require_once __DIR__ . '/../includes/sales_crm.php';
+                sales_crm_log_activity($leadId, 'status', '', 'Linked to existing client: ' . ($existing['client_id'] ?? basename($f, '.json')));
+                header('Location: pluscities_clients.php?msg=success:' . urlencode('Linked lead to existing client "' . $name . '" (same domain).')); exit;
+            }
             header('Location: pluscities_clients.php?msg=error:' . urlencode('That domain is already used by "' . $name . '" — pick a different domain.')); exit;
         }
     }
@@ -204,6 +219,7 @@ if ($action === 'create') {
 
     $client = [
         'client_id'      => $clientId,
+        'lead_id'        => $leadId, // Sales CRM add-on — null for every client not created from a Won lead
         'agency_id'      => $agencyId,
         'niche_id'       => $nicheId,
         'domain'         => $domain,
@@ -275,6 +291,11 @@ if ($action === 'create') {
     ];
     pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
     unset($_SESSION['pc_wizard_draft']);
+    if ($leadId !== null) {
+        require_once __DIR__ . '/../includes/sales_prospecting.php';
+        require_once __DIR__ . '/../includes/sales_crm.php';
+        sales_crm_log_activity($leadId, 'status', '', 'Client created: ' . $clientId);
+    }
 
     if (!is_dir(PLUSCITIES_CLIENTS_SECRETS_DIR)) mkdir(PLUSCITIES_CLIENTS_SECRETS_DIR, 0775, true);
     file_put_contents(PLUSCITIES_CLIENTS_SECRETS_DIR . $clientId . '.txt', bin2hex(random_bytes(20)));

@@ -359,13 +359,16 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
 }
 
 /**
- * Sales section's own two-tab bar — Prospecting (the existing lead-finder
- * tool, admin/sales.php) and Niche Research (admin/sales_niche_research.php,
- * added 2026-12-24) — same flat two-tab shape, no per-item param needed
- * since neither page is scoped to a client/agency.
+ * Sales section's own tab bar — Today (admin/sales_today.php, the Sales CRM
+ * add-on's Phase 4 dashboard), Prospecting (the existing lead-finder tool,
+ * admin/sales.php) and Niche Research (admin/sales_niche_research.php,
+ * added 2026-12-24) — same flat shape, no per-item param needed since none
+ * of these pages are scoped to a client/agency.
  */
 function pluscities_sales_subtabs(string $activeKey): void {
     $tabs = [
+        'today'          => ['sales_today.php', 'Today'],
+        'pipeline'       => ['sales_pipeline.php', 'Pipeline'],
         'prospecting'    => ['sales.php', 'Prospecting'],
         'niche_research' => ['sales_niche_research.php', 'Niche Research'],
     ];

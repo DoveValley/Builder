@@ -31,6 +31,24 @@ define('CONTACT_EMAIL', 'hello@yoursite.com');
 // things that can't be relative (e.g. a Stripe webhook registration).
 define('PLATFORM_BASE_URL', 'https://app.pluscities.com');
 
+// Sales CRM add-on (SALES_CRM_SPEC.md): public prospect previews and printed
+// mailers must say "MoreTowns," never "PlusCities" — PLATFORM_BASE_URL above
+// is the wrong domain for anything a prospect sees. DNS + a real Let's
+// Encrypt cert for this subdomain went live 2026-12-29 (confirmed end-to-end
+// against a real lead's real homepage) — this is the real, live address now,
+// not a placeholder.
+define('MORETOWNS_PREVIEW_BASE_URL', 'https://preview.moretowns.com');
+define('MORETOWNS_BRAND_NAME', 'MoreTowns');
+
+// Phase 3 (print packet / Mark as mailed) settings — plain constants, same
+// convention as SITE_TITLE/CONTACT_EMAIL above, not a database-backed
+// settings screen; the spec calls these "a setting" but never asks for an
+// editor UI, and these change rarely enough that editing this file directly
+// is the simplest honest match for what was actually asked.
+define('SALES_CRM_SENDER_NAME', 'Scott');
+define('SALES_CRM_SENDER_PHONE', '');
+define('SALES_CRM_DAYS_TO_FIRST_CALL', 5); // spec: "Mark as mailed... sets the next step to First call 5 days out. The number of days is a setting."
+
 // Where Landing Page Clients' stale-plugin alert cron (tools/lpc_check_alerts.php)
 // sends its email — deliberately separate from CONTACT_EMAIL above (that's the
 // public contact-form recipient, a different audience/purpose). Empty on purpose

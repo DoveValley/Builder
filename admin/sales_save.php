@@ -12,6 +12,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/sales_prospecting.php';
+require_once __DIR__ . '/../includes/sales_crm.php';
 header('Content-Type: application/json');
 
 if (empty($_SESSION['admin_logged_in']) || lpc_current_actor_role() !== 'super_admin') {
@@ -36,12 +37,16 @@ if ($action === 'refresh') {
 }
 
 $status = (string) ($_POST['status'] ?? '');
-$allowedStatus = ['new', 'contacted', 'qualified', 'not_interested', 'won', 'lost'];
-$fields = [];
 if ($status !== '') {
-    if (!in_array($status, $allowedStatus, true)) { echo json_encode(['error' => 'Invalid status']); exit; }
-    $fields['status'] = $status;
+    // Inline dropdown on the results table has no next-step/date fields of its own —
+    // this only succeeds for statuses that don't require them (see sales_crm_change_
+    // status()'s docblock); the company page is where the rest get set.
+    $result = sales_crm_change_status($id, $status);
+    echo json_encode($result['ok'] ? ['ok' => true] : ['error' => $result['error']]);
+    exit;
 }
+
+$fields = [];
 if (isset($_POST['notes'])) $fields['notes'] = (string) $_POST['notes'];
 
 $ok = $fields ? sales_update_prospect($id, $fields) : true;

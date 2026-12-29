@@ -148,6 +148,21 @@ function sales_db(): PDO
     if (!in_array('bbb_accredited', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN bbb_accredited TEXT DEFAULT ""');
     }
+    // Added for the Sales CRM add-on (SALES_CRM_SPEC.md) — this table stays the one
+    // place a lead's own fields live; the CRM module (includes/sales_crm.php) only
+    // ever reads/writes them through sales_get_prospect()/sales_update_prospect()
+    // below, never a second ALTER TABLE of its own against this table.
+    foreach ([
+        'owner_name', 'email', 'mailing_street', 'mailing_city', 'mailing_state', 'mailing_zip',
+        'target_towns', 'next_step', 'next_step_date', 'offer', 'lost_reason', 'mailed_at',
+    ] as $col) {
+        if (!in_array($col, $existingCols, true)) {
+            $db->exec("ALTER TABLE sales_prospects ADD COLUMN $col TEXT DEFAULT \"\"");
+        }
+    }
+    if (!in_array('price_quoted', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN price_quoted REAL');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -1126,10 +1141,18 @@ function sales_insert_prospect(array $row): bool
     return $stmt->rowCount() > 0;
 }
 
-/** Only status/notes — everything else is written by discovery/refresh, never by the inline-edit endpoint. */
+/**
+ * status/notes plus the CRM add-on's own editable fields — everything else
+ * (domain, ratings, WordPress check, etc.) is written only by discovery/
+ * refresh, never by an inline-edit or company-page save.
+ */
 function sales_update_prospect(int $id, array $fields): bool
 {
-    $allowed = ['status', 'notes'];
+    $allowed = [
+        'status', 'notes',
+        'owner_name', 'email', 'mailing_street', 'mailing_city', 'mailing_state', 'mailing_zip',
+        'target_towns', 'next_step', 'next_step_date', 'price_quoted', 'offer', 'lost_reason', 'mailed_at',
+    ];
     $sets = []; $params = [':id' => $id];
     foreach ($fields as $k => $v) {
         if (!in_array($k, $allowed, true)) continue;

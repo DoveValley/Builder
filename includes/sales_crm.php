@@ -1,0 +1,180 @@
+<?php
+/**
+ * includes/sales_crm.php — the Sales CRM add-on (SALES_CRM_SPEC.md). Sits on
+ * top of includes/sales_prospecting.php rather than beside it: that module's
+ * own docblock says "nothing outside this module reads or writes
+ * sales_prospects" — so this file never touches that table directly, only
+ * through sales_prospecting.php's own sales_get_prospect()/
+ * sales_update_prospect(). This module owns the two tables the CRM spec adds
+ * (lead_activity, lead_demos) and the funnel rules (status catalog, the
+ * next-step-required rule, the lead_id <-> MT- reference code).
+ *
+ * Phase 1 only: lead_id linking + the company detail page. lead_demos exists
+ * here as a table (so Phase 2's build button has somewhere to write) but
+ * nothing in this phase populates or reads it yet.
+ *
+ * Assumes config.php and includes/sales_prospecting.php are already loaded
+ * by the caller, same convention sales_prospecting.php itself uses.
+ */
+
+/**
+ * Every status the funnel recognizes, in display order. Single source of
+ * truth — sales.php, sales_save.php and sales_lead.php all read this instead
+ * of each keeping their own copy, which is how the old $statusLabels array
+ * in sales.php came to be missing 'qualified_has_pages' from sales_save.php's
+ * $allowedStatus list (two hand-kept copies, one updated and one not).
+ */
+function sales_crm_status_labels(): array
+{
+    return [
+        'new'                 => 'New',
+        'qualified'           => 'Qualified',
+        'mailed'              => 'Mailed',
+        'contacted'           => 'Calling',
+        'demo_booked'         => 'Demo booked',
+        'demo_done'           => 'Demo done',
+        'won'                 => 'Won',
+        'live'                => 'Live',
+        'later'               => 'Later',
+        'lost'                => 'Lost',
+        'qualified_has_pages' => 'Qualified - has pages',
+        'not_interested'      => 'Not interested',
+    ];
+}
+
+/** A lead sitting in one of these can't be saved without next_step + next_step_date. */
+function sales_crm_status_requires_next_step(string $status): bool
+{
+    return in_array($status, ['mailed', 'contacted', 'demo_booked', 'demo_done', 'won', 'later'], true);
+}
+
+function sales_crm_reference_code(int $leadId): string { return 'MT-' . $leadId; }
+
+/** Accepts "10764", "MT-10764" or "mt-10764" — returns null if it isn't a parseable lead reference at all. */
+function sales_crm_parse_reference(string $q): ?int
+{
+    $q = trim($q);
+    if ($q === '') return null;
+    if (preg_match('/^(?:MT-)?(\d+)$/i', $q, $m)) return (int) $m[1];
+    return null;
+}
+
+/** This module's own tables, in the same sqlite file sales_prospecting.php already owns — not a new PDO connection. */
+function sales_crm_db(): PDO
+{
+    static $ready = false;
+    $db = sales_db();
+    if ($ready) return $db;
+
+    $db->exec('CREATE TABLE IF NOT EXISTS lead_activity (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id     INTEGER NOT NULL,
+        type        TEXT NOT NULL,
+        outcome     TEXT DEFAULT "",
+        body        TEXT DEFAULT "",
+        created_at  TEXT NOT NULL
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_lead_activity_lead_id ON lead_activity(lead_id, created_at)');
+
+    // Schema only in Phase 1 — Phase 2's build button is the first writer.
+    $db->exec('CREATE TABLE IF NOT EXISTS lead_demos (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id         INTEGER NOT NULL,
+        service         TEXT NOT NULL,
+        city            TEXT NOT NULL,
+        state           TEXT NOT NULL,
+        token           TEXT UNIQUE NOT NULL,
+        status          TEXT NOT NULL DEFAULT "queued",
+        error           TEXT DEFAULT "",
+        png_path        TEXT DEFAULT "",
+        pdf_path        TEXT DEFAULT "",
+        html_path       TEXT DEFAULT "",
+        created_at      TEXT NOT NULL,
+        expires_at      TEXT NOT NULL,
+        open_count      INTEGER NOT NULL DEFAULT 0,
+        last_opened_at  TEXT DEFAULT ""
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_lead_demos_lead_id ON lead_demos(lead_id)');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_lead_demos_token ON lead_demos(token)');
+
+    $ready = true;
+    return $db;
+}
+
+function sales_crm_list_activity(int $leadId): array
+{
+    $stmt = sales_crm_db()->prepare('SELECT * FROM lead_activity WHERE lead_id = ? ORDER BY created_at DESC, id DESC');
+    $stmt->execute([$leadId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function sales_crm_log_activity(int $leadId, string $type, string $outcome = '', string $body = ''): bool
+{
+    $stmt = sales_crm_db()->prepare(
+        'INSERT INTO lead_activity (lead_id, type, outcome, body, created_at) VALUES (?, ?, ?, ?, ?)'
+    );
+    return $stmt->execute([$leadId, $type, $outcome, $body, gmdate('Y-m-d H:i:s')]);
+}
+
+/**
+ * One-time copy of the pre-CRM Notes column into lead_activity, run lazily
+ * the first time a lead's detail page is opened (not a batch migration
+ * script) — the spec only requires every lead's old note become its first
+ * activity entry, not that this happen before anyone looks. Idempotent: does
+ * nothing once that lead already has any activity row, so re-opening the
+ * page a second time can't duplicate it. The original `notes` column is
+ * never cleared — this only ever adds a row.
+ */
+function sales_crm_migrate_notes_once(int $leadId): void
+{
+    $stmt = sales_crm_db()->prepare('SELECT COUNT(*) FROM lead_activity WHERE lead_id = ?');
+    $stmt->execute([$leadId]);
+    if ((int) $stmt->fetchColumn() > 0) return;
+
+    $lead = sales_get_prospect($leadId);
+    if (!$lead || trim((string) ($lead['notes'] ?? '')) === '') return;
+
+    sales_crm_log_activity($leadId, 'note', '', (string) $lead['notes']);
+}
+
+/**
+ * The only place a status change is written. Enforces the spec's rule
+ * (Mailed/Calling/Demo booked/Demo done/Won/Later need a next step + date)
+ * and logs the change, so this is the single path both the old inline
+ * dropdown on sales.php's table AND the new company page must call — never
+ * sales_update_prospect(['status' => ...]) directly.
+ */
+/**
+ * Phase 5's "Create client" / "link it instead" — same linear glob scan
+ * admin/pluscities_clients_save.php's own domain-uniqueness check already
+ * uses for this same directory; the client count here has never made that
+ * worth indexing.
+ */
+function sales_crm_find_client_by_lead_id(int $leadId): ?string
+{
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') as $f) {
+        $c = json_decode((string) @file_get_contents($f), true);
+        if ($c && (int) ($c['lead_id'] ?? 0) === $leadId) return (string) ($c['client_id'] ?? basename($f, '.json'));
+    }
+    return null;
+}
+
+function sales_crm_change_status(int $leadId, string $status, string $nextStep = '', string $nextStepDate = ''): array
+{
+    $labels = sales_crm_status_labels();
+    if (!isset($labels[$status])) return ['ok' => false, 'error' => 'Invalid status'];
+
+    if (sales_crm_status_requires_next_step($status) && (trim($nextStep) === '' || trim($nextStepDate) === '')) {
+        return ['ok' => false, 'error' => $labels[$status] . ' needs a next step and a date before it can be saved.'];
+    }
+
+    $fields = ['status' => $status];
+    if (trim($nextStep) !== '') $fields['next_step'] = $nextStep;
+    if (trim($nextStepDate) !== '') $fields['next_step_date'] = $nextStepDate;
+    if ($status === 'mailed') $fields['mailed_at'] = gmdate('Y-m-d H:i:s');
+
+    if (!sales_update_prospect($leadId, $fields)) return ['ok' => false, 'error' => 'Save failed'];
+
+    sales_crm_log_activity($leadId, 'status', $status, 'Status changed to ' . $labels[$status]);
+    return ['ok' => true, 'error' => null];
+}
