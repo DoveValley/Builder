@@ -74,12 +74,16 @@ function pluscities_render_pool_picker(array $pool, array $happyPath, array $cat
 function platform_info_city_page_blocks_data(): array {
     return [
         [
-            'title' => 'Spine — always present, 4 of 4, never swapped',
+            'title' => 'Spine — always present, 4 of 4',
             'rows' => [
                 ['block' => 'Hero', 'slug' => 'hero', 'class' => 'editable',
                  'what' => "The top banner: business name/photo and the service + city headline with a call-to-action button.",
                  'how' => "AI-written from the client's own profile facts only (name, phone, hub location) — nothing in it is a checkable claim, so no outside citation is needed.",
-                 'note' => ''],
+                 'note' => "Added 2026-12-29: on a page for a nearby city of a client with a real core location set (core_city_id), this slot renders 'hero_nearby' instead — see pluscities_resolve_spine_block_type(). Every other page still gets this exact block, unchanged."],
+                ['block' => 'Hero — nearby city', 'slug' => 'hero_nearby', 'class' => 'automatic',
+                 'what' => "Same hero layout/position, different content: a \"[Service] Near [City]\" headline plus honest travel-time wording, for a nearby city of a client that has a real core location.",
+                 'how' => "Templated, not AI-written — the one real number it needs (drive time) already lives on the client's own target_cities record, same discipline as Service area + links below.",
+                 'note' => "Only ever appears instead of (never alongside) the regular Hero — see Hero's own note above."],
                 ['block' => '"[Service] in [City]" overview', 'slug' => 'overview', 'class' => 'editable',
                  'what' => "A short intro paragraph tying the specific service to the specific city, linking back to the client's main service page.",
                  'how' => 'Same generic AI-written path as Hero — drafted from client profile facts.',

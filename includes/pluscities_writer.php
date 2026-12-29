@@ -958,6 +958,68 @@ function pluscities_write_service_area_block(array $client, array $page, array $
 }
 
 /**
+ * Hero for a nearby-city page on a client with a real core location
+ * (office mode — uploads/convo/OFFICE_MODE_SPEC_FINAL.md) — Automatic, not
+ * AI-written at all, same discipline as pluscities_write_service_area_block()
+ * above: the one real number this needs (drive time) already lives on the
+ * client's own target_cities record, so there's nothing for a model to
+ * invent. Tone splits at 20 minutes — casual/"easy to fit in" under that,
+ * "clients make the trip" framing beyond it — same distinction a real
+ * competitor's own near-city pages draw between a close suburb and a
+ * farther one (confirmed live, 2026-12-29, reviewing leuniqueskin.com's
+ * near-Grapevine vs. near-Dallas pages). Only ever used when
+ * pluscities_resolve_spine_block_type() picks 'hero_nearby' for this page —
+ * never called directly from a travel client or a core-city page.
+ */
+function pluscities_write_hero_nearby_block(array $client, array $page, array $niche): array
+{
+    $target = null;
+    foreach ($client['target_cities'] ?? [] as $tc) {
+        if (($tc['city_id'] ?? '') === $page['city_id']) { $target = $tc; break; }
+    }
+    $driveMinutes = $target['drive_minutes'] ?? null;
+
+    $primaryKeyword = $page['service_key'];
+    foreach ($niche['services'] ?? [] as $svc) {
+        if (($svc['slug'] ?? '') === $page['service_key']) {
+            $primaryKeyword = trim((string) ($svc['primary_keyword'] ?? '')) ?: $svc['slug'];
+            break;
+        }
+    }
+
+    $cityLabel     = pluscities_city_label($page['city_id']);
+    $coreCityLabel = pluscities_city_label((string) ($client['core_city_id'] ?? ''));
+    $heading       = pluscities_title_case($primaryKeyword) . ' Near ' . $cityLabel;
+
+    if ($driveMinutes !== null && (int) $driveMinutes <= 20) {
+        $body = "Just $driveMinutes minutes from $cityLabel, our $coreCityLabel location makes $primaryKeyword easy to fit into your day.";
+    } elseif ($driveMinutes !== null) {
+        $body = "About $driveMinutes minutes from $cityLabel, clients regularly make the trip to our $coreCityLabel location for $primaryKeyword.";
+    } else {
+        // No drive_minutes on file for this city yet — still a real,
+        // honest sentence, just without a number we don't actually have.
+        $body = "Our $coreCityLabel location proudly serves $cityLabel for $primaryKeyword.";
+    }
+
+    // Real address, Maps-linked "Get Directions" — added 2026-12-29 per a
+    // real competitor's own near-city page (leuniqueskin.com), which shows
+    // the real address with a direct Maps link rather than just a phone
+    // number. No new data or dependency: the address already lives on the
+    // client record, and a plain Google Maps search URL lets Maps itself
+    // compute the actual route on the visitor's device — never a turn-by-
+    // turn direction we'd have to invent or maintain.
+    $hub = $client['identity']['hubs'][0] ?? [];
+    $hubAddress = (string) ($hub['address'] ?? '');
+
+    return ['ok' => true, 'msg' => '', 'content' => [
+        'heading' => $heading,
+        'body' => $body,
+        'drive_minutes' => $driveMinutes,
+        'hub_address' => $hubAddress,
+    ], 'fact_ids' => []];
+}
+
+/**
  * Writes the niche data table block — Automatic, and unlike every other
  * automatic block, not per-city at all: the niche blueprint's own
  * niche_table (editorially authored once, shared by every client/city in the
@@ -2249,7 +2311,10 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
     // generic stacked heading+paragraph+image every other editable block
     // uses. Text comes first in the DOM (H1 before the image — better for
     // accessibility/SEO) with CSS putting it visually on the left.
-    if ($block_row['block_type'] === 'hero') {
+    // hero_nearby shares this exact layout — it only ever differs in
+    // content (heading/body text), never in display, so there's no new
+    // markup to maintain for it.
+    if ($block_row['block_type'] === 'hero' || $block_row['block_type'] === 'hero_nearby') {
         $heading = htmlspecialchars((string) ($content['heading'] ?? ''));
         $body    = htmlspecialchars(pluscities_strip_fact_tags((string) ($content['body'] ?? '')));
         $phone   = $client['identity']['hubs'][0]['phone'] ?? '';
@@ -2266,6 +2331,16 @@ function pluscities_render_block(array $block_row, ?array $client = null, ?array
         $contactUrl = trim((string) ($client['contact_us_url'] ?? ''));
         if ($contactUrl !== '') {
             $ctaHtml .= '<a class="lpc-cta-button-secondary" href="' . htmlspecialchars($contactUrl) . '">Send Us a Message</a>';
+        }
+        // "Get Directions" — hero_nearby only, never the regular hero (a
+        // core-city page has no reason to tell visitors how to find the
+        // city they're already in). Plain Google Maps search URL built from
+        // the real address already on file — Maps computes the actual route
+        // on the visitor's own device, so this is never a turn-by-turn
+        // direction we'd have to invent or keep up to date ourselves.
+        if ($block_row['block_type'] === 'hero_nearby' && !empty($content['hub_address'])) {
+            $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=' . urlencode((string) $content['hub_address']);
+            $ctaHtml .= '<a class="lpc-cta-button-secondary" href="' . htmlspecialchars($mapsUrl) . '" target="_blank" rel="noopener">Get Directions</a>';
         }
         // The hero's photo — resolved per spec (client's own upload > their
         // branded niche default > the plain niche default), same function

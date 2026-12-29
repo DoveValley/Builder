@@ -470,6 +470,32 @@ function pluscities_resolve_slug(array $client, array $niche, string $city_id, s
     return $basePath . pluscities_sanitize_slug($resolved) . '/';
 }
 
+/**
+ * The ONE place any current or future per-client/per-page spine-block
+ * variant swap gets decided — added 2026-12-29 for office mode's
+ * `hero_nearby` (uploads/convo/OFFICE_MODE_SPEC_FINAL.md). $baseType is a
+ * spine slot's normal/default block type (e.g. 'hero'); returns the real
+ * type that slot should actually use for this page.
+ *
+ * Deliberately keyed off the client's own `core_city_id` field, not
+ * `visit_type` or the niche_id — a client with a core city gets this
+ * treatment regardless of which niche it's in, and a future niche with
+ * real client locations (not just med-spa/dental) gets it automatically
+ * too, with no new code here. Today this function has exactly one rule;
+ * a future similar swap is one more rule added here, not a new hardcoded
+ * check somewhere else in the page-building code.
+ */
+function pluscities_resolve_spine_block_type(string $baseType, array $client, string $city_id): string
+{
+    if ($baseType === 'hero') {
+        $coreCityId = (string) ($client['core_city_id'] ?? '');
+        if ($coreCityId !== '' && $city_id !== $coreCityId) {
+            return 'hero_nearby';
+        }
+    }
+    return $baseType;
+}
+
 /** Two pages for the SAME client landing on the identical final slug would
  *  have one silently shadow the other at request time — checked wherever a
  *  slug is about to be written, not just at creation. */
@@ -592,7 +618,15 @@ function pluscities_create_page(string $client_id, string $city_id, string $serv
     // (Bailey/Wren/Gann), which answer objections and confirm service area
     // right before the final CTA, not immediately after the opener.
     foreach (['hero', 'overview'] as $bt) {
-        $ins->execute([$pageId, $bt, $position++, 'spine', 'editable', '{}', '[]', '[]', 0, 'generated']);
+        // hero may resolve to 'hero_nearby' for a nearby-city page on a
+        // client with a core location set — see pluscities_resolve_spine_
+        // block_type()'s own doc comment. 'automatic'/'data' matches
+        // service_area below: no AI call, deterministic from real client/
+        // target-city data only.
+        $realBt = pluscities_resolve_spine_block_type($bt, $client, $city_id);
+        $classification = $realBt === 'hero_nearby' ? 'automatic' : 'editable';
+        $origin = $realBt === 'hero_nearby' ? 'data' : 'generated';
+        $ins->execute([$pageId, $realBt, $position++, 'spine', $classification, '{}', '[]', '[]', 0, $origin]);
         $blockIds[] = (int) $db->lastInsertId();
     }
     foreach ($city_block_picks as $bt) {
@@ -1280,6 +1314,24 @@ function pluscities_regenerate_block(int $block_id, string $actor, bool $force =
         $page   = $pageStmt->fetch(PDO::FETCH_ASSOC);
         $niche  = pluscities_niche_resolved($client['niche_id'] ?? '') ?? [];
         $result = pluscities_write_service_area_block($client, $page, $niche);
+        $newJson = json_encode($result['content']);
+        if (!$force && $newJson === $block['content_json']) {
+            return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
+        }
+        return $doWrite('UPDATE blocks SET content_json = ? WHERE id = ?', [$newJson, $block_id]);
+    }
+
+    // Automatic, same discipline as service_area above — no AI call, every
+    // real number (distance, which city is "core") already lives on the
+    // client record, nothing for a model to add. See pluscities_resolve_
+    // spine_block_type()'s doc comment for how a page ends up with this
+    // instead of a regular hero.
+    if ($block['block_type'] === 'hero_nearby') {
+        $pageStmt = $db->prepare('SELECT * FROM pages WHERE page_id = ?');
+        $pageStmt->execute([$block['page_id']]);
+        $page   = $pageStmt->fetch(PDO::FETCH_ASSOC);
+        $niche  = pluscities_niche_resolved($client['niche_id'] ?? '') ?? [];
+        $result = pluscities_write_hero_nearby_block($client, $page, $niche);
         $newJson = json_encode($result['content']);
         if (!$force && $newJson === $block['content_json']) {
             return ['ok' => true, 'msg' => 'No change since the last generation — skipped.'];
@@ -2854,7 +2906,7 @@ function pluscities_render_active_jobs_html(array $jobs): string
  */
 function pluscities_block_research_topic(string $block_type): ?string
 {
-    if (in_array($block_type, ['hero', 'overview', 'service_area', 'cited_expert_guidance', 'neighborhoods'], true)) {
+    if (in_array($block_type, ['hero', 'hero_nearby', 'overview', 'service_area', 'cited_expert_guidance', 'neighborhoods'], true)) {
         return null;
     }
     if ($block_type === 'faq') return 'permits';
