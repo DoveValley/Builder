@@ -3,7 +3,7 @@
     "agency_id": "scotts-agency",
     "niche_id": "med-spa",
     "domain": "premiermedspas.com",
-    "site_rev": 185,
+    "site_rev": 316,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
     "last_seen_at": "2026-12-29T01:45:02+00:00",
@@ -240,7 +240,7 @@
             "confirmed_by_client": false
         }
     ],
-    "url_base_path": "service-area",
+    "url_base_path": "near",
     "branding": {
         "logo_url": "",
         "brand_color": "",
@@ -259,5 +259,7 @@
     },
     "theme": "Astra",
     "seo_plugin": "none",
-    "business_model": "referral"
+    "business_model": "referral",
+    "core_city_id": "hallandale-beach-fl",
+    "core_slug_pattern": "{primary_keyword}-{city}-{state}"
 }
