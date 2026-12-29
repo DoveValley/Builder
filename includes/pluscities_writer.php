@@ -971,6 +971,25 @@ function pluscities_write_service_area_block(array $client, array $page, array $
  * pluscities_resolve_spine_block_type() picks 'hero_nearby' for this page —
  * never called directly from a travel client or a core-city page.
  */
+/**
+ * "15 minutes" / "1 hour 45 minutes" / "4 hours" — plain duration phrasing,
+ * no leading qualifier word (the caller supplies "Just"/"About" so there's
+ * one place deciding that tone, not two). Added 2026-12-29: found live
+ * testing real drive-time data for lumina-med-spa (Corpus Christi is
+ * genuinely ~225 minutes from the Galveston office) that the original
+ * "$driveMinutes minutes" literal would have rendered as the absurd-sounding
+ * "About 225 minutes" — real data exposed a real wording gap before any
+ * page actually shipped with it.
+ */
+function pluscities_format_drive_time(int $minutes): string
+{
+    if ($minutes < 60) return "$minutes minutes";
+    $hours = intdiv($minutes, 60);
+    $rem = $minutes % 60;
+    if ($rem < 15) return $hours === 1 ? '1 hour' : "$hours hours";
+    return $hours === 1 ? "1 hour $rem minutes" : "$hours hours $rem minutes";
+}
+
 function pluscities_write_hero_nearby_block(array $client, array $page, array $niche): array
 {
     $target = null;
@@ -990,15 +1009,41 @@ function pluscities_write_hero_nearby_block(array $client, array $page, array $n
     $cityLabel     = pluscities_city_label($page['city_id']);
     $coreCityLabel = pluscities_city_label((string) ($client['core_city_id'] ?? ''));
     $heading       = pluscities_title_case($primaryKeyword) . ' Near ' . $cityLabel;
+    // Bare city name, no state — the state's already established once in the
+    // drive-time sentence below; repeating "City, ST's" in a possessive reads
+    // awkwardly ("Aumsville, OR's community"), so the second sentence uses
+    // just the plain name.
+    $cityNameOnly     = pluscities_title_case(pluscities_split_city_state($page['city_id'])['city']);
+    $coreCityNameOnly = pluscities_title_case(pluscities_split_city_state((string) ($client['core_city_id'] ?? ''))['city']);
 
     if ($driveMinutes !== null && (int) $driveMinutes <= 20) {
-        $body = "Just $driveMinutes minutes from $cityLabel, our $coreCityLabel location makes $primaryKeyword easy to fit into your day.";
+        $body = 'Just ' . pluscities_format_drive_time((int) $driveMinutes) . " from $cityLabel, our $coreCityLabel location makes $primaryKeyword easy to fit into your day.";
     } elseif ($driveMinutes !== null) {
-        $body = "About $driveMinutes minutes from $cityLabel, clients regularly make the trip to our $coreCityLabel location for $primaryKeyword.";
+        $body = 'About ' . pluscities_format_drive_time((int) $driveMinutes) . " from $cityLabel, clients regularly make the trip to our $coreCityLabel location for $primaryKeyword.";
     } else {
         // No drive_minutes on file for this city yet — still a real,
         // honest sentence, just without a number we don't actually have.
         $body = "Our $coreCityLabel location proudly serves $cityLabel for $primaryKeyword.";
+    }
+
+    // Second sentence, added 2026-12-29 per Scott's "needs some good Google
+    // ranking context" — a bare drive-time sentence is the same shape on
+    // every city page, differing only by the city name swapped in; that's
+    // real thin-template risk at scale. This city's actual population
+    // (genuinely different on every page, unlike the drive-time tone which
+    // repeats across the ~20-min tier) closes that gap with zero AI/
+    // invention. Deliberately does NOT name other services — Scott's call:
+    // "keep it focused on the primary keyword," since cross-selling 2-3
+    // other treatments on a page whose whole point is ranking for ONE
+    // service dilutes exactly the focus that's supposed to win it.
+    $population = null;
+    if (function_exists('infra_city_get')) {
+        $cityRow = infra_city_get($page['city_id']);
+        $population = $cityRow['population'] ?? null;
+    }
+    if ($population) {
+        $body .= " $cityNameOnly's community of about " . number_format((int) $population)
+            . " residents is part of the greater $coreCityNameOnly area we're proud to serve.";
     }
 
     // Real address, Maps-linked "Get Directions" — added 2026-12-29 per a

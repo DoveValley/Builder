@@ -560,6 +560,13 @@
             "photo": {
                 "default_image_path": "niche_default_images/med-spa/med-spa_svc_hormone-replacement-therapy_hero_1798404726_ae4336.webp"
             }
+        },
+        {
+            "slug": "med-spa",
+            "label": "Med Spa",
+            "primary_keyword": "med spa",
+            "secondary_keywords": [],
+            "main": false
         }
     ],
     "trust_bar_items": [
@@ -698,16 +705,17 @@
     "city_tier_small_max": 39999,
     "city_tier_large_min": 100000,
     "city_tier_small_services": [
+        "med-spa",
         "botox"
     ],
     "city_tier_medium_services": [
+        "med-spa",
         "botox",
         "dermal-fillers",
         "laser-hair-removal",
         "coolsculpting",
-        "medical-weight-loss",
-        "morpheus8",
-        "kybella"
+        "chemical-peels",
+        "medical-weight-loss"
     ],
     "happy_path_city_blocks": [
         "reviews_from_city"

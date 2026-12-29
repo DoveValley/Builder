@@ -252,12 +252,18 @@ if ($action === 'page') {
     // auto-generated template every page used before this — never store the
     // template text itself, so a future copy tweak still reaches every page
     // that never overrode it.
+    // A client with a real core location (office mode) has nearby-city
+    // pages that are NOT the core city — "in {city}" is simply false there,
+    // same distinction pluscities_resolve_spine_block_type() already makes
+    // for the hero block. A travel client never has core_city_id set, so
+    // this is always false for them — unchanged behavior, zero special case.
+    $isNearbyCity = !empty($client['core_city_id']) && $page['city_id'] !== $client['core_city_id'];
     $seoTitle = trim((string) ($page['seo_title'] ?? '')) !== ''
         ? $page['seo_title']
-        : pluscities_default_seo_title($serviceLabel, $cityLabel, $businessName);
+        : pluscities_default_seo_title($serviceLabel, $cityLabel, $businessName, $isNearbyCity);
     $seoDescription = trim((string) ($page['seo_description'] ?? '')) !== ''
         ? $page['seo_description']
-        : pluscities_default_meta_description($serviceLabel, $cityLabel, $businessName);
+        : pluscities_default_meta_description($serviceLabel, $cityLabel, $businessName, $isNearbyCity);
     // Built here, not on the plugin side — the client's own domain is
     // already known server-side (same source BreadcrumbList's absolute
     // URLs already use), and per Section 9 the plugin only places what it's

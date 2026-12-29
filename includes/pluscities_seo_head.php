@@ -20,9 +20,17 @@
  * displays only truncates the lower-priority brand suffix, not the part a
  * search is actually matching on.
  */
-function pluscities_default_seo_title(string $serviceLabel, string $cityLabel, string $businessName): string
+function pluscities_default_seo_title(string $serviceLabel, string $cityLabel, string $businessName, bool $isNearbyCity = false): string
 {
-    return $serviceLabel . ' in ' . $cityLabel . ' | ' . $businessName;
+    // $isNearbyCity added 2026-12-29 — before this, every office-mode
+    // nearby-city page's <title> tag said "{service} in {city}" even though
+    // the business isn't actually in that city, directly contradicting the
+    // page's own body copy and URL (both already correctly say "near"). The
+    // title tag is one of the highest-weight on-page signals, so this was a
+    // real, higher-impact gap than any hero-text wording. Kept tight on
+    // purpose, per Scott's call: just the keyword + city, no added claim.
+    $preposition = $isNearbyCity ? 'near' : 'in';
+    return $serviceLabel . ' ' . $preposition . ' ' . $cityLabel . ' | ' . $businessName;
 }
 
 /**
@@ -33,8 +41,15 @@ function pluscities_default_seo_title(string $serviceLabel, string $cityLabel, s
  * action, not a factual claim, which is the one lever the 2026-12-22 live
  * audit flagged as missing from the original flat template.
  */
-function pluscities_default_meta_description(string $serviceLabel, string $cityLabel, string $businessName): string
+function pluscities_default_meta_description(string $serviceLabel, string $cityLabel, string $businessName, bool $isNearbyCity = false): string
 {
+    // Same office-mode fix as the title above — "Serving {city}" is simply
+    // false for a nearby-city page (the business doesn't serve that city,
+    // it's a short drive away), so the nearby version drops that claim
+    // entirely rather than repeat it inaccurately.
+    if ($isNearbyCity) {
+        return $serviceLabel . ' near ' . $cityLabel . ' from ' . $businessName . ' — call today to get started.';
+    }
     return $serviceLabel . ' in ' . $cityLabel . ' from ' . $businessName
         . '. Serving ' . $cityLabel . ' and nearby areas — call today to get started.';
 }

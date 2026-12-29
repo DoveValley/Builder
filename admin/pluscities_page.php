@@ -118,8 +118,12 @@ textarea.pc-edit{width:100%;min-height:70px;margin-top:8px;padding:8px;border:1p
     $pcServiceLabel = pluscities_service_label($pcNiche, $page['service_key']);
     $pcCityLabel = pluscities_city_label($page['city_id']);
     $pcBusinessName = $pcClient['identity']['business_name'] ?? '';
-    $pcDefaultTitle = pluscities_default_seo_title($pcServiceLabel, $pcCityLabel, $pcBusinessName);
-    $pcDefaultDesc  = pluscities_default_meta_description($pcServiceLabel, $pcCityLabel, $pcBusinessName);
+    // Same office-mode check admin/pluscities_sync.php uses — this screen's
+    // whole reason for calling these functions is to show the editor EXACTLY
+    // what ships (see comment above), so it must branch the same way.
+    $pcIsNearbyCity = !empty($pcClient['core_city_id']) && $page['city_id'] !== $pcClient['core_city_id'];
+    $pcDefaultTitle = pluscities_default_seo_title($pcServiceLabel, $pcCityLabel, $pcBusinessName, $pcIsNearbyCity);
+    $pcDefaultDesc  = pluscities_default_meta_description($pcServiceLabel, $pcCityLabel, $pcBusinessName, $pcIsNearbyCity);
     pluscities_client_subtabs($page['client_id'], 'pages');
 ?>
 <div class="pc-card">
