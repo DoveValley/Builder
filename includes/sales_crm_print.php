@@ -16,34 +16,34 @@
  */
 
 /**
- * Renders a URL to PDF via a full-size SCREEN-mode screenshot embedded in a
- * trivial local wrapper page, instead of chromium's own --print-to-pdf
- * (which emulates @media print). Confirmed live against a real prospect's
- * homepage: their own theme's print stylesheet ("save ink" resets like
- * `@media print{*{background:transparent!important;color:#000!important}}`
- * — a common pattern, not a bug on their end) made a colored header's white
- * text turn invisible white-on-transparent under real print rendering,
- * while the exact same page in normal screen mode (this function, and the
- * PNG screenshot alongside it) renders correctly. We don't know a given
- * prospect's real brand colors to override their print CSS individually,
- * so sidestepping print-media emulation entirely is the reliable fix —
- * works for ANY site's print stylesheet, not just this one.
+ * Wraps an existing screenshot PNG into a US-Letter PDF — not chromium's own
+ * --print-to-pdf (which emulates @media print). Confirmed live against a
+ * real prospect's homepage: their own theme's print stylesheet ("save ink"
+ * resets like `@media print{*{background:transparent!important;color:#000
+ * !important}}` — a common pattern, not a bug on their end) made a colored
+ * header's white text turn invisible white-on-transparent under real print
+ * rendering, while the exact same page in normal screen mode (what this PNG
+ * already is) renders correctly. We don't know a given prospect's real
+ * brand colors to override their print CSS individually, so sidestepping
+ * print-media emulation entirely is the reliable fix — works for ANY site's
+ * print stylesheet, not just this one.
+ *
+ * Takes an EXISTING PNG (the demo build's own shot.png, the same image
+ * "View image" links to) rather than taking a second screenshot — Scott's
+ * explicit call that the print PDF must be "exactly like the online" page;
+ * reusing the identical image guarantees that, rather than two
+ * independently-taken screenshots that could in principle drift.
  */
-function sales_crm_screenshot_url_to_pdf(string $url, string $outPdfPath, int $width = 1280, int $height = 3500): bool
+function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath): bool
 {
-    $scratch = sales_crm_chromium_scratch_dir();
-    $shotPath = $scratch . '/shot_for_pdf.png';
-    $ok = sales_crm_chromium_screenshot($url, $shotPath, $width, $height);
-    if (!$ok) { sales_crm_rrmdir($scratch); return false; }
-
-    // $height is a generous fixed guess (real content is usually shorter) —
-    // trimmed to where the content actually ends so the PDF doesn't waste a
-    // near-blank trailing page. Scans from the bottom for the first row
-    // that isn't solid near-white, same idea a manual "crop to content"
-    // would use, just automated.
-    $trimmedPath = sales_crm_trim_screenshot_whitespace($shotPath);
-    $imgBytes = (string) file_get_contents($trimmedPath ?: $shotPath);
-    sales_crm_rrmdir($scratch); // the screenshot's own scratch dir — the wrapper below gets a fresh one via sales_crm_pdf_from_html()
+    // The screenshot's own height is a generous fixed guess (real content is
+    // usually shorter) — trimmed to where the content actually ends so the
+    // PDF doesn't waste a near-blank trailing page. Scans from the bottom
+    // for the first row that isn't solid near-white, same idea a manual
+    // "crop to content" would use, just automated.
+    $trimmedPath = sales_crm_trim_screenshot_whitespace($pngPath);
+    $imgBytes = (string) file_get_contents($trimmedPath ?: $pngPath);
+    if ($trimmedPath) @unlink($trimmedPath);
 
     $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
         . '@page { size: letter; margin: 0; } body { margin: 0; } img { width: 8.5in; display: block; }'

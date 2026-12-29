@@ -450,21 +450,18 @@ function sales_crm_render_prospect_page(array $lead, string $pluscitiesNicheId, 
     }
     $bodyHtml .= '</div>';
 
-    // Print-packet-only crop — PROSPECT_PREVIEW_SPEC.md's "One sheet per demo
-    // page: header, hero and first two sections" (the public preview itself
-    // stays the FULL page; only the print PDF needs this). "Header" is
-    // already handled — it's the prospect's own real header, kept untouched
-    // by the swap, nothing to crop there. Hero is always sections[0] (the
-    // block list always starts 'hero','overview', per this function's own
-    // default block list above) — so hero + the next 2 sections is sections[0..2].
-    $printHtml = '<div class="pluscities-page ' . htmlspecialchars($classPrefix) . '">';
-    foreach (array_slice($sections, 0, 3) as $s) {
-        $printHtml .= $s['html'];
-    }
-    $printHtml .= '</div>';
-
     $css = pluscities_page_style_css($client);
 
+    // The print packet reuses this SAME html/css (via the already-swapped
+    // page's own screenshot, see includes/sales_crm_demo_build_cli.php) —
+    // Scott's explicit call after reviewing a real cropped packet: the
+    // mailer must look exactly like the online page, not a shortened
+    // version. An earlier version returned a separate, cropped 'print_html'
+    // (hero + two sections, per the spec's original "one sheet" wording)
+    // — removed, both per that instruction and because it had its own real
+    // bug (slicing $sections by raw index let an interspersed furniture
+    // item like the hero's trust bar silently eat one of the content
+    // slots) that a single shared output can't have.
     $msg = $skipped ? ('Rendered — skipped: ' . implode(', ', $skipped) . ' (no researched fact and no client fact to write from yet).') : '';
-    return ['ok' => true, 'html' => $bodyHtml, 'print_html' => $printHtml, 'css' => $css, 'cost_events' => $costEvents, 'msg' => $msg];
+    return ['ok' => true, 'html' => $bodyHtml, 'css' => $css, 'cost_events' => $costEvents, 'msg' => $msg];
 }

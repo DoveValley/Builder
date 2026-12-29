@@ -355,7 +355,12 @@ function sales_crm_rrmdir(string $dir): void
     @rmdir($dir);
 }
 
-function sales_crm_chromium_screenshot(string $url, string $outPngPath, int $width = 1280, int $height = 4000): bool
+// 8000, not 4000 — this screenshot now backs BOTH "View image" and the
+// print PDF (includes/sales_crm_print.php's sales_crm_image_file_to_pdf()),
+// so cutting it off early silently truncates the mailed packet too, not
+// just a cosmetic web-view issue. Trimmed back down to real content height
+// before the PDF step, so an oversized capture costs nothing.
+function sales_crm_chromium_screenshot(string $url, string $outPngPath, int $width = 1280, int $height = 8000): bool
 {
     $scratch = sales_crm_chromium_scratch_dir();
     $profileDir = $scratch . '/profile';
@@ -371,21 +376,6 @@ function sales_crm_chromium_screenshot(string $url, string $outPngPath, int $wid
     return $ok;
 }
 
-function sales_crm_chromium_pdf(string $url, string $outPdfPath): bool
-{
-    $scratch = sales_crm_chromium_scratch_dir();
-    $profileDir = $scratch . '/profile';
-    $scratchPdf = $scratch . '/packet.pdf';
-    $cmd = sprintf(
-        'google-chrome-stable --headless --no-sandbox --disable-gpu --user-data-dir=%s --print-to-pdf=%s --no-pdf-header-footer %s 2>&1',
-        escapeshellarg($profileDir), escapeshellarg($scratchPdf), escapeshellarg($url)
-    );
-    exec($cmd, $out, $code);
-    $ok = $code === 0 && is_file($scratchPdf) && filesize($scratchPdf) > 0 && @copy($scratchPdf, $outPdfPath);
-    if (!$ok) error_log('sales_crm_chromium_pdf failed (code ' . $code . '): ' . implode("\n", $out));
-    sales_crm_rrmdir($scratch);
-    return $ok;
-}
 
 function sales_crm_demo_mark_failed(int $demoId, string $reason): void
 {

@@ -8,12 +8,12 @@
  * is just "do the work for one," same reasoning pluscities_concurrency.php's
  * own CLI worker (pluscities_regenerate_block_cli.php) is split out.
  *
- * The print PDF (packet.pdf) is a SEPARATE, shorter swap from the public
- * preview page — PROSPECT_PREVIEW_SPEC.md's "One sheet per demo page:
- * header, hero and first two sections," not the whole page (confirmed live
- * in Phase 3: printing the full page ran 10+ physical pages per lead, which
- * is wasteful for a real mailer). Both swaps reuse the SAME already-fetched
- * homepage HTML — no second fetch.
+ * The print PDF (packet.pdf) is built from the EXACT SAME screenshot as the
+ * "View image" link (shot.png) — Scott's explicit call after reviewing a
+ * cropped version: the mailer must look exactly like the online page, not
+ * a shortened one. Reusing the one already-taken image (rather than a
+ * second screenshot, or chromium's own --print-to-pdf) both saves a
+ * redundant render and guarantees the two can never visually drift apart.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('CLI only'); }
 
@@ -101,24 +101,13 @@ sales_crm_db()->prepare('UPDATE lead_demos SET html_path = ? WHERE id = ?')->exe
 $previewUrl = rtrim(MORETOWNS_PREVIEW_BASE_URL, '/') . '/preview/' . $demo['token'];
 $pngOk = sales_crm_chromium_screenshot($previewUrl, $dir . '/shot.png');
 
-// Print PDF: a second, shorter swap (header, hero, first two sections only).
-// Rendered via the SAME real HTTPS preview route as the screenshot above
-// (prospect_preview.php?print=1) — confirmed live that a local file:// page
-// produced broken CSS/layout, while this real route renders correctly. The
-// actual PDF capture uses sales_crm_screenshot_url_to_pdf() (screen-mode
-// screenshot embedded in a trivial wrapper PDF), NOT chromium's own
-// --print-to-pdf — see that function's own docblock for why: a real
-// prospect's print stylesheet made their colored header's white text turn
-// invisible under genuine print-media rendering.
-// Spec: "One sheet per demo page... with 'Preview for [Company]' at the bottom."
-$printHtmlWithFooter = $rendered['print_html']
-    . '<p style="text-align:center;color:#94a3b8;font-size:9px;margin:10px 0;">Preview for ' . htmlspecialchars($lead['business_name']) . '</p>';
-$swappedPrint = sales_crm_swap_homepage_content((string) $resp['raw'], $printHtmlWithFooter, $rendered['css'], rtrim($finalUrl, '/') . '/');
-$pdfOk = false;
-if ($swappedPrint['ok']) {
-    file_put_contents($dir . '/print.html', $swappedPrint['html']);
-    $pdfOk = sales_crm_screenshot_url_to_pdf($previewUrl . '?print=1', $dir . '/packet.pdf');
-}
+// packet.pdf: the SAME shot.png wrapped into a US-Letter PDF — not a second
+// screenshot, not chromium's own --print-to-pdf (confirmed live that real
+// print-mode rendering can make a prospect's own "save ink" print
+// stylesheet turn a colored header invisible — see sales_crm_print.php's
+// own docblock). Only built if the screenshot itself succeeded, by
+// definition, since it's the same file.
+$pdfOk = $pngOk && sales_crm_image_file_to_pdf($dir . '/shot.png', $dir . '/packet.pdf');
 
 if (!$pngOk && !$pdfOk) {
     sales_crm_demo_mark_failed($demoId, 'Screenshot and PDF both failed — chromium could not render the preview URL.');
