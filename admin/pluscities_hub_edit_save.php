@@ -111,6 +111,15 @@ if ($which === 'content') {
     $client['url_base_path'] = trim((string) ($_POST['url_base_path'] ?? 'service-area')) ?: 'service-area';
     $client['slug_pattern']  = trim((string) ($_POST['slug_pattern'] ?? ''));
     $client['prefix_service_pages'] = ($_POST['prefix_service_pages'] ?? '1') === '1';
+
+    // Must be one of this client's own real target cities, or blank — same
+    // stale-tab-submission guard as city_locations above, so a leftover form
+    // value from before a city was removed can't silently mark the wrong city
+    // as the core location.
+    $submittedCoreCityId = trim((string) ($_POST['core_city_id'] ?? ''));
+    $realTargetCityIds = array_column((array) ($client['target_cities'] ?? []), 'city_id');
+    $client['core_city_id'] = in_array($submittedCoreCityId, $realTargetCityIds, true) ? $submittedCoreCityId : '';
+    $client['core_slug_pattern'] = trim((string) ($_POST['core_slug_pattern'] ?? ''));
 }
 $client['hub_content'] = $hub;
 

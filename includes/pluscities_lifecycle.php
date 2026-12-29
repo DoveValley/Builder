@@ -413,6 +413,35 @@ function pluscities_title_case(string $s): string
  */
 function pluscities_resolve_slug(array $client, array $niche, string $city_id, string $service_key): string
 {
+    // A client with a real visited location picks one of its own target
+    // cities as `core_city_id` (manually, in admin/pluscities_hub_edit.php —
+    // never auto-detected). That one city's pages use `core_slug_pattern` and
+    // never nest under `url_base_path`, since the whole point is a plain
+    // "we're really here" URL, not a locational one. Every other client
+    // simply never has `core_city_id` set, so this branch is never taken and
+    // behavior is identical to before.
+    $isCoreCity = $city_id !== '' && $city_id === (string) ($client['core_city_id'] ?? '');
+    if ($isCoreCity) {
+        $pattern = trim((string) ($client['core_slug_pattern'] ?? '')) ?: '{primary_keyword}-{city}-{state}';
+        $split = pluscities_split_city_state($city_id);
+        $service = $service_key;
+        $primaryKeyword = $service_key;
+        foreach ($niche['services'] ?? [] as $svc) {
+            if (($svc['slug'] ?? '') === $service_key) {
+                $service = $svc['slug'];
+                $primaryKeyword = trim((string) ($svc['primary_keyword'] ?? '')) ?: $svc['slug'];
+                break;
+            }
+        }
+        $resolved = strtr($pattern, [
+            '{primary_keyword}' => $primaryKeyword,
+            '{city}'            => $split['city'],
+            '{state}'           => $split['state'],
+            '{service}'         => $service,
+        ]);
+        return '/' . pluscities_sanitize_slug($resolved) . '/';
+    }
+
     $pattern = trim((string) ($client['slug_pattern'] ?? '')) ?: '{primary_keyword}-{city}-{state}';
     $split = pluscities_split_city_state($city_id);
 

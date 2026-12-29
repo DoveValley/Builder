@@ -88,6 +88,9 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
     $liveUrl       = 'https://' . trim((string) ($client['domain'] ?? '')) . '/' . trim($urlBasePath, '/') . '/';
     $slugPattern   = (string) ($client['slug_pattern'] ?? '');
     $prefixServicePages = $client['prefix_service_pages'] ?? true;
+    $coreCityId    = (string) ($client['core_city_id'] ?? '');
+    $coreSlugPattern = (string) ($client['core_slug_pattern'] ?? '');
+    $targetCityIds = array_column((array) ($client['target_cities'] ?? []), 'city_id');
 
     $useLocations  = !empty($hub['use_locations']);
     $locationLabel = trim((string) ($hub['location_label'] ?? '')) !== '' ? (string) $hub['location_label'] : 'Location';
@@ -188,6 +191,30 @@ lpc_admin_open('pluscities_clients', 'Service Area Page');
                 exact URL — there's no automatic collision check against the rest of their site. Only applies
                 to pages built <strong>after</strong> you change this, same as the Slug Pattern above. The
                 Service Area hub page itself always keeps its own URL slug (above), regardless of this setting.
+            </p>
+        </div>
+        <div class="fg" style="min-width:260px;">
+            <label>Core city <span style="color:var(--pc-muted,#52607a);font-weight:400;">— optional</span></label>
+            <select name="core_city_id" style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
+                <option value="">&mdash; None (pure service-area client) &mdash;</option>
+                <?php foreach ($targetCityIds as $tcid): ?>
+                    <option value="<?= h($tcid) ?>" <?= $coreCityId === $tcid ? 'selected' : '' ?>><?= h(pluscities_city_label($tcid)) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
+                Set this only if the client has a real location customers visit, and that city is the one
+                it's in. Leave it on "None" for a service-area-only client — nothing else on this screen
+                behaves any differently either way.
+            </p>
+        </div>
+        <div class="fg" style="min-width:260px;">
+            <label>Core city slug pattern — new pages only</label>
+            <input type="text" name="core_slug_pattern" value="<?= h($coreSlugPattern) ?>" placeholder="{primary_keyword}-{city}-{state} (default, no prefix)" style="padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:.84rem;width:100%;">
+            <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
+                Only used for the one city picked above, and only if it's set. That page never gets nested
+                under <code>/<?= h($urlBasePath) ?>/</code>, regardless of the setting above — e.g.
+                <code>botox-hallandale-beach-fl</code> at the site root, not
+                <code>/<?= h($urlBasePath) ?>/botox-hallandale-beach-fl/</code>.
             </p>
         </div>
         <div class="fg" style="min-width:260px;">
