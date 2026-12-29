@@ -412,6 +412,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
         <label style="font-size:.84rem;" title="Everything except Live/Unpublished, plus live pages with stale research — the same set the 'Needs attention' row above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
         <label style="font-size:.84rem;" title="Not a problem — the page is live and valid, but newer research exists than what it was generated from"><input type="checkbox" class="pc-select-all-needs" data-needs-field="staleResearch" data-needs-match="1"> Newer research available</label>
+        <label style="font-size:.84rem;" title="Pages with at least one locked block (partial or full) — useful for reviewing or bulk-unlocking"><input type="checkbox" class="pc-select-all-needs" data-needs-field="locked" data-needs-match="1"> Locked</label>
         <details style="display:inline-block;" open>
             <summary style="display:inline;cursor:pointer;font-size:.84rem;color:var(--pc-muted,#52607a);">Select by one pipeline step</summary>
             <span style="display:inline-flex;gap:8px;margin-left:8px;">
@@ -568,7 +569,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         $pcNeedsUpdate = $pcStatus['category'] !== 'unpublished' && ($pcStatus['category'] !== 'live' || $d['researched'] === 'stale');
         ?>
         <tr>
-            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>" data-stale-research="<?= $d['researched'] === 'stale' ? '1' : '0' ?>"></td>
+            <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>" data-stale-research="<?= $d['researched'] === 'stale' ? '1' : '0' ?>" data-locked="<?= ($d['lock_state'] ?? 'none') !== 'none' ? '1' : '0' ?>"></td>
             <td>
                 <?php if ($d['lock_state'] === 'full'): ?>
                     <span class="pc-lock-dot full" title="Every block on this page is locked — Regenerate and batch rewrites skip it entirely"></span>
