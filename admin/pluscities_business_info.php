@@ -105,6 +105,14 @@ lpc_admin_open('pluscities_clients', 'Business Info');
     <div class="pc-form-row">
         <div class="fg"><label>Business Name</label>
             <input type="text" name="business_name" value="<?= h($client['identity']['business_name'] ?? '') ?>"></div>
+        <div class="fg"><label>Short Business Name <span style="color:var(--pc-muted,#52607a);font-weight:400;">— optional, page titles only</span></label>
+            <input type="text" name="short_business_name" value="<?= h($client['short_business_name'] ?? '') ?>" placeholder="Leave blank to use the full Business Name above">
+            <p style="color:var(--pc-muted,#52607a);font-size:.78rem;margin:4px 0 0;">
+                Only used in the &lt;title&gt; tag Google shows in search results — everywhere else
+                (page content, schema, legal mentions) still uses the real Business Name above. Set
+                this if the full name is long enough to get cut off in search results.
+            </p>
+        </div>
         <div class="fg"><label>Hub Address</label>
             <input type="text" name="hub_address" value="<?= h($hub['address'] ?? '') ?>"></div>
         <div class="fg"><label>Hub Phone</label>

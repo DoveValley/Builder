@@ -22,6 +22,7 @@ $clients = pluscities_client_ids_for_current_actor();
 $client  = $clients[$clientId];
 
 $client['identity']['business_name'] = trim((string) ($_POST['business_name'] ?? ''));
+$client['short_business_name'] = trim((string) ($_POST['short_business_name'] ?? ''));
 $client['identity']['hubs'][0] = [
     'address' => trim((string) ($_POST['hub_address'] ?? '')),
     'phone'   => pluscities_format_phone((string) ($_POST['hub_phone'] ?? '')),

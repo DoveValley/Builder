@@ -226,6 +226,13 @@ if ($action === 'page') {
     // Real "Frisco, TX" label — city_id is an internal slug, never shown to
     // anyone (spec Section 5's Title/H1/schema all need the real name).
     $cityLabel = pluscities_city_label($page['city_id']);
+    // Optional short name, title tag ONLY — added 2026-12-29 after a real
+    // long business name ("Complete Beauty Medical Spa and Salon") pushed a
+    // "{service} near {city}, {state} | {business}" title past Google's
+    // ~60-char safe display length. $businessName (the full, legally
+    // accurate name) is untouched everywhere else — schema, meta
+    // description, page body — only the title falls back to this when set.
+    $titleBusinessName = trim((string) ($client['short_business_name'] ?? '')) ?: $businessName;
 
     // Factored into pluscities_page_style_css() (includes/pluscities_writer.
     // php, 2026-11-23) so this endpoint and any admin-side preview render
@@ -260,7 +267,7 @@ if ($action === 'page') {
     $isNearbyCity = !empty($client['core_city_id']) && $page['city_id'] !== $client['core_city_id'];
     $seoTitle = trim((string) ($page['seo_title'] ?? '')) !== ''
         ? $page['seo_title']
-        : pluscities_default_seo_title($serviceLabel, $cityLabel, $businessName, $isNearbyCity);
+        : pluscities_default_seo_title($serviceLabel, $cityLabel, $titleBusinessName, $isNearbyCity);
     $seoDescription = trim((string) ($page['seo_description'] ?? '')) !== ''
         ? $page['seo_description']
         : pluscities_default_meta_description($serviceLabel, $cityLabel, $businessName, $isNearbyCity);
