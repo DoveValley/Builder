@@ -46,8 +46,10 @@ define('MORETOWNS_BRAND_NAME', 'MoreTowns');
 // editor UI, and these change rarely enough that editing this file directly
 // is the simplest honest match for what was actually asked.
 define('SALES_CRM_SENDER_NAME', 'Scott');
-define('SALES_CRM_SENDER_PHONE', '');
+define('SALES_CRM_SENDER_FULL_NAME', 'Scott Parr'); // the letter's signature line
+define('SALES_CRM_SENDER_PHONE', '214-663-3693');
 define('SALES_CRM_DAYS_TO_FIRST_CALL', 5); // spec: "Mark as mailed... sets the next step to First call 5 days out. The number of days is a setting."
+define('SALES_CRM_SCHEDULING_URL', 'https://calendly.com/moretowns'); // the letter's second QR code — books straight onto this calendar
 
 // Where Landing Page Clients' stale-plugin alert cron (tools/lpc_check_alerts.php)
 // sends its email — deliberately separate from CONTACT_EMAIL above (that's the

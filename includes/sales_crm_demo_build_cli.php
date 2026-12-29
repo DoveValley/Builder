@@ -81,6 +81,13 @@ if (!$swapped['ok']) {
     exit(1);
 }
 
+$townPageCheck = sales_crm_check_existing_town_page((string) $lead['domain'], (string) $resp['raw'], pluscities_city_label((string) $demo['city']));
+if ($townPageCheck !== 'clear') {
+    sales_crm_log_activity((int) $lead['id'], 'note', '', 'Letter check: ' . ($townPageCheck === 'exists'
+        ? 'this site already appears to have a page for ' . pluscities_city_label((string) $demo['city']) . ' — verify before mailing.'
+        : 'could not verify whether a page for ' . pluscities_city_label((string) $demo['city']) . ' already exists on this site — verify before mailing.'));
+}
+
 $dir = sales_crm_demo_storage_dir() . '/' . $demo['token'];
 if (!is_dir($dir) && !mkdir($dir, 0775, true)) {
     sales_crm_demo_mark_failed($demoId, 'Could not create storage directory.');
@@ -118,6 +125,7 @@ sales_crm_demo_mark_ready(
     $demoId,
     $dir . '/index.html',
     $pngOk ? $dir . '/shot.png' : '',
-    $pdfOk ? $dir . '/packet.pdf' : ''
+    $pdfOk ? $dir . '/packet.pdf' : '',
+    $townPageCheck
 );
 exit(0);

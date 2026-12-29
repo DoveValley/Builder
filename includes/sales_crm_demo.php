@@ -382,8 +382,81 @@ function sales_crm_demo_mark_failed(int $demoId, string $reason): void
     sales_crm_db()->prepare('UPDATE lead_demos SET status = "failed", error = ? WHERE id = ?')->execute([$reason, $demoId]);
 }
 
-function sales_crm_demo_mark_ready(int $demoId, string $htmlPath, string $pngPath, string $pdfPath): void
+function sales_crm_demo_mark_ready(int $demoId, string $htmlPath, string $pngPath, string $pdfPath, string $townPageCheck = ''): void
 {
-    sales_crm_db()->prepare('UPDATE lead_demos SET status = "ready", html_path = ?, png_path = ?, pdf_path = ?, error = "" WHERE id = ?')
-        ->execute([$htmlPath, $pngPath, $pdfPath, $demoId]);
+    sales_crm_db()->prepare('UPDATE lead_demos SET status = "ready", html_path = ?, png_path = ?, pdf_path = ?, error = "", town_page_check = ? WHERE id = ?')
+        ->execute([$htmlPath, $pngPath, $pdfPath, $townPageCheck, $demoId]);
+}
+
+/**
+ * Whether the prospect's own site already appears to have a page for this
+ * town — checked once per build so the letter's "your website doesn't have
+ * a page for [Town]" claim (includes/sales_crm_print.php's
+ * sales_crm_letter_html()) is never printed on a guess. Scott's explicit
+ * bar: BOTH the homepage's own nav/menu links AND the domain's sitemap.xml
+ * must come back clean to call it "clear" — a missing/unreachable sitemap
+ * is "can't tell," not "no sitemap, so assume no page," because a wrong
+ * claim on paper mail can't be recalled after it's sent.
+ *
+ * Nav check errs toward 'exists' on any match (text or href mentioning the
+ * town) rather than trying to be precise about what counts as "a page for
+ * this town" — a false 'exists' just means a human double-checks a letter
+ * before it's mailed; a false 'clear' means a false claim gets mailed.
+ *
+ * @return string 'clear' | 'exists' | 'unknown'
+ */
+function sales_crm_check_existing_town_page(string $domain, string $homepageHtml, string $townLabel): string
+{
+    $townLabel = trim($townLabel);
+    if ($townLabel === '') return 'unknown';
+
+    $mentionsTown = function (string $haystack) use ($townLabel): bool {
+        if ($haystack === '') return false;
+        if (stripos($haystack, $townLabel) !== false) return true;
+        return stripos(str_replace(['-', '_'], ' ', $haystack), $townLabel) !== false;
+    };
+
+    libxml_use_internal_errors(true);
+    $dom = new DOMDocument();
+    $navHasMatch = false;
+    if ($dom->loadHTML('<?xml encoding="utf-8" ?>' . $homepageHtml, LIBXML_NOWARNING | LIBXML_NOERROR)) {
+        foreach ($dom->getElementsByTagName('a') as $a) {
+            if ($mentionsTown(trim($a->textContent)) || $mentionsTown($a->getAttribute('href'))) { $navHasMatch = true; break; }
+        }
+    }
+    libxml_clear_errors();
+    if ($navHasMatch) return 'exists';
+
+    require_once __DIR__ . '/../admin/infra/lib/http.php';
+    require_once __DIR__ . '/sales_prospecting.php';
+    // follow_redirects: a plain /sitemap.xml routinely 301s to a plugin's real path
+    // (e.g. WordPress core's own /wp-sitemap.xml) — confirmed live against a real
+    // prospect site. Without this the redirect's empty body reads as "no sitemap."
+    $r = infra_http('GET', 'https://' . $domain . '/sitemap.xml', ['timeout' => 12, 'verify' => false, 'follow_redirects' => true]);
+    if ($r['error'] !== '' || $r['code'] < 200 || $r['code'] >= 300 || trim((string) $r['raw']) === '') {
+        return 'unknown'; // no sitemap, or unreachable — can't complete the check, not "assume clear"
+    }
+    $parsed = sales_parse_sitemap_xml($r['raw']);
+    if (!$parsed['ok']) return 'unknown';
+
+    if (!$parsed['is_index']) {
+        $xml = @simplexml_load_string($r['raw']);
+        $locs = $xml ? array_map('strval', $xml->xpath('//*[local-name()="loc"]') ?: []) : [];
+        foreach ($locs as $loc) if ($mentionsTown($loc)) return 'exists';
+        return 'clear';
+    }
+
+    // Sitemap index (the common WordPress shape) — same capped child-sitemap
+    // fetch sales_count_sitemap_urls() already uses, so this doesn't add a
+    // second, differently-bounded crawl pattern to the codebase.
+    foreach (array_slice($parsed['locs'], 0, 5) as $childLoc) {
+        $r2 = infra_http('GET', $childLoc, ['timeout' => 12, 'verify' => false, 'follow_redirects' => true]);
+        if ($r2['error'] !== '' || $r2['raw'] === '') continue;
+        $cp = sales_parse_sitemap_xml($r2['raw']);
+        if (!$cp['ok']) continue;
+        $xml2 = @simplexml_load_string($r2['raw']);
+        $locs2 = $xml2 ? array_map('strval', $xml2->xpath('//*[local-name()="loc"]') ?: []) : [];
+        foreach ($locs2 as $loc) if ($mentionsTown($loc)) return 'exists';
+    }
+    return 'clear';
 }

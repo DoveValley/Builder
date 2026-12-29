@@ -97,6 +97,15 @@ function sales_crm_db(): PDO
     $db->exec('CREATE INDEX IF NOT EXISTS idx_lead_demos_lead_id ON lead_demos(lead_id)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_lead_demos_token ON lead_demos(token)');
 
+    // 'clear' | 'exists' | 'unknown' — whether the prospect's own site already has a
+    // page for this demo's town, checked once at build time (sales_crm_check_existing_
+    // town_page() in includes/sales_crm_demo.php) so the letter's "your website
+    // doesn't have a page for [Town]" claim is never printed on a guess.
+    $demoCols = array_column($db->query('PRAGMA table_info(lead_demos)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('town_page_check', $demoCols, true)) {
+        $db->exec('ALTER TABLE lead_demos ADD COLUMN town_page_check TEXT DEFAULT ""');
+    }
+
     $ready = true;
     return $db;
 }
