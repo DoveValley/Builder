@@ -409,7 +409,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         <strong style="font-size:.82rem;">Select all:</strong>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-pages"> Pages</label>
         <label style="font-size:.84rem;"><input type="checkbox" class="pc-select-all-cities"> Cities</label>
-        <label style="font-size:.84rem;" title="Everything except Live and Unpublished — the same set the status breakdown above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
+        <label style="font-size:.84rem;" title="Everything except Live/Unpublished, plus live pages with stale research — the same set the 'Needs attention' row above counts"><input type="checkbox" class="pc-select-all-needs-update"> Pages that need update</label>
         <label style="font-size:.84rem;" title="Not a problem — the page is live and valid, but newer research exists than what it was generated from"><input type="checkbox" class="pc-select-all-needs" data-needs-field="staleResearch" data-needs-match="1"> Newer research available</label>
         <details style="display:inline-block;" open>
             <summary style="display:inline;cursor:pointer;font-size:.84rem;color:var(--pc-muted,#52607a);">Select by one pipeline step</summary>
@@ -544,7 +544,18 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             </td>
             <td colspan="6"></td>
         </tr>
-        <?php foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r); $pcNeedsUpdate = !in_array($pcStatus['category'], ['live', 'unpublished'], true); ?>
+        <?php
+        // A live page with ONLY stale research is still "live" by category,
+        // but 2026-12-29's amber-stale-research change (5d26c2de) folded it
+        // into the per-column "Needs attention" counter above — this
+        // checkbox's own definition had been left out of that change, so on
+        // a client where every page is already live (just with stale
+        // research), it silently matched zero rows and looked broken. Now
+        // matches what the counter and the row's own amber dot both already
+        // call out.
+        foreach ($cityRows as $r): $p = $r['page']; $d = $r['dots']; $i++; $pcStatus = pluscities_page_status($r);
+        $pcNeedsUpdate = $pcStatus['category'] !== 'unpublished' && ($pcStatus['category'] !== 'live' || $d['researched'] === 'stale');
+        ?>
         <tr>
             <td><input type="checkbox" name="page_ids[]" form="pc-pages-form-<?= h($cid) ?>" value="<?= h($p['page_id']) ?>" class="pc-row-check" data-validated="<?= $d['validated'] ? '1' : '0' ?>" data-approved="<?= $d['approved'] ? '1' : '0' ?>" data-published="<?= $d['published'] ? '1' : '0' ?>" data-needs-update="<?= $pcNeedsUpdate ? '1' : '0' ?>" data-stale-research="<?= $d['researched'] === 'stale' ? '1' : '0' ?>"></td>
             <td>
@@ -785,9 +796,9 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             refreshMode();
         });
         // Checks exactly the rows flagged data-needs-update="1" (everything
-        // except Live/Unpublished — same definition the status breakdown
-        // line above uses) and clears every other page row, same all-or-
-        // nothing behavior as the plain "Pages" select-all.
+        // except Live/Unpublished, plus live-but-stale-research — see the
+        // $pcNeedsUpdate comment above) and clears every other page row,
+        // same all-or-nothing behavior as the plain "Pages" select-all.
         selectAllNeedsUpdate.addEventListener('change', function () {
             rowBoxes.forEach(function (b) {
                 b.checked = selectAllNeedsUpdate.checked && b.dataset.needsUpdate === '1';

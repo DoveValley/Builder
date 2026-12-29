@@ -509,9 +509,9 @@ function pluscities_research_niche_topic(string $niche_id, string $topic, bool $
 
     $lastMsg = 'No candidate source actually supported a clear claim.';
     foreach ($candidates as $candidate) {
-        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
-        if ($resolvedUrl === null) continue;
-        $res = pluscities_research_run('niche', $niche_id, $topic, $resolvedUrl, $entry['claim_hint']);
+        $resolved = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolved['url'] === null) { $lastMsg = $resolved['reason'] ?? $lastMsg; continue; }
+        $res = pluscities_research_run('niche', $niche_id, $topic, $resolved['url'], $entry['claim_hint']);
         if ($res['ok']) {
             foreach ($existing as $old) pluscities_fact_card_deactivate($old['id'], 'superseded');
             return $res;
@@ -580,9 +580,9 @@ function pluscities_research_city_topic(string $city_id, string $topic, bool $fo
 
     $lastMsg = 'No candidate source actually supported a clear claim.';
     foreach ($candidates as $candidate) {
-        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
-        if ($resolvedUrl === null) continue;
-        $res = pluscities_research_run('city', $city_id, $topic, $resolvedUrl, $placeCheckedHint, $deferWrite);
+        $resolved = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolved['url'] === null) { $lastMsg = $resolved['reason'] ?? $lastMsg; continue; }
+        $res = pluscities_research_run('city', $city_id, $topic, $resolved['url'], $placeCheckedHint, $deferWrite);
         if ($res['ok']) {
             if ($deferWrite) {
                 $res['deactivate_ids'] = array_column($existing, 'id');
@@ -641,10 +641,10 @@ function pluscities_research_city_landmarks(string $city_id, bool $force = false
 
     $lastMsg = 'No candidate source actually supported a real list.';
     foreach ($candidates as $candidate) {
-        $resolvedUrl = infra_serp_resolve_redirect($candidate['url']);
-        if ($resolvedUrl === null) continue;
+        $resolved = infra_serp_resolve_redirect($candidate['url']);
+        if ($resolved['url'] === null) { $lastMsg = $resolved['reason'] ?? $lastMsg; continue; }
 
-        $page = pluscities_fetch_page_text($resolvedUrl);
+        $page = pluscities_fetch_page_text($resolved['url']);
         if (!$page['ok']) { $lastMsg = $page['msg']; continue; }
 
         $prompt = "Extract real named neighborhoods/districts AND real notable landmarks (parks, downtown "
@@ -670,7 +670,7 @@ function pluscities_research_city_landmarks(string $city_id, bool $force = false
         if (!$neighborhoods && !$landmarks) { $lastMsg = 'The source page named nothing usable.'; continue; }
 
         $values = ['neighborhoods' => $neighborhoods, 'landmarks' => $landmarks,
-            'source_url' => $resolvedUrl, 'source_title' => $page['title']];
+            'source_url' => $resolved['url'], 'source_title' => $page['title']];
         pluscities_db()->prepare('INSERT INTO datasets (city_id, provider, fetched_at, values_json) VALUES (?, ?, ?, ?)
             ON CONFLICT(city_id, provider) DO UPDATE SET fetched_at = excluded.fetched_at, values_json = excluded.values_json')
            ->execute([$city_id, 'landmarks', gmdate('c'), json_encode($values)]);

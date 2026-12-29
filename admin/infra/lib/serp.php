@@ -279,6 +279,18 @@ const PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS = [
     'thisoldhouse.com', 'angi.com', 'homeadvisor.com', 'bobvila.com', 'familyhandyman.com',
 ];
 
+// Reputable legal-reference publishers — added 2026-12-29 after lawyer's
+// immigration_process_basics found real uscis.gov/travel.state.gov sources
+// that this server simply can't fetch (confirmed live: both return a flat
+// 403 on their own homepage, not just one page — a network-level block on
+// their end, not a code bug). A direct government source is still preferred
+// when it's reachable — this is a fallback, not a replacement — but every
+// lawyer "basics" topic needs SOME source that actually works, same
+// reasoning as the consumer-publisher list above.
+const PLUSCITIES_REPUTABLE_LEGAL_PUBLISHERS = [
+    'law.cornell.edu', 'justia.com', 'nolo.com',
+];
+
 // Official federal domains that aren't under .gov for historical/structural reasons (USPS is an
 // independent federal establishment, not a cabinet agency, and has used usps.com as its real public
 // domain since before .gov conventions existed) — added 2026-12-27 researching commercial-printing's
@@ -302,6 +314,9 @@ function infra_serp_official_domain_score(string $domain, string $cityNameHint =
     foreach (PLUSCITIES_REPUTABLE_CONSUMER_PUBLISHERS as $pub) {
         if ($d === $pub || str_ends_with($d, '.' . $pub)) return 2;
     }
+    foreach (PLUSCITIES_REPUTABLE_LEGAL_PUBLISHERS as $pub) {
+        if ($d === $pub || str_ends_with($d, '.' . $pub)) return 2;
+    }
     return 0;
 }
 
@@ -313,8 +328,20 @@ function infra_serp_official_domain_score(string $domain, string $cityNameHint =
  * run() already uses for real city/county redirects, just as a short loop
  * instead of a single `if` since Google's wrapper itself adds a hop on top
  * of whatever the destination site's own redirect chain needs.
+ *
+ * Returns 'reason' alongside a null 'url' — added 2026-12-29. Before this,
+ * every caller's loop did `if ($resolvedUrl === null) continue;` with no
+ * record of why, so a site that actively BLOCKS this server (confirmed live:
+ * uscis.gov/travel.state.gov both return a flat 403, even on their own
+ * homepage) looked byte-for-byte identical to "page just didn't support a
+ * claim" in the final error message — cost a real multi-step investigation
+ * to even learn that distinction once, see this session's immigration_
+ * process_basics research notes. Now the caller can tell the two apart
+ * without reinventing this per call site.
+ *
+ * @return array{url: ?string, reason: ?string} reason is set only when url is null
  */
-function infra_serp_resolve_redirect(string $url, int $maxHops = 4): ?string
+function infra_serp_resolve_redirect(string $url, int $maxHops = 4): array
 {
     $current = $url;
     $uaHeader = ['User-Agent: Mozilla/5.0 (compatible; PlusCitiesResearchBot/1.0)'];
@@ -334,9 +361,10 @@ function infra_serp_resolve_redirect(string $url, int $maxHops = 4): ?string
         // source). Treat this the same as a failed resolve.
         if ($r['code'] === 200 && preg_match('~^https?://([^/]+)~i', $current, $m)
             && preg_match('~(^|\.)google\.[a-z.]+$~i', $m[1])) {
-            return null;
+            return ['url' => null, 'reason' => 'Google\'s redirect never left google.com — the real destination never resolved.'];
         }
-        return $r['code'] === 200 ? $current : null;
+        if ($r['code'] === 200) return ['url' => $current, 'reason' => null];
+        return ['url' => null, 'reason' => 'Source blocked the request (HTTP ' . $r['code'] . ') — this is the site itself refusing access, not a search or extraction failure.'];
     }
-    return null; // exhausted hops without landing on a real page
+    return ['url' => null, 'reason' => 'Redirect chain never landed on a real page after ' . $maxHops . ' hops.'];
 }
