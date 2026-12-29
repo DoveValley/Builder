@@ -101,25 +101,24 @@ sales_crm_db()->prepare('UPDATE lead_demos SET html_path = ? WHERE id = ?')->exe
 $previewUrl = rtrim(MORETOWNS_PREVIEW_BASE_URL, '/') . '/preview/' . $demo['token'];
 $pngOk = sales_crm_chromium_screenshot($previewUrl, $dir . '/shot.png');
 
-// Print PDF: a second, shorter swap (header, hero, first two sections only),
-// rendered straight from a local file:// page, not the public preview URL —
-// it needs none of the public routing, and this avoids a redundant HTTP round
-// trip through this box's own DNS/vhost for something only this process reads.
+// Print PDF: a second, shorter swap (header, hero, first two sections only).
+// Rendered via the SAME real HTTPS preview route as the screenshot above
+// (prospect_preview.php?print=1) — confirmed live that a local file:// page
+// produced broken CSS/layout, while this real route renders correctly. The
+// actual PDF capture uses sales_crm_screenshot_url_to_pdf() (screen-mode
+// screenshot embedded in a trivial wrapper PDF), NOT chromium's own
+// --print-to-pdf — see that function's own docblock for why: a real
+// prospect's print stylesheet made their colored header's white text turn
+// invisible under genuine print-media rendering.
 // Spec: "One sheet per demo page... with 'Preview for [Company]' at the bottom."
-// A compacting stylesheet on TOP of the client's own real CSS — print-only,
-// never applied to the public preview page — since the real header/nav plus
-// a full hero plus two body sections, at the prospect's own normal web font
-// sizing, ran well past one physical page even after the section-count crop
-// (confirmed live: 4 pages). Shrinking type/spacing specifically for print
-// is the other half of "one sheet," not just picking fewer sections.
-$printCompactCss = '<style>@media print { body { font-size: 65% !important; line-height: 1.3 !important; }
-    .pluscities-page img { max-height: 220px !important; width: auto !important; }
-    .pluscities-page { padding: 0 !important; margin: 0 !important; } }</style>';
 $printHtmlWithFooter = $rendered['print_html']
-    . '<p style="text-align:center;color:#94a3b8;font-size:9px;margin:10px 0;">Preview for ' . htmlspecialchars($lead['business_name']) . '</p>'
-    . $printCompactCss;
+    . '<p style="text-align:center;color:#94a3b8;font-size:9px;margin:10px 0;">Preview for ' . htmlspecialchars($lead['business_name']) . '</p>';
 $swappedPrint = sales_crm_swap_homepage_content((string) $resp['raw'], $printHtmlWithFooter, $rendered['css'], rtrim($finalUrl, '/') . '/');
-$pdfOk = $swappedPrint['ok'] && sales_crm_pdf_from_html($swappedPrint['html'], $dir . '/packet.pdf');
+$pdfOk = false;
+if ($swappedPrint['ok']) {
+    file_put_contents($dir . '/print.html', $swappedPrint['html']);
+    $pdfOk = sales_crm_screenshot_url_to_pdf($previewUrl . '?print=1', $dir . '/packet.pdf');
+}
 
 if (!$pngOk && !$pdfOk) {
     sales_crm_demo_mark_failed($demoId, 'Screenshot and PDF both failed — chromium could not render the preview URL.');

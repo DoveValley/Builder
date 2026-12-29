@@ -15,6 +15,81 @@
  * these two.
  */
 
+/**
+ * Renders a URL to PDF via a full-size SCREEN-mode screenshot embedded in a
+ * trivial local wrapper page, instead of chromium's own --print-to-pdf
+ * (which emulates @media print). Confirmed live against a real prospect's
+ * homepage: their own theme's print stylesheet ("save ink" resets like
+ * `@media print{*{background:transparent!important;color:#000!important}}`
+ * — a common pattern, not a bug on their end) made a colored header's white
+ * text turn invisible white-on-transparent under real print rendering,
+ * while the exact same page in normal screen mode (this function, and the
+ * PNG screenshot alongside it) renders correctly. We don't know a given
+ * prospect's real brand colors to override their print CSS individually,
+ * so sidestepping print-media emulation entirely is the reliable fix —
+ * works for ANY site's print stylesheet, not just this one.
+ */
+function sales_crm_screenshot_url_to_pdf(string $url, string $outPdfPath, int $width = 1280, int $height = 3500): bool
+{
+    $scratch = sales_crm_chromium_scratch_dir();
+    $shotPath = $scratch . '/shot_for_pdf.png';
+    $ok = sales_crm_chromium_screenshot($url, $shotPath, $width, $height);
+    if (!$ok) { sales_crm_rrmdir($scratch); return false; }
+
+    // $height is a generous fixed guess (real content is usually shorter) —
+    // trimmed to where the content actually ends so the PDF doesn't waste a
+    // near-blank trailing page. Scans from the bottom for the first row
+    // that isn't solid near-white, same idea a manual "crop to content"
+    // would use, just automated.
+    $trimmedPath = sales_crm_trim_screenshot_whitespace($shotPath);
+    $imgBytes = (string) file_get_contents($trimmedPath ?: $shotPath);
+    sales_crm_rrmdir($scratch); // the screenshot's own scratch dir — the wrapper below gets a fresh one via sales_crm_pdf_from_html()
+
+    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
+        . '@page { size: letter; margin: 0; } body { margin: 0; } img { width: 8.5in; display: block; }'
+        . '</style></head><body><img src="shot.png"></body></html>';
+    return sales_crm_pdf_from_html($html, $outPdfPath, ['shot.png' => $imgBytes]);
+}
+
+/**
+ * Crops a PNG screenshot down to where the real content ends (bottom
+ * whitespace removed), returning a new path alongside the original, or null
+ * on any failure (caller falls back to the untrimmed image — a wasted blank
+ * page is a cosmetic issue, not worth failing the whole build over).
+ * Samples every 8th pixel per row rather than every pixel — this only needs
+ * a "basically white" signal, not pixel-perfect precision.
+ */
+function sales_crm_trim_screenshot_whitespace(string $pngPath): ?string
+{
+    if (!function_exists('imagecreatefrompng')) return null;
+    $im = @imagecreatefrompng($pngPath);
+    if (!$im) return null;
+    $w = imagesx($im); $h = imagesy($im);
+
+    $isRowWhite = function (int $y) use ($im, $w): bool {
+        for ($x = 0; $x < $w; $x += 8) {
+            $rgb = imagecolorat($im, $x, $y);
+            $r = ($rgb >> 16) & 0xFF; $g = ($rgb >> 8) & 0xFF; $b = $rgb & 0xFF;
+            if ($r < 250 || $g < 250 || $b < 250) return false;
+        }
+        return true;
+    };
+
+    $lastContentRow = 0;
+    for ($y = $h - 1; $y >= 0; $y--) {
+        if (!$isRowWhite($y)) { $lastContentRow = $y; break; }
+    }
+    $newHeight = min($h, $lastContentRow + 40); // small bottom margin, not a hard crop right at the last pixel
+    if ($newHeight >= $h - 5) { imagedestroy($im); return null; } // nothing worth trimming
+
+    $cropped = imagecreatetruecolor($w, $newHeight);
+    imagecopy($cropped, $im, 0, 0, 0, 0, $w, $newHeight);
+    $outPath = dirname($pngPath) . '/trimmed.png';
+    $ok = imagepng($cropped, $outPath);
+    imagedestroy($im); imagedestroy($cropped);
+    return $ok ? $outPath : null;
+}
+
 function sales_crm_generate_qr(string $data, string $outPngPath): bool
 {
     $cmd = sprintf('qrencode -o %s -s 8 -m 2 %s 2>&1', escapeshellarg($outPngPath), escapeshellarg($data));

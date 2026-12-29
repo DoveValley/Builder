@@ -33,7 +33,20 @@ if (!$demo || $demo['html_path'] === '') {
 if ($demo['expires_at'] !== '' && $demo['expires_at'] < gmdate('Y-m-d H:i:s')) {
     http_response_code(410); header('Content-Type: text/plain'); echo 'This preview has expired.'; exit;
 }
-if (!is_file($demo['html_path'])) {
+// ?print=1 serves the shorter, print-packet variant (header+hero+first two
+// sections, see includes/sales_crm_demo_build_cli.php) from the SAME token
+// dir — a sibling file, not a separate demo/token. Added after confirming
+// live that rendering that variant from a local file:// page (the original
+// approach) produced completely broken CSS/layout, while this exact real
+// HTTPS route already renders the full page perfectly — routing the print
+// PDF through here too, instead of a local file, is what actually works.
+$htmlPath = $demo['html_path'];
+if (!empty($_GET['print'])) {
+    $printPath = dirname($htmlPath) . '/print.html';
+    if (is_file($printPath)) $htmlPath = $printPath;
+}
+
+if (!is_file($htmlPath)) {
     http_response_code(404); header('Content-Type: text/plain'); echo 'This preview is not available.'; exit;
 }
 
@@ -52,4 +65,4 @@ if (!$isAdmin && !$isBotOrChromiumScreenshot) {
 }
 
 header('Content-Type: text/html; charset=utf-8');
-readfile($demo['html_path']);
+readfile($htmlPath);
