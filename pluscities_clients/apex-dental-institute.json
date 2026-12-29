@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "dental-practice",
     "domain": "apexdentalinstitute.com",
-    "site_rev": 115,
+    "site_rev": 131,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-29T04:46:56+00:00",
+    "last_seen_at": "2026-12-29T05:47:55+00:00",
     "class_prefix": "lpc-apexdentalinstitute",
     "radius_minutes": 30,
     "identity": {
@@ -143,53 +143,68 @@
         "dental-implants",
         "all-on-4-dental-implants",
         "implant-supported-dentures",
-        "emergency-dental"
+        "emergency-dental",
+        "root-canal",
+        "wisdom-teeth-removal",
+        "tooth-extraction",
+        "bone-grafting",
+        "gum-disease-treatment"
     ],
     "target_cities": [
         {
             "city_id": "durham-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 32,
+            "confirmed_by_client": true
         },
         {
             "city_id": "cary-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 18,
+            "confirmed_by_client": true
         },
         {
             "city_id": "apex-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 22,
+            "confirmed_by_client": true
         },
         {
             "city_id": "chapel-hill-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 39,
+            "confirmed_by_client": true
         },
         {
             "city_id": "wake-forest-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 30,
+            "confirmed_by_client": true
         },
         {
             "city_id": "garner-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 11,
+            "confirmed_by_client": true
         },
         {
             "city_id": "holly-springs-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 26,
+            "confirmed_by_client": true
         },
         {
             "city_id": "morrisville-nc",
-            "drive_minutes": 20,
-            "confirmed_by_client": false
+            "drive_minutes": 21,
+            "confirmed_by_client": true
         },
         {
             "city_id": "raleigh-nc",
             "drive_minutes": 20,
             "confirmed_by_client": false
+        },
+        {
+            "city_id": "wendell-nc",
+            "drive_minutes": 23,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "rolesville-nc",
+            "drive_minutes": 29,
+            "confirmed_by_client": true
         }
     ],
     "url_base_path": "near",
