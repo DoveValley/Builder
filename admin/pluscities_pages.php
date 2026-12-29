@@ -336,6 +336,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     <input type="hidden" name="service" value="<?= h($filterService) ?>">
     <div class="pc-bulk-bar">
         <strong style="font-size:.82rem;">Pages:</strong>
+        <span class="pc-pages-selected-count" style="font-size:.8rem;color:var(--pc-muted,#52607a);"><span class="pc-pages-selected-n">0</span> selected</span>
         <button type="submit" name="action" value="validate" class="btn-sm-outline pc-pages-action-btn">Validate selected</button>
         <button type="submit" name="action" value="approve" class="btn-sm-outline pc-pages-action-btn">Approve selected</button>
         <button type="submit" name="action" value="publish" class="btn-open pc-pages-action-btn">Publish selected</button>
@@ -439,6 +440,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     // "your turn" items rather than keeping it visually separate as FYI-only.
     $pcColProblems = ['uptodate' => 0, 'written' => 0, 'validated' => 0, 'approved' => 0, 'published' => 0];
     $pcInvalidCities = 0;
+    $pcLockedCount = 0;
     foreach ($entry['rows_by_city'] as $cityId => $cityRows) {
         $cityCheck = pluscities_check_service_radius(['city_id' => $cityId], $cityRows[0]['client']);
         if ($cityCheck['result'] !== 'pass') $pcInvalidCities++;
@@ -449,11 +451,20 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             if (!$d['validated']) $pcColProblems['validated']++;
             if (!$d['approved'] && $d['pending_change']) $pcColProblems['approved']++;
             if (!$d['published'] && $d['pending_change']) $pcColProblems['published']++;
+            if (($d['lock_state'] ?? 'none') !== 'none') $pcLockedCount++;
         }
     }
     $pcColCell = function ($n) {
         return $n ? '<span style="color:#991b1b;font-weight:700;">' . (int) $n . '</span>' : '<span style="color:#15803d;" title="Nothing in this column needs attention">&#10003;</span>';
     };
+    // Locked isn't a problem the way the other columns' counts are — a
+    // locked page is a deliberate choice, not something wrong — so this
+    // reuses the same "one number per column" shape but in neutral gray,
+    // never red, and a plain dash (not a green checkmark) when zero, since
+    // "zero locked" isn't an achievement to celebrate either.
+    $pcLockedCell = $pcLockedCount
+        ? '<span style="color:#52607a;font-weight:700;" title="' . (int) $pcLockedCount . ' page(s) have at least one locked block">' . (int) $pcLockedCount . '</span>'
+        : '<span style="color:var(--pc-muted,#52607a);" title="Nothing locked in this table">&mdash;</span>';
     ?>
     <table class="pc-pages-table">
     <thead><tr>
@@ -464,7 +475,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
     </tr>
     <tr class="pc-col-summary-row" title="One number per column — how many pages in this table need real attention there. A checkmark means that column is entirely clear.">
         <td></td>
-        <td></td>
+        <td style="text-align:center;"><?= $pcLockedCell ?></td>
         <td class="pc-td-left" style="font-size:.72rem;color:var(--pc-muted,#52607a);">
             Needs attention:
             <br>Cities: <?= $pcColCell($pcInvalidCities) ?>
@@ -750,6 +761,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
         var citiesActionEls = details.querySelectorAll('.pc-cities-action-btn');
         var countEl   = details.querySelector('.pc-research-count');
         var submitBtn = details.querySelector('.pc-research-submit-btn');
+        var pagesSelectedN = details.querySelector('.pc-pages-selected-n');
         var pagesDisabledHint  = details.querySelector('.pc-pages-disabled-hint');
         var citiesDisabledHint = details.querySelector('.pc-cities-disabled-hint');
 
@@ -783,6 +795,7 @@ foreach (array_keys(PLUSCITIES_TOPIC_EXPIRY_MONTHS) as $pcTopicKey) {
             citiesActionEls.forEach(function (el) { el.disabled = (mode === 'pages'); });
             pagesDisabledHint.style.display  = (mode === 'cities') ? '' : 'none';
             citiesDisabledHint.style.display = (mode === 'pages')  ? '' : 'none';
+            pagesSelectedN.textContent = Array.prototype.filter.call(rowBoxes, function (b) { return b.checked; }).length;
             refreshResearchCount();
         }
         rowBoxes.forEach(function (b) { b.addEventListener('change', refreshMode); });
