@@ -3,10 +3,10 @@
     "agency_id": "scotts-agency",
     "niche_id": "med-spa",
     "domain": "completebeautymedspa.com",
-    "site_rev": 260,
+    "site_rev": 547,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-29T02:54:12+00:00",
+    "last_seen_at": "2026-12-29T03:57:42+00:00",
     "class_prefix": "lpc-completebeautymedicalspaandsalon",
     "radius_minutes": 30,
     "identity": {
@@ -167,7 +167,8 @@
         "microneedling",
         "hydrafacial",
         "iv-therapy",
-        "medical-weight-loss"
+        "medical-weight-loss",
+        "med-spa"
     ],
     "target_cities": [
         {
@@ -176,49 +177,74 @@
             "confirmed_by_client": false
         },
         {
-            "city_id": "portland-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "vancouver-wa",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "medford-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "bend-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "eugene-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
             "city_id": "albany-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "grants-pass-or",
-            "drive_minutes": 15,
-            "confirmed_by_client": false
-        },
-        {
-            "city_id": "gresham-or",
-            "drive_minutes": 15,
+            "drive_minutes": 33,
             "confirmed_by_client": false
         },
         {
             "city_id": "corvallis-or",
-            "drive_minutes": 15,
+            "drive_minutes": 44,
             "confirmed_by_client": false
+        },
+        {
+            "city_id": "keizer-or",
+            "drive_minutes": 9,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "independence-or",
+            "drive_minutes": 17,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "silverton-or",
+            "drive_minutes": 21,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "dallas-or",
+            "drive_minutes": 20,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "stayton-or",
+            "drive_minutes": 23,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "woodburn-or",
+            "drive_minutes": 25,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "turner-or",
+            "drive_minutes": 16,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "monmouth-or",
+            "drive_minutes": 20,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "aumsville-or",
+            "drive_minutes": 16,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "jefferson-or",
+            "drive_minutes": 25,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "mount-angel-or",
+            "drive_minutes": 28,
+            "confirmed_by_client": true
+        },
+        {
+            "city_id": "hubbard-or",
+            "drive_minutes": 28,
+            "confirmed_by_client": true
         }
     ],
     "url_base_path": "near",
