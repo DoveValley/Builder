@@ -49,14 +49,21 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath, string
     if (!$pages) return false;
 
     $extraFiles = [];
-    // The overview lives alone on page 1 — the sample screenshot starts fresh
-    // on page 2 (Scott's explicit call: he was "about halfway down the page"
-    // under the old layout where the image shared page 1 with the intro;
-    // separating them means the sample now always starts at the top of its
-    // own page, not partway down whatever's left after the intro's real
-    // rendered height).
+    // The overview + FAQ live together alone on page 1 — the sample screenshot
+    // starts fresh on page 2 (Scott's explicit call: he was "about halfway down
+    // the page" under the old layout where the image shared page 1 with the
+    // intro; separating them means the sample now always starts at the top of
+    // its own page, not partway down whatever's left after the intro's real
+    // rendered height). The FAQ (sales_crm_letter_faq_html(), same copy as
+    // moretowns.com's own "How it works / Results / Pricing" FAQ) was added
+    // below the overview on this same page rather than as a whole extra page,
+    // to answer "why trust this" objections before the prospect even reaches
+    // the letter's own "owe me nothing" close — without growing the packet's
+    // total page count.
     $pagesHtml = '<div class="scrm-shot-page" style="page-break-after:always">'
-        . sales_crm_shot_caption_html($h1, $nearbyTowns, $serviceLabels) . '</div>';
+        . sales_crm_shot_caption_html($h1, $nearbyTowns, $serviceLabels)
+        . '<div class="scrm-shot-faq">' . sales_crm_letter_faq_html() . '</div>'
+        . '</div>';
     foreach ($pages as $i => $imgBytes) {
         $fname = "shot-page-$i.png";
         $extraFiles[$fname] = $imgBytes;
@@ -71,6 +78,8 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath, string
         . '@page { size: letter; margin: 0; } body { margin: 0; }'
         . '.scrm-shot-page { width: 8.5in; box-sizing: border-box; padding: 0.3in 0.25in; }'
         . SALES_CRM_SHOT_CAPTION_CSS
+        . SALES_CRM_FAQ_CSS
+        . '.scrm-shot-faq { margin-top: 0.22in; padding-top: 0.14in; border-top: 1pt solid #ccc; }'
         . '.scrm-shot-frame { border: 2px solid #000; box-sizing: border-box; }'
         . '.scrm-shot-frame-first { margin-top: ' . SALES_CRM_SHOT_FIRST_PAGE_GAP_IN . 'in; }'
         . '.scrm-shot-frame img { width: 100%; display: block; }'
@@ -270,28 +279,40 @@ const SALES_CRM_LETTER_CSS = '
     .letter-page{width:8.5in;height:11in;padding:.4in .7in .3in;position:relative}
     .top{display:flex;justify-content:space-between;align-items:flex-start}
     .logo svg{width:4.487in;height:auto;display:block;margin-left:-.03in}
-    .tag{margin-left:-.03in;font-size:24.8pt;white-space:nowrap;font-weight:800;letter-spacing:-.3pt;line-height:1.1;margin-top:10pt}em{font-style:normal;color:#d7262b}
+    .tag{margin-left:-.03in;font-size:17pt;font-weight:800;letter-spacing:-.2pt;line-height:1.15;margin-top:8pt}em{font-style:normal;color:#d7262b}
     .qr{text-align:center;font-size:10pt;font-weight:700;line-height:1.3}.qr img{width:1.02in;display:block;margin:0 auto 3pt}
     .body{margin-top:9pt}.body p{margin-bottom:7pt}
     .ask{font-size:20pt;font-weight:800;line-height:1.2;margin:9pt 0 3pt}
     h2{font-size:15pt;margin:9pt 0 7pt}
     .s{display:flex;gap:.17in;align-items:center;margin-bottom:4pt}.s b{font-size:12.5pt;display:block}
     .n{flex:none;width:.44in;height:.44in;border-radius:50%;background:#14264f;color:#fff;font-size:20pt;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
-    .cost{border-top:1.5pt solid;border-bottom:1.5pt solid;padding:6pt 0;margin:9pt 0 8pt}
+    .offer{margin:9pt 0 8pt;background:#e9edf7;border-top:3pt solid #d7262b;padding:7pt 10pt 8pt}
+    .offer h2{margin:0;font-size:15.5pt;line-height:1.2;font-weight:800;letter-spacing:-.2pt}
+    .offer h2 em{font-style:normal;color:#d7262b}
+    .offer p{margin-top:4pt;font-size:10.5pt}
     .say{text-align:center;margin:8pt 0 9pt}.say i{display:block}.say b{display:block;font-size:11pt;line-height:1.3;margin-top:1pt}.say i{font:italic 17pt/1.2 "Liberation Serif",Georgia,serif}
     .cta{background:#14264f;color:#fff;padding:7pt 16pt 7pt 8pt;display:flex;align-items:center;gap:.2in}
     .cta img{width:1.15in;display:block}.cta .m{flex:1}.cta .big{font-size:19pt;font-weight:800;line-height:1.15;margin-bottom:3pt}
     .cta .r{text-align:right}.cta .ph{font-size:18pt;font-weight:800;white-space:nowrap}
     .call{margin-top:8pt}.sign{margin-top:.4in;font-weight:700}.ti{font-weight:400;line-height:1.25}.ps{margin-top:6pt}
     .sign{position:relative}.ref{position:absolute;right:0;bottom:2pt;font:9pt "Liberation Mono",monospace;color:#667}
-    .faq-eyebrow{font-size:10.5pt;font-weight:800;letter-spacing:.5pt;text-transform:uppercase;color:#d7262b;margin-bottom:4pt}
-    .faq-title{font-size:23pt;font-weight:800;margin-bottom:16pt}
-    .faq-cols{display:flex;gap:.3in}
+';
+
+/**
+ * Shared with the overview/caption page (sales_crm_image_file_to_pdf()) —
+ * both the letter and the sample-PDF pipeline render this same FAQ block,
+ * on different pages depending on which packet layout is in use, so the
+ * CSS lives standalone rather than nested in one or the other's constant.
+ */
+const SALES_CRM_FAQ_CSS = '
+    .faq-eyebrow{font-size:9pt;font-weight:800;letter-spacing:.5pt;text-transform:uppercase;color:#d7262b;margin-bottom:3pt}
+    .faq-title{font-size:16pt;font-weight:800;margin-bottom:8pt}
+    .faq-cols{display:flex;gap:.25in}
     .faq-col{flex:1}
-    .faq-cat{font-size:10pt;font-weight:800;letter-spacing:.3pt;text-transform:uppercase;color:#14264f;text-decoration:underline;margin:12pt 0 7pt}
+    .faq-cat{font-size:8.5pt;font-weight:800;letter-spacing:.3pt;text-transform:uppercase;color:#14264f;text-decoration:underline;margin:8pt 0 4pt}
     .faq-cat:first-child{margin-top:0}
-    .faq-q{font-size:11pt;font-weight:700;margin-bottom:2pt}
-    .faq-a{font-size:9.3pt;line-height:1.35;margin-bottom:9pt;color:#333}
+    .faq-q{font-size:9pt;font-weight:700;margin-bottom:1pt}
+    .faq-a{font-size:8pt;line-height:1.3;margin-bottom:6pt;color:#333}
 ';
 
 /**
@@ -367,19 +388,6 @@ function sales_crm_call_date(): string
     return gmdate('l, F j', $ts);
 }
 
-/** "$300 a month. No setup fee for the first five companies." built from the Parameters-tab trade settings — admin/sales_parameters.php is the only place Scott edits these numbers. */
-function sales_crm_price_line(string $salesNiche): string
-{
-    $settings = sales_crm_settings_get();
-    $trade = $settings['trades'][$salesNiche] ?? null;
-    if (!$trade) return '';
-    $line = '$' . number_format((float) $trade['price'], 0) . ' a month.';
-    if (!empty($trade['setup_fee_waived'])) {
-        $line .= ' No setup fee for the first ' . sales_crm_number_word((int) $settings['setup_fee_waived_count']) . ' companies.';
-    }
-    return $line;
-}
-
 /**
  * One page, Scott's MoreTowns-branded design (MoreTowns-letter-package,
  * 2026-12-30 — "don't redesign it," only the bracketed fields are filled
@@ -418,7 +426,8 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
     }
     $serviceLabel = sales_crm_lowercase_service_label($serviceLabel);
 
-    $priceLine = sales_crm_price_line((string) $lead['niche']);
+    $trade = $settings['trades'][(string) $lead['niche']] ?? null;
+    $monthlyPrice = $trade ? '$' . number_format((float) $trade['price'], 0) : '';
     $callDate = sales_crm_call_date();
     $phone = (string) $settings['sender_phone'];
     $calendarLink = (string) $settings['calendar_link'];
@@ -435,9 +444,9 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
     }
 
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MoreTowns letter</title><style>' . SALES_CRM_LETTER_CSS . '</style></head><body>'
-        . '<div class="letter-page" style="page-break-after:always">'
+        . '<div class="letter-page">'
         . '<div class="top"><div><div class="logo">' . SALES_CRM_LETTER_LOGO_SVG . '</div>'
-        . '<div class="tag">More customers. <em>More jobs.</em></div></div>'
+        . '<div class="tag">More towns.<br>More customers.<br><em>More jobs.</em></div></div>'
         . '<div class="qr">' . ($previewQrB64 !== '' ? '<img src="' . $previewQrB64 . '" alt="QR code">' : '') . 'See your<br>' . h($town) . ' page</div></div>'
         . '<div class="body"><p>' . $greeting . '</p>'
         . '<p>When someone in ' . h($town) . ' needs ' . h($serviceLabel) . ', they go online and look for a company that works in '
@@ -450,7 +459,8 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
         . '<div class="s"><div class="n">2</div><div><b>We do all the work.</b>We tailor the pages to your towns, host them and keep them updated for Google and AI.</div></div>'
         . '<div class="s"><div class="n">3</div><div><b>We connect them to your site.</b>One small plugin and they&rsquo;re on. No rebuild, no downtime, and the calls go straight to you.</div></div>'
         . '<div class="s"><div class="n">4</div><div><b>You see the results.</b>Your dashboard shows the calls your pages bring in, so you know what you&rsquo;re paying for.</div></div>'
-        . '<div class="cost"><b>What it costs:</b> ' . h($priceLine) . '</div>'
+        . '<div class="offer"><h2>$99 to start. <em>No monthly fee</em> until you get 5 real calls.</h2>'
+        . '<p>A real call lasts a minute or more.' . ($monthlyPrice !== '' ? ' After five, plans start at ' . h($monthlyPrice) . ' a month.' : '') . ' Cancel anytime.</p></div>'
         . $quoteHtml
         . '<div class="cta">' . ($calendarQrB64 !== '' ? '<img src="' . $calendarQrB64 . '" alt="Calendar QR code">' : '')
         . '<div class="m"><div class="big">Let&rsquo;s set up our 15 minutes.</div>Scan to pick a time, or go to<br><b>' . h($calendarLink) . '</b></div>'
@@ -459,7 +469,6 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
         . '<div class="sign">' . h(SALES_CRM_SENDER_FULL_NAME) . '<div class="ti">Co-Founder</div><div class="ref">' . h($ref) . '</div></div>'
         . '<p class="ps"><b>P.S.</b> Your ' . h($town) . ' page is a private preview. Nothing on your website has changed.</p>'
         . '</div>'
-        . '<div class="letter-page">' . sales_crm_letter_faq_html() . '</div>'
         . '</body></html>';
 }
 
