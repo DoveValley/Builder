@@ -34,7 +34,7 @@
  * reusing the identical image guarantees that, rather than two
  * independently-taken screenshots that could in principle drift.
  */
-function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath): bool
+function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath, string $h1 = '', array $nearbyTowns = [], array $serviceLabels = []): bool
 {
     // The screenshot's own height is a generous fixed guess (real content is
     // usually shorter) — trimmed to where the content actually ends so the
@@ -49,28 +49,102 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath): bool
     if (!$pages) return false;
 
     $extraFiles = [];
-    $pagesHtml = '';
+    // The overview lives alone on page 1 — the sample screenshot starts fresh
+    // on page 2 (Scott's explicit call: he was "about halfway down the page"
+    // under the old layout where the image shared page 1 with the intro;
+    // separating them means the sample now always starts at the top of its
+    // own page, not partway down whatever's left after the intro's real
+    // rendered height).
+    $pagesHtml = '<div class="scrm-shot-page" style="page-break-after:always">'
+        . sales_crm_shot_caption_html($h1, $nearbyTowns, $serviceLabels) . '</div>';
     foreach ($pages as $i => $imgBytes) {
         $fname = "shot-page-$i.png";
         $extraFiles[$fname] = $imgBytes;
         $isLast = $i === count($pages) - 1;
-        $caption = $i === 0
-            ? '<div class="scrm-shot-caption">Sample: your website with a new city landing page</div>'
-            : '';
+        $frameClass = $i === 0 ? 'scrm-shot-frame scrm-shot-frame-first' : 'scrm-shot-frame';
         $pagesHtml .= '<div class="scrm-shot-page"' . ($isLast ? '' : ' style="page-break-after:always"') . '>'
-            . $caption
-            . '<div class="scrm-shot-frame"><img src="' . $fname . '"></div>'
+            . '<div class="' . $frameClass . '"><img src="' . $fname . '"></div>'
             . '</div>';
     }
 
     $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
         . '@page { size: letter; margin: 0; } body { margin: 0; }'
         . '.scrm-shot-page { width: 8.5in; box-sizing: border-box; padding: 0.3in 0.25in; }'
-        . '.scrm-shot-caption { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #52607a; margin: 0 0 0.12in; }'
+        . SALES_CRM_SHOT_CAPTION_CSS
         . '.scrm-shot-frame { border: 2px solid #000; box-sizing: border-box; }'
+        . '.scrm-shot-frame-first { margin-top: ' . SALES_CRM_SHOT_FIRST_PAGE_GAP_IN . 'in; }'
         . '.scrm-shot-frame img { width: 100%; display: block; }'
         . '</style></head><body>' . $pagesHtml . '</body></html>';
     return sales_crm_pdf_from_html($html, $outPdfPath, $extraFiles);
+}
+
+/**
+ * Small breathing gap above the sample screenshot's framed box ON ITS OWN
+ * PAGE ONLY (the first slice, which now opens page 2 — the overview text is
+ * alone on page 1, see sales_crm_image_file_to_pdf()) rather than starting
+ * flush against the page's own 0.3in top padding. Kept in sync with
+ * sales_crm_slice_screenshot_into_framed_pages()'s $firstContentPx reserve
+ * below, which crops that one slice shorter by exactly this much so the
+ * frame + gap still fits inside the physical page instead of overflowing
+ * onto an unplanned extra page.
+ */
+const SALES_CRM_SHOT_FIRST_PAGE_GAP_IN = 0.4;
+
+const SALES_CRM_SHOT_CAPTION_CSS = '
+    .scrm-shot-caption{font-family:Arial,Helvetica,sans-serif;color:#14264f;background:#f3f6fc;
+        border-left:4pt solid #d7262b;border-radius:0 6pt 6pt 0;box-sizing:border-box;
+        padding:.14in .18in}
+    .scrm-shot-caption-title{font-size:14.5pt;font-weight:800;margin:0 0 .06in}
+    .scrm-shot-caption-title b{color:#d7262b}
+    .scrm-shot-caption-sub{font-size:10pt;margin:0 0 .05in}
+    .scrm-shot-caption-sub b{color:#d7262b}
+    .scrm-shot-caption-list{margin:0;padding-left:.2in;font-size:9.5pt;line-height:1.3}
+    .scrm-shot-caption-list li{margin-bottom:.035in}
+    .scrm-shot-caption-list li::marker{color:#d7262b}
+    .scrm-shot-caption-list b{color:#14264f}
+    .scrm-shot-caption-list .em{color:#d7262b;font-weight:700}
+    .scrm-shot-caption-list li.result{font-size:11pt;margin:.05in 0}
+    .scrm-shot-caption-list li.result b{color:#14264f}
+';
+
+/**
+ * Fills page 1 alone — same navy/red brand colors as the letter
+ * (SALES_CRM_LETTER_CSS). $h1 is the exact same "Primary Keyword in City, ST"
+ * string the real sample page's own hero H1 uses (sales_crm_render_prospect_
+ * page()'s 'h1' key) — never re-derived separately, so the two can't drift.
+ * $nearbyTowns/$serviceLabels are real data (pluscities_area_map_nearby_
+ * towns(), sales_crm_niche_services()) — plain names, never invented; each
+ * bullet falls back to the original generic wording if its list is empty
+ * (e.g. a city with no lat/lng on file yet) rather than printing an empty list.
+ */
+function sales_crm_shot_caption_html(string $h1 = '', array $nearbyTowns = [], array $serviceLabels = []): string
+{
+    $title = $h1 !== '' ? h($h1) : 'your new city page';
+
+    $townsBullet = $nearbyTowns
+        ? '<b>The towns</b> you want more work from &mdash; here&rsquo;s a sample list to start: '
+            . h(implode(', ', array_slice($nearbyTowns, 0, 10))) . ', and there are plenty more where that came from.'
+        : '<b>The towns</b> you want more work from &mdash; here&rsquo;s a sample list to start, and there are plenty more where that came from.';
+
+    // Explicit about the mechanism (a page per town, per service) — Scott's
+    // call after reviewing the first draft: "this is not clear" that what's
+    // being offered is additional pages on the prospect's own site, one for
+    // each town/service combination, not just a vague "we'll discuss services."
+    $servicesBullet = $serviceLabels
+        ? '<b>The services</b> you offer (for each town, we can build <span class="em">a page for each of these services</span>) &mdash; '
+            . h(implode(', ', $serviceLabels)) . ' &mdash; and which ones make sense to pair together on the same page.'
+        : '<b>The services</b> you offer (for each town, we can build <span class="em">a page for each service</span>) &mdash; and which ones make sense to pair together on the same page.';
+
+    return '<div class="scrm-shot-caption">'
+        . '<div class="scrm-shot-caption-title">Sample: <b>' . $title . '</b></div>'
+        . '<div class="scrm-shot-caption-sub">On our <b>15-minute call</b>, we&rsquo;ll go over:</div>'
+        . '<ul class="scrm-shot-caption-list">'
+        . '<li>' . $townsBullet . '</li>'
+        . '<li>' . $servicesBullet . '</li>'
+        . '<li class="result"><b>The result</b> &mdash; <span class="em">significantly more coverage</span>: dedicated pages for your services, across every town you want more work from.</li>'
+        . '<li><b>The sample page below</b>, so you see exactly what you&rsquo;d be getting before you say yes.</li>'
+        . '</ul>'
+        . '</div>';
 }
 
 /**
@@ -83,8 +157,9 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath): bool
  * the image ourselves and giving each page its own independent bordered box
  * sidesteps that entirely.
  *
- * Page 1 reserves extra room at the top for the "Sample:" caption line so
- * its image chunk is shorter than the rest.
+ * The first slice (which opens its own page, right after the overview page)
+ * reserves extra room at the top for a small breathing gap
+ * (SALES_CRM_SHOT_FIRST_PAGE_GAP_IN) so that chunk is shorter than the rest.
  *
  * @return string[] PNG bytes, one per page, in top-to-bottom order — empty on failure.
  */
@@ -100,7 +175,7 @@ function sales_crm_slice_screenshot_into_framed_pages(string $pngPath): array
 
     $usableIn = 11 - 0.3 /* top padding */ - 0.3 /* bottom padding */ - 0.06 /* border stroke, both edges */;
     $normalContentPx = (int) round($usableIn * $dpi);
-    $firstContentPx = (int) round(($usableIn - 0.4 /* caption line */) * $dpi);
+    $firstContentPx = (int) round(($usableIn - SALES_CRM_SHOT_FIRST_PAGE_GAP_IN) * $dpi);
 
     $pages = [];
     $y = 0;

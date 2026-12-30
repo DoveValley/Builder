@@ -108,13 +108,22 @@ sales_crm_db()->prepare('UPDATE lead_demos SET html_path = ? WHERE id = ?')->exe
 $previewUrl = rtrim(MORETOWNS_PREVIEW_BASE_URL, '/') . '/preview/' . $demo['token'];
 $pngOk = sales_crm_chromium_screenshot($previewUrl, $dir . '/shot.png');
 
+// Page 1's overview box: the exact same H1 the sample page itself uses, a
+// real sample of nearby towns (same haversine lookup the Area Map block
+// uses — never invented), and this niche's real service list. Best-effort —
+// a missing lat/lng or unmapped niche just falls back to generic wording
+// (sales_crm_shot_caption_html()), never blocks the PDF build.
+$cityRow = infra_city_get((string) $demo['city']);
+$nearbyTowns = $cityRow ? array_column(pluscities_area_map_nearby_towns($cityRow, 10), 'name') : [];
+$serviceLabels = array_column(sales_crm_niche_services((string) $lead['niche']), 'label');
+
 // packet.pdf: the SAME shot.png wrapped into a US-Letter PDF — not a second
 // screenshot, not chromium's own --print-to-pdf (confirmed live that real
 // print-mode rendering can make a prospect's own "save ink" print
 // stylesheet turn a colored header invisible — see sales_crm_print.php's
 // own docblock). Only built if the screenshot itself succeeded, by
 // definition, since it's the same file.
-$pdfOk = $pngOk && sales_crm_image_file_to_pdf($dir . '/shot.png', $dir . '/packet.pdf');
+$pdfOk = $pngOk && sales_crm_image_file_to_pdf($dir . '/shot.png', $dir . '/packet.pdf', (string) ($rendered['h1'] ?? ''), $nearbyTowns, $serviceLabels);
 
 if (!$pngOk && !$pdfOk) {
     sales_crm_demo_mark_failed($demoId, 'Screenshot and PDF both failed — chromium could not render the preview URL.');

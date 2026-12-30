@@ -338,7 +338,7 @@ function sales_crm_render_build_sections(array $blockRows, array $client, ?array
  * @param string $pluscitiesNicheId  a real niche id (e.g. 'septic-services')
  * @param string $serviceSlug        a real service slug from that niche's blueprint
  * @param string $cityId             a real fleet.db cities.id
- * @return array{ok:bool,html:string,css:string,cost_events:array,msg:string}
+ * @return array{ok:bool,html:string,css:string,cost_events:array,msg:string,h1:string}
  */
 function sales_crm_render_prospect_page(array $lead, string $pluscitiesNicheId, string $serviceSlug, string $cityId): array
 {
@@ -463,5 +463,10 @@ function sales_crm_render_prospect_page(array $lead, string $pluscitiesNicheId, 
     // item like the hero's trust bar silently eat one of the content
     // slots) that a single shared output can't have.
     $msg = $skipped ? ('Rendered — skipped: ' . implode(', ', $skipped) . ' (no researched fact and no client fact to write from yet).') : '';
-    return ['ok' => true, 'html' => $bodyHtml, 'css' => $css, 'cost_events' => $costEvents, 'msg' => $msg];
+    // Same deterministic "Primary Keyword in City, ST" construction as the
+    // hero block's own H1 override above (sales_crm_render_write_block()) —
+    // not re-derived differently here, so the print packet's title always
+    // reads exactly as the real page's H1 does.
+    $h1 = pluscities_title_case($primaryKeyword) . ' in ' . $cityLabel;
+    return ['ok' => true, 'html' => $bodyHtml, 'css' => $css, 'cost_events' => $costEvents, 'msg' => $msg, 'h1' => $h1];
 }
