@@ -266,7 +266,8 @@ function sales_crm_pdf_from_html(string $html, string $outPdfPath, array $extraF
 // its own constant since it's identical on every letter.
 const SALES_CRM_LETTER_CSS = '
     @page{size:Letter;margin:0}*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    body{width:8.5in;height:11in;padding:.4in .7in .3in;font:11.5pt/1.4 "Liberation Sans",Arial,sans-serif;color:#14264f;position:relative;background:#fff}
+    body{font:11.5pt/1.4 "Liberation Sans",Arial,sans-serif;color:#14264f;background:#fff}
+    .letter-page{width:8.5in;height:11in;padding:.4in .7in .3in;position:relative}
     .top{display:flex;justify-content:space-between;align-items:flex-start}
     .logo svg{width:4.487in;height:auto;display:block;margin-left:-.03in}
     .tag{margin-left:-.03in;font-size:24.8pt;white-space:nowrap;font-weight:800;letter-spacing:-.3pt;line-height:1.1;margin-top:10pt}em{font-style:normal;color:#d7262b}
@@ -283,7 +284,57 @@ const SALES_CRM_LETTER_CSS = '
     .cta .r{text-align:right}.cta .ph{font-size:18pt;font-weight:800;white-space:nowrap}
     .call{margin-top:8pt}.sign{margin-top:.4in;font-weight:700}.ti{font-weight:400;line-height:1.25}.ps{margin-top:6pt}
     .sign{position:relative}.ref{position:absolute;right:0;bottom:2pt;font:9pt "Liberation Mono",monospace;color:#667}
+    .faq-eyebrow{font-size:10.5pt;font-weight:800;letter-spacing:.5pt;text-transform:uppercase;color:#d7262b;margin-bottom:4pt}
+    .faq-title{font-size:23pt;font-weight:800;margin-bottom:16pt}
+    .faq-cols{display:flex;gap:.3in}
+    .faq-col{flex:1}
+    .faq-cat{font-size:10pt;font-weight:800;letter-spacing:.3pt;text-transform:uppercase;color:#14264f;text-decoration:underline;margin:12pt 0 7pt}
+    .faq-cat:first-child{margin-top:0}
+    .faq-q{font-size:11pt;font-weight:700;margin-bottom:2pt}
+    .faq-a{font-size:9.3pt;line-height:1.35;margin-bottom:9pt;color:#333}
 ';
+
+/**
+ * Letter page 2 — a general "why trust this" FAQ, not the per-city niche
+ * FAQ already baked into the sample screenshot (sales_crm_render.php's
+ * pluscities_write_faq_block(), e.g. "septic pumping FAQs for Keller" —
+ * a completely different, unrelated block). Content transcribed verbatim
+ * from moretowns.com's own live 3-category FAQ (How it works / Results /
+ * Pricing), not reworded, so the mailer and the site a prospect lands on
+ * never say two different things about the same offer.
+ */
+function sales_crm_letter_faq_html(): string
+{
+    $cols = [
+        'How it works' => [
+            ['Do I need a new website?', 'No. Your website stays the way it is. We add the town pages to it.'],
+            ['What changes on my site?', 'One link in your footer, called Service Area. It opens a page that lists all your town pages.'],
+            ['Does it work with my website?', 'It works with WordPress, which many small companies use. Not sure what you have? Send us your web address and we&rsquo;ll check.'],
+            ['Who gets the calls?', 'You do. They go straight to your phone.'],
+        ],
+        'Results' => [
+            ['How soon will I see calls?', 'It depends on the town and the trade, and nobody can honestly promise you a spot on Google. Your dashboard shows you exactly what comes in.'],
+        ],
+        'Pricing' => [
+            ['When does my monthly fee start?', 'Not until you&rsquo;ve gotten 5 real calls lasting a minute or more. The $99 to get started is the only cost before that.'],
+            ['Can I cancel anytime?', 'Yes. There&rsquo;s no long-term contract &mdash; cancel whenever you want.'],
+            ['What if I want more towns, or I&rsquo;m in a different trade?', 'Your price depends on how many towns you want covered and your industry. Just ask.'],
+        ],
+    ];
+
+    $colsHtml = '';
+    foreach ($cols as $cat => $items) {
+        $colsHtml .= '<div class="faq-col"><div class="faq-cat">' . h($cat) . '</div>';
+        foreach ($items as [$q, $a]) {
+            $colsHtml .= '<div class="faq-q">' . $q . '</div><div class="faq-a">' . $a . '</div>';
+        }
+        $colsHtml .= '</div>';
+    }
+
+    return '<div class="faq-eyebrow">What owners ask us</div>'
+        . '<div class="faq-title">FAQ</div>'
+        . '<div class="faq-cols">' . $colsHtml . '</div>';
+}
 
 const SALES_CRM_LETTER_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 675 94" width="675" height="94" role="img" aria-label="MoreTowns"><g transform="scale(.74)"><defs><mask id="g1" maskUnits="userSpaceOnUse" x="-20" y="-20" width="900" height="200"><rect x="-20" y="-20" width="900" height="200" fill="#fff"/><path transform="translate(8.00 10.72) scale(0.44)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="19.9" stroke-linejoin="round"/><path transform="translate(104.00 7.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(142.00 42.96) scale(0.42)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="20.7" stroke-linejoin="round"/><path transform="translate(94.00 64.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="11.8" stroke-linejoin="round"/></mask><mask id="g2" maskUnits="userSpaceOnUse" x="-20" y="-20" width="900" height="200"><rect x="-20" y="-20" width="900" height="200" fill="#fff"/><path transform="translate(104.00 7.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(142.00 42.96) scale(0.42)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="20.7" stroke-linejoin="round"/><path transform="translate(94.00 64.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="11.8" stroke-linejoin="round"/></mask><mask id="g3" maskUnits="userSpaceOnUse" x="-20" y="-20" width="900" height="200"><rect x="-20" y="-20" width="900" height="200" fill="#fff"/><path transform="translate(142.00 42.96) scale(0.42)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="20.7" stroke-linejoin="round"/><path transform="translate(94.00 64.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="11.8" stroke-linejoin="round"/></mask><mask id="g4" maskUnits="userSpaceOnUse" x="-20" y="-20" width="900" height="200"><rect x="-20" y="-20" width="900" height="200" fill="#fff"/><path transform="translate(94.00 64.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="18.0" stroke-linejoin="round"/><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="11.8" stroke-linejoin="round"/></mask><mask id="g5" maskUnits="userSpaceOnUse" x="-20" y="-20" width="900" height="200"><rect x="-20" y="-20" width="900" height="200" fill="#fff"/><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7Z" fill="#000" stroke="#000" stroke-width="11.8" stroke-linejoin="round"/></mask></defs><g mask="url(#g1)"><path transform="translate(0.50 66.60) scale(0.45)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#14264f" fill-rule="evenodd"/></g><g mask="url(#g2)"><path transform="translate(8.00 10.72) scale(0.44)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#14264f" fill-rule="evenodd"/></g><g mask="url(#g3)"><path transform="translate(104.00 7.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#14264f" fill-rule="evenodd"/></g><g mask="url(#g4)"><path transform="translate(142.00 42.96) scale(0.42)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#14264f" fill-rule="evenodd"/></g><g mask="url(#g5)"><path transform="translate(94.00 64.00) scale(0.5)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#14264f" fill-rule="evenodd"/></g><g><path transform="translate(34.00 9.20) scale(0.9)" d="M50 112L17.6 72.7A42 42 0 1 1 82.4 72.7ZM50 30A16 16 0 1 0 50 62A16 16 0 1 0 50 30Z" fill="#d7262b" fill-rule="evenodd"/></g></g><path d="M146.76 71V22H159.15L172.17 41.32L185.26 22H197.65V71H186.38V39.5L172.24 60.22L158.03 39.5V71ZM221.52 71.84Q215.99 71.84 211.79 69.5Q207.59 67.15 205.18 63.02Q202.76 58.89 202.76 53.5Q202.76 48.11 205.1 43.98Q207.45 39.85 211.69 37.5Q215.92 35.16 221.31 35.16Q226.84 35.16 231.07 37.5Q235.31 39.85 237.66 43.98Q240 48.11 240 53.5Q240 58.89 237.66 63.02Q235.31 67.15 231.11 69.5Q226.91 71.84 221.52 71.84ZM221.52 61.76Q223.62 61.76 225.26 60.71Q226.91 59.66 227.85 57.8Q228.8 55.95 228.8 53.5Q228.8 51.05 227.85 49.19Q226.91 47.34 225.23 46.29Q223.55 45.24 221.38 45.24Q219.21 45.24 217.53 46.29Q215.85 47.34 214.9 49.19Q213.96 51.05 213.96 53.5Q213.96 55.95 214.9 57.8Q215.85 59.66 217.56 60.71Q219.28 61.76 221.52 61.76ZM243.92 71V36H254.84V42.51Q257.01 39.22 260.37 37.54Q263.73 35.86 267.23 35.86V46.5Q264.01 46.5 261.17 47.2Q258.34 47.9 256.59 49.33Q254.84 50.77 254.84 53.01V71ZM287.18 71.84Q281.72 71.84 277.52 69.5Q273.32 67.15 270.94 63.02Q268.56 58.89 268.56 53.5Q268.56 48.04 270.98 43.91Q273.39 39.78 277.59 37.47Q281.79 35.16 287.32 35.16Q292.29 35.16 296.28 37.54Q300.27 39.92 302.62 44.61Q304.96 49.3 304.96 56.3H279.9Q280.25 59.31 282.38 61.09Q284.52 62.88 287.46 62.88Q290.05 62.88 291.84 61.72Q293.62 60.57 294.32 58.82L303.98 62.11Q302.58 65.4 300.02 67.57Q297.47 69.74 294.18 70.79Q290.89 71.84 287.18 71.84ZM280.18 49.02H293.55Q293.27 46.92 292.22 45.7Q291.17 44.47 289.77 43.95Q288.37 43.42 286.97 43.42Q285.64 43.42 284.17 43.95Q282.7 44.47 281.62 45.7Q280.53 46.92 280.18 49.02Z" fill="#14264f"/><path d="M320.01 71V32.36H305.73V22H345.49V32.36H331.21V71ZM365.65 71.84Q360.12 71.84 355.92 69.5Q351.72 67.15 349.31 63.02Q346.89 58.89 346.89 53.5Q346.89 48.11 349.24 43.98Q351.58 39.85 355.82 37.5Q360.05 35.16 365.44 35.16Q370.97 35.16 375.21 37.5Q379.44 39.85 381.79 43.98Q384.13 48.11 384.13 53.5Q384.13 58.89 381.79 63.02Q379.44 67.15 375.24 69.5Q371.04 71.84 365.65 71.84ZM365.65 61.76Q367.75 61.76 369.4 60.71Q371.04 59.66 371.99 57.8Q372.93 55.95 372.93 53.5Q372.93 51.05 371.99 49.19Q371.04 47.34 369.36 46.29Q367.68 45.24 365.51 45.24Q363.34 45.24 361.66 46.29Q359.98 47.34 359.04 49.19Q358.09 51.05 358.09 53.5Q358.09 55.95 359.04 57.8Q359.98 59.66 361.7 60.71Q363.41 61.76 365.65 61.76ZM397.08 71 385.18 36H396.31L402.75 56.44L409.19 36H419.97L426.2 55.95L432.78 36H443.91L431.94 71H421.23L414.51 49.09L407.79 71ZM446.78 71V36H457.07L457.49 40.48Q459.24 37.96 461.76 36.56Q464.28 35.16 467.43 35.16Q471.63 35.16 474.5 36.88Q477.37 38.59 478.81 42.09Q480.24 45.59 480.24 51.05V71H469.32V53.08Q469.32 50.28 468.69 48.63Q468.06 46.99 466.91 46.22Q465.75 45.45 464.07 45.38Q460.92 45.31 459.31 47.09Q457.7 48.88 457.7 52.52V71ZM498.65 71.84Q495.22 71.84 492.25 70.83Q489.27 69.81 487.1 67.95Q484.93 66.1 483.88 63.44L492.84 59.66Q493.75 61.48 495.36 62.35Q496.97 63.23 498.65 63.23Q500.4 63.23 501.38 62.63Q502.36 62.04 502.36 60.99Q502.36 59.87 501.35 59.24Q500.33 58.61 498.44 58.12L495.43 57.35Q490.53 56.09 487.91 53.19Q485.28 50.28 485.28 46.43Q485.28 41.04 488.99 38.1Q492.7 35.16 499.28 35.16Q502.99 35.16 505.83 36.14Q508.66 37.12 510.59 38.91Q512.51 40.69 513.35 43.07L504.67 46.64Q504.18 45.24 502.68 44.5Q501.17 43.77 499.35 43.77Q497.81 43.77 496.97 44.43Q496.13 45.1 496.13 46.22Q496.13 47.06 497.15 47.66Q498.16 48.25 500.12 48.74L503.83 49.65Q507.12 50.49 509.36 52.2Q511.6 53.92 512.72 56.2Q513.84 58.47 513.84 61.06Q513.84 64.35 511.92 66.77Q509.99 69.18 506.56 70.51Q503.13 71.84 498.65 71.84Z" fill="#14264f"/><path d="M523.43 72.05Q520.77 72.05 518.88 70.16Q516.99 68.27 516.99 65.61Q516.99 63.02 518.88 61.13Q520.77 59.24 523.43 59.24Q526.02 59.24 527.91 61.13Q529.8 63.02 529.8 65.61Q529.8 68.27 527.91 70.16Q526.02 72.05 523.43 72.05ZM552.34 71.84Q546.74 71.84 542.37 69.5Q537.99 67.15 535.54 62.98Q533.09 58.82 533.09 53.5Q533.09 48.11 535.54 43.98Q537.99 39.85 542.3 37.5Q546.6 35.16 552.2 35.16Q557.59 35.16 562.07 37.89Q566.55 40.62 568.51 45.8L558.15 49.3Q557.38 47.62 555.6 46.53Q553.81 45.45 551.64 45.45Q549.47 45.45 547.83 46.47Q546.18 47.48 545.24 49.3Q544.29 51.12 544.29 53.5Q544.29 55.88 545.24 57.66Q546.18 59.45 547.89 60.5Q549.61 61.55 551.78 61.55Q553.95 61.55 555.7 60.43Q557.45 59.31 558.29 57.49L568.65 60.99Q566.62 66.24 562.17 69.04Q557.73 71.84 552.34 71.84ZM588.81 71.84Q583.28 71.84 579.08 69.5Q574.88 67.15 572.47 63.02Q570.05 58.89 570.05 53.5Q570.05 48.11 572.4 43.98Q574.74 39.85 578.98 37.5Q583.21 35.16 588.6 35.16Q594.13 35.16 598.37 37.5Q602.6 39.85 604.95 43.98Q607.29 48.11 607.29 53.5Q607.29 58.89 604.95 63.02Q602.6 67.15 598.4 69.5Q594.2 71.84 588.81 71.84ZM588.81 61.76Q590.91 61.76 592.56 60.71Q594.2 59.66 595.14 57.8Q596.09 55.95 596.09 53.5Q596.09 51.05 595.14 49.19Q594.2 47.34 592.52 46.29Q590.84 45.24 588.67 45.24Q586.5 45.24 584.82 46.29Q583.14 47.34 582.2 49.19Q581.25 51.05 581.25 53.5Q581.25 55.95 582.2 57.8Q583.14 59.66 584.86 60.71Q586.57 61.76 588.81 61.76ZM611.21 71V36H621.5L621.92 40.41Q623.6 37.82 626.09 36.49Q628.57 35.16 631.58 35.16Q635.92 35.16 638.76 36.94Q641.59 38.73 642.92 42.37Q644.53 38.87 647.33 37.02Q650.13 35.16 653.63 35.16Q659.93 35.16 663.12 39.01Q666.3 42.86 666.23 50.98V71H655.31V53.08Q655.31 50.28 654.72 48.63Q654.12 46.99 653 46.22Q651.88 45.45 650.34 45.38Q647.33 45.31 645.76 47.09Q644.18 48.88 644.18 52.52V71H633.26V53.08Q633.26 50.28 632.67 48.63Q632.07 46.99 630.95 46.22Q629.83 45.45 628.29 45.38Q625.28 45.31 623.71 47.09Q622.13 48.88 622.13 52.52V71Z" fill="#14264f"/></svg>';
 
@@ -384,6 +435,7 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
     }
 
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MoreTowns letter</title><style>' . SALES_CRM_LETTER_CSS . '</style></head><body>'
+        . '<div class="letter-page" style="page-break-after:always">'
         . '<div class="top"><div><div class="logo">' . SALES_CRM_LETTER_LOGO_SVG . '</div>'
         . '<div class="tag">More customers. <em>More jobs.</em></div></div>'
         . '<div class="qr">' . ($previewQrB64 !== '' ? '<img src="' . $previewQrB64 . '" alt="QR code">' : '') . 'See your<br>' . h($town) . ' page</div></div>'
@@ -406,6 +458,8 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
         . '<p class="call">If I don&rsquo;t hear from you first, I&rsquo;ll call you ' . h($callDate) . ' to set it up.</p>'
         . '<div class="sign">' . h(SALES_CRM_SENDER_FULL_NAME) . '<div class="ti">Co-Founder</div><div class="ref">' . h($ref) . '</div></div>'
         . '<p class="ps"><b>P.S.</b> Your ' . h($town) . ' page is a private preview. Nothing on your website has changed.</p>'
+        . '</div>'
+        . '<div class="letter-page">' . sales_crm_letter_faq_html() . '</div>'
         . '</body></html>';
 }
 
