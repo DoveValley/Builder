@@ -40,16 +40,14 @@ define('PLATFORM_BASE_URL', 'https://app.pluscities.com');
 define('MORETOWNS_PREVIEW_BASE_URL', 'https://preview.moretowns.com');
 define('MORETOWNS_BRAND_NAME', 'MoreTowns');
 
-// Phase 3 (print packet / Mark as mailed) settings — plain constants, same
-// convention as SITE_TITLE/CONTACT_EMAIL above, not a database-backed
-// settings screen; the spec calls these "a setting" but never asks for an
-// editor UI, and these change rarely enough that editing this file directly
-// is the simplest honest match for what was actually asked.
-define('SALES_CRM_SENDER_NAME', 'Scott');
+// Phase 3 (print packet / Mark as mailed) settings. Price-per-trade, the
+// quote, calendar link and sender phone moved to the admin Parameters tab
+// (admin/sales_parameters.php, sales_crm_settings_get()/_save()) on
+// 2026-12-30 — Scott's explicit call that those shouldn't require editing a
+// PHP file. What's left here is the signature name (not part of that
+// settings set) and the days-to-first-call, which stays a plain constant.
 define('SALES_CRM_SENDER_FULL_NAME', 'Scott Parr'); // the letter's signature line
-define('SALES_CRM_SENDER_PHONE', '214-663-3693');
 define('SALES_CRM_DAYS_TO_FIRST_CALL', 5); // spec: "Mark as mailed... sets the next step to First call 5 days out. The number of days is a setting."
-define('SALES_CRM_SCHEDULING_URL', 'https://calendly.com/moretowns'); // the letter's second QR code — books straight onto this calendar
 
 // Where Landing Page Clients' stale-plugin alert cron (tools/lpc_check_alerts.php)
 // sends its email — deliberately separate from CONTACT_EMAIL above (that's the

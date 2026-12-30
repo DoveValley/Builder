@@ -361,9 +361,11 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
 /**
  * Sales section's own tab bar — Today (admin/sales_today.php, the Sales CRM
  * add-on's Phase 4 dashboard), Prospecting (the existing lead-finder tool,
- * admin/sales.php) and Niche Research (admin/sales_niche_research.php,
- * added 2026-12-24) — same flat shape, no per-item param needed since none
- * of these pages are scoped to a client/agency.
+ * admin/sales.php), Niche Research (admin/sales_niche_research.php,
+ * added 2026-12-24) and Parameters (admin/sales_parameters.php, added
+ * 2026-12-30 — the mailer letter's price/quote/calendar settings) — same
+ * flat shape, no per-item param needed since none of these pages are scoped
+ * to a client/agency.
  */
 function pluscities_sales_subtabs(string $activeKey): void {
     $tabs = [
@@ -371,6 +373,7 @@ function pluscities_sales_subtabs(string $activeKey): void {
         'pipeline'       => ['sales_pipeline.php', 'Pipeline'],
         'prospecting'    => ['sales.php', 'Prospecting'],
         'niche_research' => ['sales_niche_research.php', 'Niche Research'],
+        'parameters'     => ['sales_parameters.php', 'Parameters'],
     ];
     echo '<div class="pcadmin-subtabs">';
     foreach ($tabs as $key => [$href, $label]) {

@@ -50,6 +50,61 @@ function sales_crm_status_requires_next_step(string $status): bool
 
 function sales_crm_reference_code(int $leadId): string { return 'MT-' . $leadId; }
 
+/**
+ * Everything Scott edits via the admin Parameters tab (admin/sales_parameters.php)
+ * rather than a code file — the mailer letter's price-by-trade, quote, calendar
+ * link and sender phone. Stored as one JSON blob under a single row (one settings
+ * object that's always read/written together — not worth a column-per-field
+ * schema migration every time a new field is added) in the same sqlite DB
+ * sales_crm_db() already owns.
+ *
+ * Trade keys are the real sales_prospects.niche values (sales_crm_niche_map()'s
+ * keys) so a lead's own niche string looks itself up directly, no second mapping.
+ */
+function sales_crm_settings_defaults(): array
+{
+    return [
+        'sender_phone'           => '214-663-3693',
+        'calendar_link'          => 'calendly.com/moretowns',
+        'quote_enabled'          => true,
+        'quote_text'             => 'The best, most reasonable salesperson I ever hired.',
+        'quote_name'             => 'Midway Press, Dallas',
+        'setup_fee_waived_count' => 5,
+        'trades'                 => [
+            'septic_system_service'             => ['label' => 'Septic', 'price' => 300, 'setup_fee_waived' => true],
+            'Foundation repair'                 => ['label' => 'Foundation repair', 'price' => 500, 'setup_fee_waived' => true],
+            'water_damage_restoration_service'   => ['label' => 'Restoration', 'price' => 500, 'setup_fee_waived' => true],
+            'medical_spa'                        => ['label' => 'Med spa', 'price' => 500, 'setup_fee_waived' => true],
+        ],
+    ];
+}
+
+/** Deep-merges the stored JSON over the defaults, same "new keys appear automatically" pattern load_data() uses for site.json. */
+function sales_crm_settings_get(): array
+{
+    $db = sales_crm_db();
+    $stmt = $db->prepare('SELECT value FROM sales_settings WHERE key = "parameters"');
+    $stmt->execute();
+    $stored = $stmt->fetchColumn();
+    $defaults = sales_crm_settings_defaults();
+    if ($stored === false) return $defaults;
+
+    $decoded = json_decode((string) $stored, true);
+    if (!is_array($decoded)) return $defaults;
+
+    $merged = array_merge($defaults, $decoded);
+    $merged['trades'] = array_replace_recursive($defaults['trades'], $decoded['trades'] ?? []);
+    return $merged;
+}
+
+function sales_crm_settings_save(array $settings): bool
+{
+    $db = sales_crm_db();
+    $stmt = $db->prepare('INSERT INTO sales_settings (key, value) VALUES ("parameters", ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    return $stmt->execute([json_encode($settings)]);
+}
+
 /** Accepts "10764", "MT-10764" or "mt-10764" — returns null if it isn't a parseable lead reference at all. */
 function sales_crm_parse_reference(string $q): ?int
 {
@@ -105,6 +160,12 @@ function sales_crm_db(): PDO
     if (!in_array('town_page_check', $demoCols, true)) {
         $db->exec('ALTER TABLE lead_demos ADD COLUMN town_page_check TEXT DEFAULT ""');
     }
+
+    // Parameters tab (admin/sales_parameters.php) — see sales_crm_settings_get()/_save().
+    $db->exec('CREATE TABLE IF NOT EXISTS sales_settings (
+        key    TEXT PRIMARY KEY,
+        value  TEXT NOT NULL
+    )');
 
     $ready = true;
     return $db;
