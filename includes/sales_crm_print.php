@@ -49,20 +49,20 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath, string
     if (!$pages) return false;
 
     $extraFiles = [];
-    // The overview + FAQ live together alone on page 1 — the sample screenshot
+    // The FAQ + overview live together alone on page 1 — the sample screenshot
     // starts fresh on page 2 (Scott's explicit call: he was "about halfway down
     // the page" under the old layout where the image shared page 1 with the
     // intro; separating them means the sample now always starts at the top of
     // its own page, not partway down whatever's left after the intro's real
     // rendered height). The FAQ (sales_crm_letter_faq_html(), same copy as
-    // moretowns.com's own "How it works / Results / Pricing" FAQ) was added
-    // below the overview on this same page rather than as a whole extra page,
-    // to answer "why trust this" objections before the prospect even reaches
-    // the letter's own "owe me nothing" close — without growing the packet's
-    // total page count.
+    // moretowns.com's own "How it works / Results / Pricing" FAQ) comes FIRST
+    // on this page — Scott's explicit call — with the overview/sample-preview
+    // box below it, rather than as a whole extra page, to answer "why trust
+    // this" objections before the prospect even reaches the letter's own "owe
+    // me nothing" close — without growing the packet's total page count.
     $pagesHtml = '<div class="scrm-shot-page" style="page-break-after:always">'
-        . sales_crm_shot_caption_html($h1, $nearbyTowns, $serviceLabels)
-        . '<div class="scrm-shot-faq">' . sales_crm_letter_faq_html() . '</div>'
+        . sales_crm_letter_faq_html()
+        . '<div class="scrm-shot-overview">' . sales_crm_shot_caption_html($h1, $nearbyTowns, $serviceLabels) . '</div>'
         . '</div>';
     foreach ($pages as $i => $imgBytes) {
         $fname = "shot-page-$i.png";
@@ -79,7 +79,7 @@ function sales_crm_image_file_to_pdf(string $pngPath, string $outPdfPath, string
         . '.scrm-shot-page { width: 8.5in; box-sizing: border-box; padding: 0.3in 0.25in; }'
         . SALES_CRM_SHOT_CAPTION_CSS
         . SALES_CRM_FAQ_CSS
-        . '.scrm-shot-faq { margin-top: 0.22in; padding-top: 0.14in; border-top: 1pt solid #ccc; }'
+        . '.scrm-shot-overview { margin-top: 0.22in; padding-top: 0.14in; border-top: 1pt solid #ccc; }'
         . '.scrm-shot-frame { border: 2px solid #000; box-sizing: border-box; }'
         . '.scrm-shot-frame-first { margin-top: ' . SALES_CRM_SHOT_FIRST_PAGE_GAP_IN . 'in; }'
         . '.scrm-shot-frame img { width: 100%; display: block; }'
@@ -331,14 +331,16 @@ function sales_crm_letter_faq_html(): string
             ['Do I need a new website?', 'No. Your website stays the way it is. We add the town pages to it.'],
             ['What changes on my site?', 'One link in your footer, called Service Area. It opens a page that lists all your town pages.'],
             ['Does it work with my website?', 'It works with WordPress, which many small companies use. Not sure what you have? Send us your web address and we&rsquo;ll check.'],
-            ['Who gets the calls?', 'You do. They go straight to your phone.'],
+            ['Who gets the calls?', 'You do. Your pages use a tracking number that rings your phone, so you can see every call.'],
         ],
         'Results' => [
             ['How soon will I see calls?', 'It depends on the town and the trade, and nobody can honestly promise you a spot on Google. Your dashboard shows you exactly what comes in.'],
         ],
         'Pricing' => [
-            ['When does my monthly fee start?', 'Not until you&rsquo;ve gotten 5 real calls lasting a minute or more. The $99 to get started is the only cost before that.'],
+            ['When does my monthly fee start?', 'Not until you&rsquo;ve gotten 5 real calls lasting 60 seconds or more. The $99 to get started is the only cost before that.'],
+            ['What counts as a real call?', 'A call from your town pages that lasts 60 seconds or more. Spam and wrong numbers don&rsquo;t count.'],
             ['Can I cancel anytime?', 'Yes. There&rsquo;s no long-term contract &mdash; cancel whenever you want.'],
+            ['What happens to my pages if I cancel?', 'You can buy out the pages to keep them permanently. Otherwise, they come down.'],
             ['What if I want more towns, or I&rsquo;m in a different trade?', 'Your price depends on how many towns you want covered and your industry. Just ask.'],
         ],
     ];
