@@ -112,6 +112,7 @@ foreach ($leads as $lead) {
 (function() {
     var csrfToken = <?= json_encode($csrfToken) ?>;
     var requiresNextStep = <?= json_encode(array_values(array_filter(array_keys(sales_crm_status_labels()), 'sales_crm_status_requires_next_step'))) ?>;
+    var requiresLostReason = <?= json_encode(array_values(array_filter(array_keys(sales_crm_status_labels()), 'sales_crm_status_requires_lost_reason'))) ?>;
 
     function post(data) {
         var body = new URLSearchParams(Object.assign({csrf_token: csrfToken}, data));
@@ -126,6 +127,11 @@ foreach ($leads as $lead) {
         var date = prompt('Next step date (YYYY-MM-DD):', suggested);
         if (date === null) return null;
         return {next_step: step, next_step_date: date};
+    }
+    function promptLostReason() {
+        var reason = prompt('Why is this lead lost?');
+        if (reason === null || reason.trim() === '') return null;
+        return {lost_reason: reason};
     }
 
     var dragged = null;
@@ -149,6 +155,11 @@ foreach ($leads as $lead) {
                 if (ns === null) return; // cancelled — card stays put, nothing posted
                 data.next_step = ns.next_step;
                 data.next_step_date = ns.next_step_date;
+            }
+            if (requiresLostReason.indexOf(newStatus) !== -1) {
+                var lr = promptLostReason();
+                if (lr === null) return; // cancelled — card stays put, nothing posted
+                data.lost_reason = lr.lost_reason;
             }
             post(data).then(function(s) {
                 if (!s.ok) { alert(s.error || 'Save failed'); return; }

@@ -360,8 +360,10 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
 
 /**
  * Sales section's own tab bar — Today (admin/sales_today.php, the Sales CRM
- * add-on's Phase 4 dashboard), Prospecting (the existing lead-finder tool,
- * admin/sales.php), Niche Research (admin/sales_niche_research.php,
+ * add-on's Phase 4 dashboard), Customers (admin/sales_customers.php, added
+ * 2026-12-31 — CUSTOMERS_TAB_SPEC.md's genuinely separate post-sale system,
+ * linked to a lead only by lead_id), Prospecting (the existing lead-finder
+ * tool, admin/sales.php), Niche Research (admin/sales_niche_research.php,
  * added 2026-12-24) and Parameters (admin/sales_parameters.php, added
  * 2026-12-30 — the mailer letter's price/quote/calendar settings) — same
  * flat shape, no per-item param needed since none of these pages are scoped
@@ -371,10 +373,12 @@ function pluscities_sales_subtabs(string $activeKey): void {
     $tabs = [
         'today'          => ['sales_today.php', 'Today'],
         'pipeline'       => ['sales_pipeline.php', 'Pipeline'],
+        'customers'      => ['sales_customers.php', 'Customers'],
         'prospecting'    => ['sales.php', 'Prospecting'],
         'niche_research' => ['sales_niche_research.php', 'Niche Research'],
         'parameters'     => ['sales_parameters.php', 'Parameters'],
     ];
+    include __DIR__ . '/_sales_explainer.php';
     echo '<div class="pcadmin-subtabs">';
     foreach ($tabs as $key => [$href, $label]) {
         $class = $key === $activeKey ? ' class="active"' : '';

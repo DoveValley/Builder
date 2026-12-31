@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/sales_prospecting.php';
 require_once __DIR__ . '/../includes/sales_crm.php';
 require_once __DIR__ . '/../includes/sales_crm_demo.php';
+require_once __DIR__ . '/../includes/sales_customers.php';
 require_once __DIR__ . '/lpc_admin_layout.php';
 
 if (empty($_SESSION['admin_logged_in'])) { header('Location: login.php'); exit; }
@@ -35,6 +36,19 @@ $statusLabels = sales_crm_status_labels();
 $activity = sales_crm_list_activity($id);
 
 $linkedClientId = $lead['status'] === 'won' ? sales_crm_find_client_by_lead_id($id) : null;
+$customer = sales_customer_get($id);
+// A customer row can exist before any payment has landed — Won (manual or
+// otherwise) auto-creates an empty one so Pipeline and Customers never drift
+// apart (see sales_crm_change_status()). "Actually paid" is its own check,
+// separate from "a row exists," and is what decides which half of the
+// Sign-up & Customer card below renders.
+$customerPaid = $customer && $customer['upfront_paid_at'] !== '';
+$customerStageLabels = sales_customer_stage_labels();
+$signupSettings = sales_crm_settings_get();
+$latestSignupSent = $customerPaid ? null : sales_customer_latest_signup_sent($id);
+$customerCalls = $customerPaid ? sales_customer_list_calls($id) : [];
+$customerCallCounts = $customerPaid ? sales_customer_call_counts($id) : null;
+$customerFiles = $customerPaid ? sales_customer_list_files($id) : [];
 $demoServices = sales_crm_niche_services((string) $lead['niche']);
 $demos = sales_crm_list_demos($id);
 $suggestedTowns = array_values(array_filter(array_map('trim', explode(';', (string) ($lead['office_cities'] ?? ''))), fn($v) => $v !== ''));
@@ -95,6 +109,9 @@ $quickButtons = [
         Next step: <strong id="scrm-next-step-display"><?= $lead['next_step'] !== '' ? h($lead['next_step']) : '—' ?></strong>
         <?php if ($lead['next_step_date'] !== ''): ?> on <strong><?= h($lead['next_step_date']) ?></strong><?php endif; ?>
     </p>
+    <?php if ($lead['status'] === 'lost' && $lead['lost_reason'] !== ''): ?>
+        <p style="font-size:.84rem;color:var(--pc-muted,#52607a);margin:4px 0 0;">Lost reason: <strong><?= h($lead['lost_reason']) ?></strong></p>
+    <?php endif; ?>
     <?php if ($lead['status'] === 'won'): ?>
         <p style="margin:10px 0 0;">
             <?php if ($linkedClientId): ?>
@@ -199,11 +216,111 @@ $quickButtons = [
     </div>
 </div>
 
+<div class="pc-card">
+    <h3 style="margin-top:0;">Sign-up &amp; Customer</h3>
+    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin-top:-8px;">
+        A separate system from the status above &mdash; linked only by this lead's ID. Nothing here
+        is created until the upfront payment actually lands.
+    </p>
+
+    <?php if (!$customerPaid): ?>
+        <div class="scrm-field" style="max-width:320px;">
+            <label>Price tier to send</label>
+            <select id="scrm-signup-trade">
+                <?php foreach ($signupSettings['trades'] as $nicheKey => $trade): ?>
+                    <option value="<?= h($nicheKey) ?>" data-price="<?= (int) $trade['price'] ?>" data-link="<?= h($trade['stripe_link']) ?>" <?= $nicheKey === $lead['niche'] ? 'selected' : '' ?>>
+                        <?= h($trade['label']) ?> &mdash; $<?= (int) $trade['price'] ?>/mo<?= $trade['stripe_link'] === '' ? ' (no Stripe link set in Parameters)' : '' ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <p style="margin:10px 0;">
+            <button type="button" class="btn-sm-outline" id="scrm-copy-signup-btn">Copy message</button>
+            <button type="button" class="btn-sm-outline" id="scrm-mark-sent-btn">Mark as sent</button>
+        </p>
+        <?php if ($latestSignupSent): ?>
+            <p style="font-size:.84rem;color:var(--pc-muted,#52607a);">Link sent <?= h($latestSignupSent['created_at']) ?> UTC &mdash; <?= h($latestSignupSent['outcome']) ?></p>
+        <?php endif; ?>
+    <?php else: ?>
+        <div class="scrm-grid">
+            <div>
+                <h4 style="margin:0 0 6px;">Order</h4>
+                <p style="font-size:.84rem;margin:2px 0;">Stage: <strong><?= h($customerStageLabels[$customer['stage']] ?? $customer['stage']) ?></strong>
+                    <select id="scrm-stage-select" style="margin-left:8px;">
+                        <?php foreach (sales_customer_manual_stage_options() as $k => $label): ?>
+                            <option value="<?= h($k) ?>" <?= $customer['stage'] === $k ? 'selected' : '' ?>><?= h($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </p>
+                <p style="font-size:.84rem;margin:2px 0;">Payment collected: <strong><?= $customer['upfront_amount'] !== null ? '$' . number_format((float) $customer['upfront_amount'], 2) : '&mdash;' ?></strong><?= $customer['upfront_paid_at'] !== '' ? ' on ' . h($customer['upfront_paid_at']) . ' UTC' : '' ?></p>
+                <p style="font-size:.84rem;margin:2px 0;">Monthly price: <strong><?= $customer['monthly_price'] !== null ? '$' . number_format((float) $customer['monthly_price'], 0) : '&mdash;' ?></strong></p>
+                <p style="font-size:.84rem;margin:2px 0;">Terms: <strong><?= $customer['terms_accepted'] ? 'Accepted' : 'Not confirmed' ?></strong><?= $customer['terms_version'] !== '' ? ' (v' . h($customer['terms_version']) . ')' : '' ?></p>
+                <?php if (!$customer['terms_accepted']): ?><p style="color:#991b1b;font-size:.82rem;">Stripe didn't show the terms as accepted for this payment — check manually.</p><?php endif; ?>
+                <?php if ($customer['stripe_customer_id'] !== ''): ?><p style="font-size:.84rem;margin:2px 0;"><a href="https://dashboard.stripe.com/customers/<?= h($customer['stripe_customer_id']) ?>" target="_blank" rel="noopener">View in Stripe &rarr;</a></p><?php endif; ?>
+                <?php if ($customer['monthly_started_at'] !== ''): ?><p style="font-size:.84rem;margin:2px 0;">Monthly started: <strong><?= h($customer['monthly_started_at']) ?> UTC</strong></p><?php endif; ?>
+
+                <p style="margin:10px 0 2px;">
+                    <?php if ($customer['client_id'] !== ''): ?>
+                        <a class="btn-sm-outline" href="pluscities_clients.php?client_id=<?= h($customer['client_id']) ?>">View client &mdash; <?= h($customer['client_id']) ?></a>
+                    <?php else: ?>
+                        <a class="btn-open" href="pluscities_clients.php?from_lead=<?= (int) $id ?>">Create client</a>
+                        <button type="button" class="btn-sm-outline" id="scrm-link-client-btn">Link existing client</button>
+                    <?php endif; ?>
+                    <button type="button" class="btn-sm-outline" id="scrm-copy-thankyou-btn">Copy thank-you message</button>
+                </p>
+            </div>
+            <div>
+                <h4 style="margin:0 0 6px;">Setup form</h4>
+                <form id="scrm-setup-form">
+                    <div class="scrm-field"><label>Towns bought</label><input type="text" name="setup_towns" value="<?= h($customer['setup_towns']) ?>"></div>
+                    <div class="scrm-field"><label>Services bought</label><input type="text" name="setup_services" value="<?= h($customer['setup_services']) ?>"></div>
+                    <div class="scrm-field"><label>Phone calls should ring to</label><input type="text" name="setup_phone" value="<?= h($customer['setup_phone']) ?>"></div>
+                    <div class="scrm-field"><label>Website access</label><input type="text" name="setup_website_access" value="<?= h($customer['setup_website_access']) ?>"></div>
+                    <div class="scrm-field"><label>Claims confirmed (licensed/insured, etc.)</label><input type="text" name="setup_claims" value="<?= h($customer['setup_claims']) ?>"></div>
+                    <div class="scrm-field"><label>Who approves the pages</label><input type="text" name="setup_approver" value="<?= h($customer['setup_approver']) ?>"></div>
+                    <button type="submit" class="btn-open">Save setup</button>
+                    <span id="scrm-setup-saved" style="display:none;color:#166534;font-size:.82rem;margin-left:8px;">Saved</span>
+                </form>
+            </div>
+        </div>
+
+        <h4 style="margin:16px 0 6px;">Calls — <?= (int) $customerCallCounts['counted'] ?> of 5</h4>
+        <form id="scrm-call-form" style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;">
+            <input type="text" name="caller_number" placeholder="Caller's number" style="flex:1;min-width:140px;">
+            <input type="number" name="duration_seconds" placeholder="Seconds" style="width:100px;">
+            <button type="submit" class="btn-sm-outline">Add call</button>
+        </form>
+        <div id="scrm-calls-list">
+            <?php foreach ($customerCalls as $c): ?>
+                <div class="scrm-activity-item" data-call-id="<?= (int) $c['id'] ?>">
+                    <?= h($c['call_at']) ?> UTC &middot; <?= h($c['caller_number'] ?: 'unknown number') ?> &middot; <?= (int) $c['duration_seconds'] ?>s
+                    &middot; <span class="scrm-call-status"><?= h(str_replace('_', ' ', $c['review_status'])) ?></span>
+                    <?php if ($c['review_status'] === 'needs_review'): ?>
+                        &middot; <a href="#" class="scrm-call-review" data-call-id="<?= (int) $c['id'] ?>" data-status="counts">Counts</a>
+                        &middot; <a href="#" class="scrm-call-review" data-call-id="<?= (int) $c['id'] ?>" data-status="does_not_count">Doesn't count</a>
+                    <?php else: ?>
+                        &middot; <a href="#" class="scrm-call-review" data-call-id="<?= (int) $c['id'] ?>" data-status="needs_review">Undo</a>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <h4 style="margin:16px 0 6px;">Files</h4>
+        <div id="scrm-files-list">
+            <?php if (!$customerFiles): ?><p style="color:var(--pc-muted,#52607a);font-size:.84rem;">No files yet.</p><?php endif; ?>
+            <?php foreach ($customerFiles as $f): ?>
+                <div class="scrm-activity-item"><?= h($f['label']) ?> &middot; <?= h($f['original_filename']) ?> &middot; <?= h($f['uploaded_at']) ?> UTC</div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
 <script>
 (function() {
     var csrfToken = <?= json_encode($csrfToken) ?>;
     var leadId = <?= (int) $id ?>;
     var requiresNextStep = <?= json_encode(array_values(array_filter(array_keys($statusLabels), 'sales_crm_status_requires_next_step'))) ?>;
+    var requiresLostReason = <?= json_encode(array_values(array_filter(array_keys($statusLabels), 'sales_crm_status_requires_lost_reason'))) ?>;
 
     function post(data) {
         var body = new URLSearchParams(Object.assign({id: leadId, csrf_token: csrfToken}, data));
@@ -221,6 +338,12 @@ $quickButtons = [
         return {next_step: step, next_step_date: date};
     }
 
+    function promptLostReason() {
+        var reason = prompt('Why is this lead lost?');
+        if (reason === null || reason.trim() === '') return null;
+        return {lost_reason: reason};
+    }
+
     var statusSelect = document.getElementById('scrm-status-select');
     var prevStatus = statusSelect.value;
     statusSelect.addEventListener('change', function() {
@@ -230,6 +353,11 @@ $quickButtons = [
             var ns = promptNextStep();
             if (ns === null) { statusSelect.value = prevStatus; return; }
             extra = ns;
+        }
+        if (requiresLostReason.indexOf(status) !== -1) {
+            var lr = promptLostReason();
+            if (lr === null) { statusSelect.value = prevStatus; return; }
+            extra = Object.assign(extra, lr);
         }
         post(Object.assign({action: 'change_status', status: status}, extra)).then(function(s) {
             if (!s.ok) { alert(s.error || 'Save failed'); statusSelect.value = prevStatus; return; }
@@ -325,5 +453,126 @@ $quickButtons = [
             });
         });
     });
+
+    /* ---- Sign-up & Customer ---- */
+    function postCustomer(data) {
+        var body = new URLSearchParams(Object.assign({id: leadId, csrf_token: csrfToken}, data));
+        return fetch('sales_customer_save.php', {method: 'POST', body: body}).then(function(r) { return r.json(); });
+    }
+
+    var ownerFirstName = <?= json_encode($lead['owner_name'] !== '' ? explode(' ', $lead['owner_name'])[0] : '') ?>;
+    var leadTown = <?= json_encode($suggestedTowns[0] ?? '') ?>;
+    var signupTemplate = <?= json_encode($signupSettings['signup_message']) ?>;
+    var thankyouTemplate = <?= json_encode($signupSettings['thankyou_message']) ?>;
+    var refCode = <?= json_encode(sales_crm_reference_code($id)) ?>;
+
+    function fillTemplate(tpl, vars) {
+        var out = tpl;
+        Object.keys(vars).forEach(function(k) { out = out.split('{' + k + '}').join(vars[k]); });
+        return out;
+    }
+
+    var signupTradeSelect = document.getElementById('scrm-signup-trade');
+    function signupLink() {
+        if (!signupTradeSelect) return '';
+        var opt = signupTradeSelect.options[signupTradeSelect.selectedIndex];
+        var base = opt.dataset.link || '';
+        if (base === '') return '';
+        return base + (base.indexOf('?') === -1 ? '?' : '&') + 'client_reference_id=' + encodeURIComponent(refCode);
+    }
+
+    var copySignupBtn = document.getElementById('scrm-copy-signup-btn');
+    if (copySignupBtn) {
+        copySignupBtn.addEventListener('click', function() {
+            var opt = signupTradeSelect.options[signupTradeSelect.selectedIndex];
+            var link = signupLink();
+            if (link === '') { alert('No Stripe payment link set for this trade yet — add one in Parameters first.'); return; }
+            var text = fillTemplate(signupTemplate, {
+                'first name': ownerFirstName, 'town': leadTown, 'link': link, 'price': opt.dataset.price,
+            });
+            navigator.clipboard.writeText(text).then(function() {
+                copySignupBtn.textContent = 'Copied!'; setTimeout(function() { copySignupBtn.textContent = 'Copy message'; }, 1500);
+            });
+        });
+    }
+
+    var markSentBtn = document.getElementById('scrm-mark-sent-btn');
+    if (markSentBtn) {
+        markSentBtn.addEventListener('click', function() {
+            var opt = signupTradeSelect.options[signupTradeSelect.selectedIndex];
+            var link = signupLink();
+            if (link === '') { alert('No Stripe payment link set for this trade yet — add one in Parameters first.'); return; }
+            postCustomer({action: 'mark_link_sent', price_label: opt.textContent.trim(), link: link}).then(function(s) {
+                if (s.ok) window.location.reload(); else alert(s.error || 'Save failed');
+            });
+        });
+    }
+
+    var copyThankyouBtn = document.getElementById('scrm-copy-thankyou-btn');
+    if (copyThankyouBtn) {
+        copyThankyouBtn.addEventListener('click', function() {
+            var tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+            var day = tomorrow.toLocaleDateString('en-US', {weekday: 'long'});
+            var text = fillTemplate(thankyouTemplate, {'first name': ownerFirstName, 'day': day});
+            navigator.clipboard.writeText(text).then(function() {
+                copyThankyouBtn.textContent = 'Copied!'; setTimeout(function() { copyThankyouBtn.textContent = 'Copy thank-you message'; }, 1500);
+            });
+        });
+    }
+
+    var stageSelect = document.getElementById('scrm-stage-select');
+    if (stageSelect) {
+        stageSelect.addEventListener('change', function() {
+            postCustomer({action: 'change_stage', stage: stageSelect.value}).then(function(s) {
+                if (s.ok) window.location.reload(); else alert(s.error || 'Save failed');
+            });
+        });
+    }
+
+    var setupForm = document.getElementById('scrm-setup-form');
+    if (setupForm) {
+        setupForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var data = Object.fromEntries(new FormData(setupForm).entries());
+            data.action = 'update_setup';
+            postCustomer(data).then(function(s) {
+                var saved = document.getElementById('scrm-setup-saved');
+                if (s.ok) { saved.style.display = 'inline'; setTimeout(function() { saved.style.display = 'none'; }, 2000); }
+                else alert(s.error || 'Save failed');
+            });
+        });
+    }
+
+    var callForm = document.getElementById('scrm-call-form');
+    if (callForm) {
+        callForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var data = Object.fromEntries(new FormData(callForm).entries());
+            data.action = 'log_call';
+            postCustomer(data).then(function(s) {
+                if (s.ok) window.location.reload(); else alert(s.error || 'Save failed');
+            });
+        });
+    }
+
+    document.querySelectorAll('.scrm-call-review').forEach(function(a) {
+        a.addEventListener('click', function(e) {
+            e.preventDefault();
+            postCustomer({action: 'review_call', call_id: a.dataset.callId, status: a.dataset.status}).then(function(s) {
+                if (s.ok) window.location.reload(); else alert(s.error || 'Save failed');
+            });
+        });
+    });
+
+    var linkClientBtn = document.getElementById('scrm-link-client-btn');
+    if (linkClientBtn) {
+        linkClientBtn.addEventListener('click', function() {
+            var clientId = prompt('Client ID to link (as shown in its JSON filename, e.g. "apex-dental-institute"):');
+            if (!clientId) return;
+            postCustomer({action: 'link_existing_client', client_id: clientId.trim()}).then(function(s) {
+                if (s.ok) window.location.reload(); else alert(s.error || 'Save failed');
+            });
+        });
+    }
 })();
 </script>

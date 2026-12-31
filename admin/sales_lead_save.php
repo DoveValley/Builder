@@ -41,7 +41,8 @@ if ($action === 'change_status') {
     $status = (string) ($_POST['status'] ?? '');
     $nextStep = (string) ($_POST['next_step'] ?? '');
     $nextStepDate = (string) ($_POST['next_step_date'] ?? '');
-    $result = sales_crm_change_status($id, $status, $nextStep, $nextStepDate);
+    $lostReason = (string) ($_POST['lost_reason'] ?? '');
+    $result = sales_crm_change_status($id, $status, $nextStep, $nextStepDate, $lostReason);
     echo json_encode($result['ok'] ? ['ok' => true] : ['error' => $result['error']]);
     exit;
 }
@@ -67,7 +68,7 @@ if ($action === 'log_activity') {
     // apply the status change (with its own next-step/date requirement) first, so
     // a rejected status change doesn't leave an activity row with no status update.
     if (isset($_POST['status']) && $_POST['status'] !== '') {
-        $result = sales_crm_change_status($id, (string) $_POST['status'], (string) ($_POST['next_step'] ?? ''), (string) ($_POST['next_step_date'] ?? ''));
+        $result = sales_crm_change_status($id, (string) $_POST['status'], (string) ($_POST['next_step'] ?? ''), (string) ($_POST['next_step_date'] ?? ''), (string) ($_POST['lost_reason'] ?? ''));
         if (!$result['ok']) { echo json_encode(['error' => $result['error']]); exit; }
     } elseif (isset($_POST['next_step'])) {
         // No status change, but the quick button still carries a next step/date (the

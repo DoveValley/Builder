@@ -303,6 +303,23 @@ if ($_stripeWhSec === '') $_stripeWhSec = getenv('STRIPE_WEBHOOK_SECRET') ?: '';
 define('STRIPE_WEBHOOK_SECRET', $_stripeWhSec);
 unset($_stripeWhSec, $_stripeWhSecFile);
 
+// MoreTowns customer billing — a genuinely separate Stripe account from the
+// one above (that one is agencies paying for the PlusCities platform; this
+// one is a MoreTowns customer paying Scott for their town pages). Same
+// file-then-env priority, kept in its own files so the two accounts' keys
+// can never be mixed up by sharing a constant name.
+$_mtStripeKeyFile = __DIR__ . '/.moretowns_stripe_secret_key';
+$_mtStripeKey = file_exists($_mtStripeKeyFile) ? trim(file_get_contents($_mtStripeKeyFile)) : '';
+if ($_mtStripeKey === '') $_mtStripeKey = getenv('MORETOWNS_STRIPE_SECRET_KEY') ?: '';
+define('MORETOWNS_STRIPE_SECRET_KEY', $_mtStripeKey);
+unset($_mtStripeKey, $_mtStripeKeyFile);
+
+$_mtStripeWhSecFile = __DIR__ . '/.moretowns_stripe_webhook_secret';
+$_mtStripeWhSec = file_exists($_mtStripeWhSecFile) ? trim(file_get_contents($_mtStripeWhSecFile)) : '';
+if ($_mtStripeWhSec === '') $_mtStripeWhSec = getenv('MORETOWNS_STRIPE_WEBHOOK_SECRET') ?: '';
+define('MORETOWNS_STRIPE_WEBHOOK_SECRET', $_mtStripeWhSec);
+unset($_mtStripeWhSec, $_mtStripeWhSecFile);
+
 // CallTrackingMetrics agency API credentials (includes/calltrackingmetrics.php).
 // Same file-then-env priority as the keys above. Agency-level (Parent Settings),
 // not a single-account key, so it can act across every CTM sub-account by id.

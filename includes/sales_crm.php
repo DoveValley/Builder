@@ -48,6 +48,12 @@ function sales_crm_status_requires_next_step(string $status): bool
     return in_array($status, ['mailed', 'contacted', 'demo_booked', 'demo_done', 'won', 'later'], true);
 }
 
+/** Lost can't be saved without a reason — the spec's own status table: "Lost | needs a reason." */
+function sales_crm_status_requires_lost_reason(string $status): bool
+{
+    return $status === 'lost';
+}
+
 function sales_crm_reference_code(int $leadId): string { return 'MT-' . $leadId; }
 
 /**
@@ -71,11 +77,17 @@ function sales_crm_settings_defaults(): array
         'quote_name'             => 'Midway Press, Dallas',
         'setup_fee_waived_count' => 5,
         'trades'                 => [
-            'septic_system_service'             => ['label' => 'Septic', 'price' => 300, 'setup_fee_waived' => true],
-            'Foundation repair'                 => ['label' => 'Foundation repair', 'price' => 500, 'setup_fee_waived' => true],
-            'water_damage_restoration_service'   => ['label' => 'Restoration', 'price' => 500, 'setup_fee_waived' => true],
-            'medical_spa'                        => ['label' => 'Med spa', 'price' => 500, 'setup_fee_waived' => true],
+            'septic_system_service'             => ['label' => 'Septic', 'price' => 300, 'setup_fee_waived' => true, 'stripe_link' => ''],
+            'Foundation repair'                 => ['label' => 'Foundation repair', 'price' => 500, 'setup_fee_waived' => true, 'stripe_link' => ''],
+            'water_damage_restoration_service'   => ['label' => 'Restoration', 'price' => 500, 'setup_fee_waived' => true, 'stripe_link' => ''],
+            'medical_spa'                        => ['label' => 'Med spa', 'price' => 500, 'setup_fee_waived' => true, 'stripe_link' => ''],
         ],
+        // SIGNUP_TRACKING_SPEC.md — Scott makes each Stripe Payment Link himself
+        // in Stripe's dashboard and pastes it in above; this app only appends
+        // ?client_reference_id=MT-<id> to it, never creates a Checkout Session.
+        'terms_version'   => '',
+        'signup_message'  => "Hi {first name}, thanks for your time today. I'm looking forward to getting you more work in {town}.\n\nHere's your link to get started: {link}\n\nIt's \$99 today, which isn't refundable. After that you pay nothing until your new pages bring you 5 counted calls. Then it's \${price} a month, and you can cancel anytime.\n\nThe page will say Stripe. They handle my card payments. It only takes a couple of minutes.\n\nAny questions, just call or text me. Scott, 214-663-3693",
+        'thankyou_message' => "Got it, {first name}. Thank you, and welcome to MoreTowns! I'll call you {day} to go over your towns and services. It takes about 15 minutes, and we do the rest.",
     ];
 }
 
@@ -229,7 +241,7 @@ function sales_crm_find_client_by_lead_id(int $leadId): ?string
     return null;
 }
 
-function sales_crm_change_status(int $leadId, string $status, string $nextStep = '', string $nextStepDate = ''): array
+function sales_crm_change_status(int $leadId, string $status, string $nextStep = '', string $nextStepDate = '', string $lostReason = ''): array
 {
     $labels = sales_crm_status_labels();
     if (!isset($labels[$status])) return ['ok' => false, 'error' => 'Invalid status'];
@@ -237,14 +249,29 @@ function sales_crm_change_status(int $leadId, string $status, string $nextStep =
     if (sales_crm_status_requires_next_step($status) && (trim($nextStep) === '' || trim($nextStepDate) === '')) {
         return ['ok' => false, 'error' => $labels[$status] . ' needs a next step and a date before it can be saved.'];
     }
+    if (sales_crm_status_requires_lost_reason($status) && trim($lostReason) === '') {
+        return ['ok' => false, 'error' => $labels[$status] . ' needs a reason before it can be saved.'];
+    }
 
     $fields = ['status' => $status];
     if (trim($nextStep) !== '') $fields['next_step'] = $nextStep;
     if (trim($nextStepDate) !== '') $fields['next_step_date'] = $nextStepDate;
+    if (trim($lostReason) !== '') $fields['lost_reason'] = $lostReason;
     if ($status === 'mailed') $fields['mailed_at'] = gmdate('Y-m-d H:i:s');
 
     if (!sales_update_prospect($leadId, $fields)) return ['ok' => false, 'error' => 'Save failed'];
 
-    sales_crm_log_activity($leadId, 'status', $status, 'Status changed to ' . $labels[$status]);
+    sales_crm_log_activity($leadId, 'status', $status, 'Status changed to ' . $labels[$status] . (trim($lostReason) !== '' ? ': ' . $lostReason : ''));
+
+    // A lead reaching Won always becomes a Customer — whether that happened
+    // because the Stripe webhook already called sales_customer_ensure_exists()
+    // with real payment data, or because Scott set the dropdown to Won by
+    // hand (no payment data yet). Either order works: this call is a no-op
+    // if a customer row already exists (see its own docblock).
+    if ($status === 'won') {
+        require_once __DIR__ . '/sales_customers.php';
+        sales_customer_ensure_exists($leadId);
+    }
+
     return ['ok' => true, 'error' => null];
 }

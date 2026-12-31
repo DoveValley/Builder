@@ -21,6 +21,7 @@ $settings = sales_crm_settings_get();
 foreach ($settings['trades'] as $nicheKey => &$trade) {
     $trade['price'] = max(0, (int) ($_POST['trade_price'][$nicheKey] ?? $trade['price']));
     $trade['setup_fee_waived'] = isset($_POST['trade_setup_fee_waived'][$nicheKey]);
+    $trade['stripe_link'] = trim((string) ($_POST['trade_stripe_link'][$nicheKey] ?? ($trade['stripe_link'] ?? '')));
 }
 unset($trade);
 
@@ -30,6 +31,9 @@ $settings['quote_text'] = trim((string) ($_POST['quote_text'] ?? ''));
 $settings['quote_name'] = trim((string) ($_POST['quote_name'] ?? ''));
 $settings['calendar_link'] = trim((string) ($_POST['calendar_link'] ?? ''));
 $settings['sender_phone'] = trim((string) ($_POST['sender_phone'] ?? ''));
+$settings['terms_version'] = trim((string) ($_POST['terms_version'] ?? ''));
+$settings['signup_message'] = (string) ($_POST['signup_message'] ?? $settings['signup_message']);
+$settings['thankyou_message'] = (string) ($_POST['thankyou_message'] ?? $settings['thankyou_message']);
 
 $ok = sales_crm_settings_save($settings);
 header('Location: sales_parameters.php?msg=' . ($ok ? 'success:Parameters+saved' : 'error:Save+failed'));

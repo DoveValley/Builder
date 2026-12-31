@@ -76,6 +76,10 @@ $settings = sales_crm_settings_get();
         </div>
         <div></div>
     </div>
+    <div class="scrm-params-field" style="margin:-4px 0 10px;">
+        <label>Stripe payment link for this price (made in Stripe's dashboard, pasted here)</label>
+        <input type="text" name="trade_stripe_link[<?= h($nicheKey) ?>]" value="<?= h($trade['stripe_link'] ?? '') ?>" placeholder="https://buy.stripe.com/...">
+    </div>
     <?php endforeach; ?>
     <div class="scrm-params-field" style="max-width:220px;margin-top:10px;">
         <label>Setup fee waived for the first N companies</label>
@@ -102,6 +106,23 @@ $settings = sales_crm_settings_get();
         <div class="scrm-params-field"><label>Sender phone</label><input type="text" name="sender_phone" value="<?= h($settings['sender_phone']) ?>" placeholder="214-663-3693"></div>
     </div>
     <p style="font-size:.78rem;color:var(--pc-muted,#52607a);">The calendar QR code on the letter is generated fresh from this link every time a letter is printed — change the link here and the QR updates automatically, nothing to regenerate by hand.</p>
+</div>
+
+<div class="pc-card" style="margin-bottom:14px;">
+    <h3 style="margin-top:0;">Sign-up &amp; Terms</h3>
+    <div class="scrm-params-field" style="max-width:260px;">
+        <label>Terms version in force (the effective date on the live Terms page)</label>
+        <input type="text" name="terms_version" value="<?= h($settings['terms_version']) ?>" placeholder="e.g. 2027-01-05">
+    </div>
+    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:4px 0 14px;">Stamped onto every customer's record the day they pay, so it stays correct for them even after this changes. Only update this once a new Terms version is approved — SIGNUP_TRACKING_SPEC.md's own checkpoint.</p>
+    <div class="scrm-params-field" style="margin-bottom:12px;">
+        <label>Sign-up text (Copy message on a lead's company page fills in {first name}/{town}/{link}/{price})</label>
+        <textarea name="signup_message" rows="7" style="width:100%;padding:8px;border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.85rem;"><?= h($settings['signup_message']) ?></textarea>
+    </div>
+    <div class="scrm-params-field">
+        <label>Thank-you text (fills in {first name}/{day})</label>
+        <textarea name="thankyou_message" rows="3" style="width:100%;padding:8px;border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.85rem;"><?= h($settings['thankyou_message']) ?></textarea>
+    </div>
 </div>
 
 <button type="submit" class="pc-btn pc-btn-lime">Save parameters</button>

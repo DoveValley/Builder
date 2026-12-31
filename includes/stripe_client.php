@@ -23,15 +23,21 @@ function stripe_has_creds() {
  * @param array  $params form fields — Stripe's API takes
  *                        application/x-www-form-urlencoded, NOT JSON, for
  *                        every endpoint used here.
+ * @param string $apiKey Defaults to the agency-billing key (STRIPE_SECRET_KEY)
+ *                       so every existing call site is unaffected. Pass a
+ *                       different account's key (e.g. MORETOWNS_STRIPE_SECRET_KEY)
+ *                       to make the identical call against a different Stripe
+ *                       account, rather than hand-rolling a second HTTP client.
  * @return array{ok:bool, code:int, data:array, error:string}
  */
-function stripe_request($method, $path, $params = []) {
-    if (!stripe_has_creds()) {
+function stripe_request($method, $path, $params = [], $apiKey = null) {
+    if ($apiKey === null) $apiKey = STRIPE_SECRET_KEY;
+    if ($apiKey === '') {
         return ['ok' => false, 'code' => 0, 'data' => [], 'error' => 'Stripe secret key not configured'];
     }
     $url = 'https://api.stripe.com/v1/' . ltrim($path, '/');
     $opts = [
-        'headers' => ['Authorization: Bearer ' . STRIPE_SECRET_KEY],
+        'headers' => ['Authorization: Bearer ' . $apiKey],
         'timeout' => 15,
     ];
     if ($method === 'GET' && $params) {
