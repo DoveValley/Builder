@@ -421,6 +421,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
         <a class="btn-sm-outline" href="sales_add_lead.php">+ Add a lead</a>
         <a class="btn-sm-outline" href="sales_coverage.php">Search Coverage</a>
+        <a class="btn-sm-outline" href="sales_jobs.php">Search Jobs</a>
     </form>
 
     <div class="sales-bar-label" style="margin-top:14px;">Actions on selected leads</div>

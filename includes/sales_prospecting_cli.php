@@ -18,7 +18,12 @@
  *
  * Usage: php includes/sales_prospecting_cli.php --run-id=X --niche=label
  *   --search-term=term --is-category=0|1 --niche-keyword=keyword
- *   --cities=<json array of {city,state,ss,lat,lng,radius_km}>
+ *   --cities-file=<path to a JSON file of [{city,state,ss,lat,lng,radius_km}]>
+ *   (or --cities=<the same JSON inline>, for a direct manual invocation —
+ *   sales_launch_job() itself always uses --cities-file=, a city list large
+ *   enough to carry a real "finish this state" sweep has been confirmed to
+ *   outright fail as a single argv string well under the system's own
+ *   documented ARG_MAX in at least one real execution environment)
  *   --businesses-per-city=20 --domain-rank=0|1 --domain-contains=septic
  *
  * --domain-contains is an optional substring filter (case-insensitive) checked
@@ -43,7 +48,7 @@ require_once __DIR__ . '/multisite/batch.php'; // ms_pid_start_time() — livene
 require_once __DIR__ . '/../admin/infra/lib/keywords.php';
 
 $runId = ''; $niche = ''; $searchTerm = ''; $isCategory = false; $nicheKeyword = '';
-$citiesArg = ''; $businessesPerCity = 20; $domainRankEnabled = false; $domainContains = '';
+$citiesArg = ''; $citiesFile = ''; $businessesPerCity = 20; $domainRankEnabled = false; $domainContains = '';
 foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--run-id='))              $runId = substr($a, 9);
     if (str_starts_with($a, '--niche='))                $niche = substr($a, 8);
@@ -51,6 +56,7 @@ foreach (array_slice($argv, 1) as $a) {
     if (str_starts_with($a, '--is-category='))          $isCategory = substr($a, 14) === '1';
     if (str_starts_with($a, '--niche-keyword='))        $nicheKeyword = substr($a, 16);
     if (str_starts_with($a, '--cities='))                $citiesArg = substr($a, 9);
+    if (str_starts_with($a, '--cities-file='))           $citiesFile = substr($a, 14);
     if (str_starts_with($a, '--businesses-per-city='))    $businessesPerCity = (int) substr($a, 22);
     if (str_starts_with($a, '--domain-rank='))            $domainRankEnabled = substr($a, 14) === '1';
     if (str_starts_with($a, '--domain-contains='))        $domainContains = substr($a, 18);
@@ -58,6 +64,13 @@ foreach (array_slice($argv, 1) as $a) {
 if ($searchTerm === '') $searchTerm = $niche; // back-compat guard, should always be set by the launcher
 if ($runId === '' || !preg_match('/^[A-Za-z0-9._-]{1,64}$/', $runId)) {
     fwrite(STDERR, "Missing or invalid run-id\n"); exit(2);
+}
+// --cities-file= (sales_launch_job()'s own normal path, since Dec 2026 — a city list
+// can run well past what a single argv string can safely carry) takes priority;
+// --cities= stays supported for any direct CLI invocation (manual testing, an older
+// caller) that still wants to pass the list inline.
+if ($citiesFile !== '') {
+    $citiesArg = (string) @file_get_contents($citiesFile);
 }
 $cities = json_decode($citiesArg, true);
 $cities = is_array($cities) ? $cities : [];
@@ -296,4 +309,8 @@ if ($domainRankEnabled && $newDomainsThisRun) {
 
 $failed = $errors > 0 && $foundNew === 0 && $skippedKnown === 0;
 $writeStatus($failed ? 'failed' : 'done', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors);
+// Pure input, not a record worth keeping like the status JSON is — removed once this
+// run is done so these don't quietly accumulate (a full-state sweep's city list can be
+// a few hundred KB each).
+if ($citiesFile !== '') @unlink($citiesFile);
 exit($failed ? 1 : 0);

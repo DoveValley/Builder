@@ -332,6 +332,11 @@ function sales_coverage_missing_cities(string $searchTerm, string $state, int $r
     $out = [];
     foreach ($all as $c) {
         if (isset($done[$c['id']])) continue;
+        // Same validation admin/sales_launch.php already applies to a manually-picked
+        // city — a real gap found live: fleet.db has a handful of rows with no
+        // coordinates at all, which would otherwise reach the CLI worker and fail
+        // that one city's search instead of being skipped before ever launching.
+        if ($c['lat'] === '' || $c['lng'] === '') continue;
         $out[] = [
             'city' => $c['city'], 'state' => $c['state_name'], 'ss' => $c['ss'],
             'lat' => $c['lat'], 'lng' => $c['lng'], 'radius_km' => $radiusKm,
@@ -1538,16 +1543,21 @@ function sales_launch_job(array $niche, array $cities, int $businessesPerCity, b
         }
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_prospecting_cli.php';
+        // Written to a file rather than inlined as a --cities= argv string — a real
+        // "Finish this state"/"search every state" run can carry well over a
+        // thousand cities, and a single command-line argument that large has been
+        // confirmed to fail outright ("Argument list too long") well under the
+        // system's own documented ARG_MAX, in at least one real execution
+        // environment this runs in. A file has no such ceiling.
+        $citiesFile = $dir . '/' . $runId . '.cities.json';
+        file_put_contents($citiesFile, json_encode($cities));
         $args = [
             '--run-id=' . $runId,
             '--niche=' . $niche['niche_label'],
             '--search-term=' . $niche['search_term'],
             '--is-category=' . ($niche['is_category'] ? '1' : '0'),
             '--niche-keyword=' . $niche['niche_keyword'],
-            // Each picked city carries its OWN radius now — a single JSON arg rather than
-            // --states=/--cities-per-state=/--radius-km=. Safe as one escapeshellarg()'d
-            // string: even a few dozen cities is a couple KB, far under any shell limit.
-            '--cities=' . json_encode($cities),
+            '--cities-file=' . $citiesFile,
             '--businesses-per-city=' . $businessesPerCity,
             '--domain-rank=' . ($domainRankEnabled ? '1' : '0'),
             '--domain-contains=' . $domainContains,
