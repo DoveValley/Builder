@@ -312,6 +312,54 @@ function ctm_list_calls(string $accountId, string $startDate, string $endDate, i
     ];
 }
 
+/**
+ * The account's Do Not Call list — confirmed live 2026-12-31 against the real API
+ * (CTM's own docs weren't reachable to verify this up front; found via a third-party
+ * API reference and confirmed by actually adding a number and reading it back).
+ *
+ * Follows `next_page` as a cursor — confirmed live 2026-12-31 that this DOES paginate
+ * (a per_page query param is accepted but not honored; the real page size is a fixed
+ * 100), by hitting the exact bug a non-paginating version would: a 116-entry list
+ * came back as 100 items with no indication anything was missing except a caller
+ * independently knowing 9 specific numbers it had just added weren't in the result.
+ * Stops once a page returns fewer than 100 items (the real end-of-list signal) or no
+ * `next_page` at all; the iteration cap is a safety net, not an expected ceiling.
+ * @return array{ok:bool,numbers?:string[],error?:string}
+ */
+function ctm_list_do_not_calls(string $accountId): array
+{
+    $numbers = [];
+    $page = null;
+    for ($i = 0; $i < 50; $i++) {
+        $query = $page !== null ? ['page' => $page] : [];
+        $r = ctm_request('GET', "/accounts/{$accountId}/do_not_calls.json", $query, null, $accountId);
+        if (!$r['ok']) return $r;
+        $items = $r['data']['items'] ?? [];
+        foreach ($items as $it) $numbers[] = $it['number'] ?? '';
+        $next = $r['data']['next_page'] ?? null;
+        if (count($items) < 100 || $next === null) break;
+        $page = $next;
+    }
+    return ['ok' => true, 'numbers' => array_filter($numbers)];
+}
+
+/**
+ * Adds one number to the account's Do Not Call list — confirmed live 2026-12-31:
+ * blocks that caller from reaching ANY tracking number on THIS account going forward.
+ * Account-scoped only — tried the `agency` param (documented in a third-party API
+ * reference as optional) and it did NOT propagate to a second sub-account under the
+ * same real agency_id, confirmed by checking that account's own list came back empty
+ * right after. Call this once per account a number needs blocking on; there's no
+ * working agency-wide shortcut despite the parameter existing.
+ * @return array{ok:bool,error?:string}
+ */
+function ctm_add_do_not_call(string $accountId, string $numberE164): array
+{
+    $r = ctm_request('POST', "/accounts/{$accountId}/do_not_calls.json", [], ['number' => $numberE164], $accountId);
+    if (!$r['ok']) return $r;
+    return ['ok' => true];
+}
+
 /** One page of every number owned under a sub-account — used to find a number's id when only its phone value is known (purchase doesn't get re-fetched by phone alone anywhere else). */
 function ctm_list_numbers(string $accountId, int $page = 1): array
 {
