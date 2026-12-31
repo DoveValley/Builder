@@ -37,6 +37,10 @@
         </thead>
         <tbody>
             <tr>
+                <td class="se-tab">Today</td>
+                <td class="se-does">The day-to-day worklist: Overdue, Calls due today, Demos today. This is where you actually work the phone, not where leads get created.</td>
+            </tr>
+            <tr>
                 <td class="se-tab">Prospecting</td>
                 <td class="se-does">Where every lead starts &mdash; found by search, filtered, reviewed. Click a business name to open its company page. Check boxes and click <strong>Build demos + printouts</strong> to send a batch of leads into the mail pipeline.</td>
             </tr>
@@ -47,10 +51,6 @@
             <tr>
                 <td class="se-tab">(build &amp; print, one or many)</td>
                 <td class="se-does">A single lead's company page has its own <strong>Build demo + printout</strong> button; Prospecting's checkboxes do the same thing for several at once. Either way it builds the preview page(s) in the background, then <strong>Print all</strong> makes one combined PDF (letter + sample page per lead, in order) plus a matching mailing-labels PDF. <strong>Mark as mailed</strong> sets the status and the next call date automatically &mdash; printing alone never changes the status.</td>
-            </tr>
-            <tr>
-                <td class="se-tab">Today</td>
-                <td class="se-does">The day-to-day worklist: Overdue, Calls due today, Demos today. This is where you actually work the phone, not where leads get created.</td>
             </tr>
             <tr>
                 <td class="se-tab">Pipeline</td>
