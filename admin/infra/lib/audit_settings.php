@@ -77,6 +77,20 @@ function infra_audit_settings_defaults(): array
         // history back to 2021 for OTHER businesses sharing it — see the warning in
         // ctm_list_calls() — so this is deliberately not "all of it."
         'calls_backfill_days'   => 180,
+        // calls_audit_mass_callers()'s flagging bar — a caller_number touching this
+        // many or more DIFFERENT fleet domains is a scanner/spam network, not a
+        // customer. Confirmed live 2026-12-31: at 5+, 110 numbers accounted for ~62%
+        // of all calls fleet-wide, including a 237-domain SMS bot at 0s every time.
+        // Scott may want this lower (3-4) to catch more — the 3-4 domain band showed
+        // the same short, uniform-duration signature as the confirmed 5+ bots when
+        // checked live, not an obviously different (i.e. real-customer-shopping-
+        // around) pattern, but a real person comparing 2-3 repair quotes is also
+        // plausible at the low end, so this is a judgement call, not a measured fact.
+        'mass_caller_domain_threshold' => 5,
+        // An additional, optional floor — require this many total calls too, not just
+        // domain spread. Default 1 means "no extra filter" (every flagged number
+        // already has at least 1 call by definition).
+        'mass_caller_min_calls' => 1,
     ];
 }
 
@@ -118,6 +132,10 @@ function infra_audit_settings_clean(array $raw): array
         })($raw['ctm_account_ids'] ?? null),
         'calls_engaged_seconds' => $int($raw['calls_engaged_seconds'] ?? null, 5,  300, $d['calls_engaged_seconds']),
         'calls_backfill_days'   => $int($raw['calls_backfill_days']   ?? null, 7,  730, $d['calls_backfill_days']),
+        // 2 is the floor, not 1 — a number touching just 1 OTHER domain besides its
+        // own first call is not "many domains" by any reading of the word.
+        'mass_caller_domain_threshold' => $int($raw['mass_caller_domain_threshold'] ?? null, 2, 50, $d['mass_caller_domain_threshold']),
+        'mass_caller_min_calls'        => $int($raw['mass_caller_min_calls']        ?? null, 1, 100, $d['mass_caller_min_calls']),
     ];
 }
 

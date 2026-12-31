@@ -59,6 +59,10 @@ $fasCsrf = $csrf ?? ($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
              'Talk time (not ring time) at or above this counts as a real, connected call. Measured 2026-10-21: 14 of the last 15 calls on the one configured account were 0-3s talk time &mdash; rang, never connected. A starting guess, not yet validated against real outcomes.'],
             ['Calls backfill window', 'calls_backfill_days', 'number', 'days', 'calls',
              'How far back the FIRST sync reaches for a newly-added account. After that, sync is incremental from its own cursor regardless of this value.'],
+            ['Mass-caller domain threshold', 'mass_caller_domain_threshold', 'number', 'domains', 'calls',
+             'A phone number that has called this many or more DIFFERENT fleet domains is flagged as a scanner/spam network, not a customer. Confirmed live 2026-12-31 at the default of 5: 110 numbers accounted for ~62% of all calls fleet-wide. Lower to flag more (3-4 domains showed the same short, uniform-duration signature as the confirmed 5+ bots when checked live) &mdash; but a real person comparing 2-3 repair quotes is also plausible at the low end, so this is a judgement call, not a measured fact.'],
+            ['Mass-caller min calls', 'mass_caller_min_calls', 'number', 'calls', 'calls',
+             'An additional, optional floor &mdash; also require this many total calls before flagging, not just domain spread. Default 1 is a no-op (every flagged number already has at least 1 call by definition).'],
         ];
         foreach ($fields as [$label, $key, $type, $suffix, $affects, $help]): ?>
             <tr style="border-top:1px solid #f1f5f9">

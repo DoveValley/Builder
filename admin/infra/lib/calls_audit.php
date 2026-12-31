@@ -294,17 +294,15 @@ function calls_audit_duration_buckets(array $rows, int $engagedAt): array
     return $ranges;
 }
 
-/** A caller_number touching this many or more DIFFERENT fleet domains is flagged by
- *  calls_audit_mass_callers() as a scanner/robocall network rather than a customer. */
-const CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD = 5;
-
 /**
- * A caller_number that dialed CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD+ DIFFERENT
- * fleet domains is not a customer — a real person doesn't call dozens of unrelated
- * appliance/pest/mold/restoration businesses. Confirmed live 2026-12-31: 96 such
- * numbers account for 1,971 of the fleet's 3,191 total calls (62%), including one
- * number that hit 237 different domains at exactly 0 seconds duration every time — a
- * line-liveness probe, not a person.
+ * A caller_number that dialed mass_caller_domain_threshold+ DIFFERENT fleet domains
+ * (default 5, a Fleet audit settings knob — see infra/lib/audit_settings.php) is not
+ * a customer — a real person doesn't call dozens of unrelated appliance/pest/mold/
+ * restoration businesses. Confirmed live 2026-12-31: at the default 5, 110 numbers
+ * accounted for ~62% of all calls fleet-wide, including one number that hit 237
+ * different domains at exactly 0 seconds duration every time — turned out on
+ * inspection to be an SMS marketing bot, not a call scanner. mass_caller_min_calls
+ * is an additional optional floor (default 1 — no-op unless raised).
  *
  * Distinct from calls_audit_call_rows()'s existing "repeat callers only" filter —
  * that one only catches the SAME number calling the SAME domain more than once, which
@@ -321,15 +319,24 @@ const CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD = 5;
 function calls_audit_mass_callers(?array $scope = null): array
 {
     $db = calls_audit_db();
-    $rows = $db->query('
+    $st = $db->prepare('
         SELECT caller_number, COUNT(DISTINCT domain) AS domains_hit, COUNT(*) AS calls,
                AVG(duration) AS avg_duration, MAX(called_at) AS last_called_at
         FROM ctm_call
         WHERE caller_number != \'\'
         GROUP BY caller_number
-        HAVING COUNT(DISTINCT domain) >= ' . CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD . '
+        HAVING COUNT(DISTINCT domain) >= :threshold AND COUNT(*) >= :min_calls
         ORDER BY domains_hit DESC
-    ')->fetchAll(PDO::FETCH_ASSOC);
+    ');
+    // bindValue() with an explicit type, NOT execute([...]) — confirmed live 2026-12-31
+    // that execute() binds every value as PDO::PARAM_STR regardless of PHP type, and a
+    // bound STRING compared against an INTEGER aggregate inside HAVING silently matched
+    // zero rows here (a literal `>= 5` in the SQL text works fine; `>= :threshold` bound
+    // as '5' does not) — a real, reproduced gotcha, not a guess.
+    $st->bindValue(':threshold', (int) infra_audit_setting('mass_caller_domain_threshold'), PDO::PARAM_INT);
+    $st->bindValue(':min_calls', (int) infra_audit_setting('mass_caller_min_calls'), PDO::PARAM_INT);
+    $st->execute();
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
 
     if ($scope === null || !$rows) return $rows;
 

@@ -58,6 +58,18 @@ $AUDITS = [
         'script'   => BASE_DIR . '/tools/audit_fleet_calls.php',
         'busy'     => 'The calls sync is already running — wait for it to finish.',
     ],
+    // On-demand only, deliberately no cron — Scott: "I don't wanna make it self
+    // maintaining with a cron... can I put a button I periodically push." Reuses the
+    // exact same script tools/ctm_block_mass_callers.php already runs by hand from the
+    // CLI (--apply baked in here via 'args' below, same script either way — the
+    // terminal and the button can never disagree about what it does).
+    'mass_caller_block' => [
+        'dir'      => BASE_DIR . '/admin/infra/state/masscallerblock',
+        'sentinel' => '__MASSCALLERBLOCK_DONE__',
+        'script'   => BASE_DIR . '/tools/ctm_block_mass_callers.php',
+        'args'     => ['--apply'],
+        'busy'     => 'The mass-caller block is already running — wait for it to finish.',
+    ],
 ];
 
 $action = (string) ($_GET['action'] ?? '');
@@ -101,7 +113,7 @@ switch ($action) {
     case 'run':
         if (!$cfg) { http_response_code(400); echo json_encode(['error' => 'This audit has no job to run.']); break; }
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); echo json_encode(['error' => 'POST required.']); break; }
-        echo json_encode(ms_launch_job($cfg['dir'], $cfg['sentinel'], $cfg['busy'], $cfg['script'], []));
+        echo json_encode(ms_launch_job($cfg['dir'], $cfg['sentinel'], $cfg['busy'], $cfg['script'], $cfg['args'] ?? []));
         break;
 
     case 'rows':
