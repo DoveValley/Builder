@@ -3,10 +3,9 @@
  * admin/sales_lead.php — Sales CRM add-on's company detail page
  * (SALES_CRM_SPEC.md). Thin view: all data access goes through
  * includes/sales_prospecting.php (the lead itself) and includes/sales_crm.php
- * (statuses, activity, the MT- reference code). Phase 1 only — no demo
- * build button yet (Phase 2) and no Pipeline/Today lists linking here yet
- * (Phases 4-5); reached today by sales.php's business-name links and its
- * "Open lead" jump box.
+ * (statuses, activity, the MT- reference code). Reached by sales.php's
+ * business-name links and its "Open lead" jump box, and from the Today
+ * and Pipeline tabs.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';

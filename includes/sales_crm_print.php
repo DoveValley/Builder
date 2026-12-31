@@ -337,8 +337,8 @@ function sales_crm_letter_faq_html(): string
             ['How soon will I see calls?', 'It depends on the town and the trade, and nobody can honestly promise you a spot on Google. Your dashboard shows you exactly what comes in.'],
         ],
         'Pricing' => [
-            ['When does my monthly fee start?', 'Not until you&rsquo;ve gotten 5 real calls lasting 60 seconds or more. The $99 to get started is the only cost before that.'],
-            ['What counts as a real call?', 'A call from your town pages that lasts 60 seconds or more. Spam and wrong numbers don&rsquo;t count.'],
+            ['When does my monthly fee start?', 'Not until you&rsquo;ve gotten 5 counted calls lasting 60 seconds or more. The $99 to get started is the only cost before that.'],
+            ['What makes a call count?', 'A counted call is one from your town pages that lasts 60 seconds or more. Spam and wrong numbers don&rsquo;t count.'],
             ['Can I cancel anytime?', 'Yes. There&rsquo;s no long-term contract &mdash; cancel whenever you want.'],
             ['What happens to my pages if I cancel?', 'You can buy out the pages to keep them permanently. Otherwise, they come down.'],
             ['What if I want more towns, or I&rsquo;m in a different trade?', 'Your price depends on how many towns you want covered and your industry. Just ask.'],
@@ -461,8 +461,8 @@ function sales_crm_letter_html(array $lead, array $demo): ?string
         . '<div class="s"><div class="n">2</div><div><b>We do all the work.</b>We tailor the pages to your towns, host them and keep them updated for Google and AI.</div></div>'
         . '<div class="s"><div class="n">3</div><div><b>We connect them to your site.</b>One small plugin and they&rsquo;re on. No rebuild, no downtime, and the calls go straight to you.</div></div>'
         . '<div class="s"><div class="n">4</div><div><b>You see the results.</b>Your dashboard shows the calls your pages bring in, so you know what you&rsquo;re paying for.</div></div>'
-        . '<div class="offer"><h2>$99 to start. <em>No monthly fee</em> until you get 5 real calls.</h2>'
-        . '<p>A real call lasts a minute or more.' . ($monthlyPrice !== '' ? ' After five, plans start at ' . h($monthlyPrice) . ' a month.' : '') . ' Cancel anytime.</p></div>'
+        . '<div class="offer"><h2>$99 to start. <em>No monthly fee</em> until you get 5 counted calls.</h2>'
+        . '<p>A counted call lasts a minute or more.' . ($monthlyPrice !== '' ? ' After five, plans start at ' . h($monthlyPrice) . ' a month.' : '') . ' Cancel anytime.</p></div>'
         . $quoteHtml
         . '<div class="cta">' . ($calendarQrB64 !== '' ? '<img src="' . $calendarQrB64 . '" alt="Calendar QR code">' : '')
         . '<div class="m"><div class="big">Let&rsquo;s set up our 15 minutes.</div>Scan to pick a time, or go to<br><b>' . h($calendarLink) . '</b></div>'
