@@ -170,6 +170,21 @@ function sales_db(): PDO
     if (!in_array('price_quoted', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN price_quoted REAL');
     }
+    // Clone Detector (see sales_clone_sketch()'s docblock) — '' = not yet
+    // checked, 'clean' = fingerprinted, matches no other saved lead, 'flagged' =
+    // shares its site template with at least one other saved lead. clone_detail
+    // is the human-readable evidence (which other domain(s) matched); clone_fingerprint
+    // is the normalized-content hash itself, kept so a later lead can match against
+    // this one without re-fetching this lead's homepage again.
+    if (!in_array('clone_flag', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN clone_flag TEXT DEFAULT ""');
+    }
+    if (!in_array('clone_detail', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN clone_detail TEXT DEFAULT ""');
+    }
+    if (!in_array('clone_fingerprint', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN clone_fingerprint TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -794,14 +809,19 @@ function sales_normalize_domain(string $urlOrDomain): string
 }
 
 /**
- * One GET of a business's own homepage — shared by sales_check_wordpress() and
- * sales_detect_office_cities() so each business costs ONE fetch, not two; both
- * read from the SAME downloaded body instead of each re-requesting the page.
+ * One GET of a business's own homepage — shared by sales_check_wordpress(),
+ * sales_detect_office_cities(), and sales_clone_sketch() so each business
+ * costs ONE fetch, not two or three; all of them read from the SAME downloaded
+ * body instead of each re-requesting the page. follow_redirects=true because a
+ * lead's saved `website_url` is whatever the ORIGINAL Maps-era discovery
+ * resolved — confirmed live 2026-12-31 that a real lead's stored URL
+ * (http://www.…) now 301s, and without this flag every check above silently
+ * got the ~170-byte redirect stub instead of the real page.
  */
 function sales_fetch_homepage(string $url): array
 {
     require_once __DIR__ . '/../admin/infra/lib/http.php';
-    return infra_http('GET', $url, ['timeout' => 12, 'verify' => false]);
+    return infra_http('GET', $url, ['timeout' => 12, 'verify' => false, 'follow_redirects' => true]);
 }
 
 /**
@@ -1101,6 +1121,115 @@ function sales_detect_office_cities(array $fetched): array
 }
 
 /**
+ * Best-effort "is this homepage a copy of a mass-produced template" signal — real
+ * rank-and-rent/lead-gen operators spin up many city-branded domains from ONE
+ * shared site template, swapping the city/phone AND a few other per-instance
+ * details (a "nearby towns we serve" list, a testimonial name) per domain
+ * (confirmed live 2026-12-31: vicksburgconcreterepairandleveling.com's own
+ * footer still read "Shreveport Concrete Repair And Leveling," a leftover from
+ * the template it was cloned from — and shreveportconcreterepairandleveling.com
+ * really is a saved lead in this same database). An exact full-page hash was
+ * tried FIRST and confirmed, against that real pair, to miss the match — the
+ * two pages are mostly identical but not byte-for-byte, because of those other
+ * per-instance details. What's here instead is a "sketch": break the stripped
+ * page text into overlapping 6-word shingles, hash each one, and keep the 24
+ * smallest hash values (a standard cheap near-duplicate-detection trick — no
+ * library, just sort-and-slice). Two pages sharing most of their wording keep
+ * most of the same smallest-hashes even where a few sections differ; two
+ * unrelated pages essentially never do. Calibrated live 2026-12-31: the real
+ * Vicksburg/Shreveport pair shares 12 of 24 sketch values; three confirmed-
+ * unrelated real leads (salinafoundationrepair.com, conroefoundationrepairpros.com,
+ * foundationrepairmishawaka.com) share 0-2 of 24 with each other and with
+ * Vicksburg. sales_clone_siblings() flags a match at >= 8/24 — well above that
+ * noise floor, well below the one real confirmed match.
+ *
+ * Strips the lead's own city and every digit (phone numbers, zips, copyright
+ * years) out of the visible text first. Deliberately does NOT also strip the
+ * business name's other words (e.g. "concrete," "repair," "leveling") —
+ * confirmed live 2026-12-31 that doing so (on a lead literally named
+ * "Shreveport Concrete Repair And Leveling") gutted that exact service-type
+ * wording from the ENTIRE page, which is precisely the generic template text
+ * this function needs intact to prove two clones share it. Only a proper-noun
+ * place name is safe to remove as "this lead's own variable"; the rest of a
+ * business name is core content, not a per-clone swap.
+ *
+ * Returns null when there isn't enough real content left to sketch reliably
+ * (a dead/parked/error page, or a page that's mostly images/script) rather
+ * than risk two near-empty pages falsely "matching" each other.
+ * @return int[]|null up to 24 ints, ascending
+ */
+function sales_clone_sketch(array $fetched, string $city): ?array
+{
+    $body = $fetched['raw'] ?? '';
+    if ($body === '' || $fetched['error'] !== '') return null;
+
+    $html = (string) preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', ' ', $body);
+    $text = strtolower(strip_tags($html));
+    $text = (string) preg_replace('/\d+/', ' ', $text); // phone numbers, years, zips — not template signal
+
+    $cityToken = preg_quote(strtolower(trim($city)), '/');
+    if ($cityToken !== '' && strlen($cityToken) >= 3) {
+        $text = (string) preg_replace('/\b' . $cityToken . '\b/', ' ', $text);
+    }
+    $text = (string) preg_replace('/[^a-z\s]/', ' ', $text);
+    $text = trim((string) preg_replace('/\s+/', ' ', $text));
+    if (strlen($text) < 400) return null; // too little left to sketch reliably
+
+    $words = explode(' ', $text);
+    $shingleLen = 6;
+    $hashes = [];
+    for ($i = 0; $i + $shingleLen <= count($words); $i++) {
+        $hashes[] = hexdec(substr(sha1(implode(' ', array_slice($words, $i, $shingleLen))), 0, 8));
+    }
+    sort($hashes);
+    return array_slice(array_values(array_unique($hashes)), 0, 24);
+}
+
+/** How sales_clone_sketch()'s int[] is actually stored in the clone_fingerprint TEXT column. */
+function sales_clone_sketch_encode(array $sketch): string
+{
+    return implode(',', $sketch);
+}
+
+/** @return int[] */
+function sales_clone_sketch_decode(string $encoded): array
+{
+    if ($encoded === '') return [];
+    return array_map('intval', explode(',', $encoded));
+}
+
+/**
+ * Every OTHER saved lead (any niche — the same lead-gen network can run more
+ * than one service template) whose own sketch shares at least 8 of 24 values
+ * with $sketch — the clone's "who else is built from this same site" list,
+ * via sales_clone_sketch()'s near-duplicate overlap, not exact equality (an
+ * exact-hash version was tried first and missed the one real confirmed pair —
+ * see that function's docblock for the live calibration numbers behind 8/24).
+ * Loads every OTHER lead's stored sketch and compares in PHP, not SQL — there's
+ * no way to express "array overlap count" as a single indexed WHERE clause.
+ * Fine at current scale (low thousands of checked leads); would need an actual
+ * near-duplicate index (e.g. LSH banding) to stay cheap at a much larger scale,
+ * not attempted here as that scale doesn't exist yet. Excludes $excludeId (the
+ * lead being checked right now).
+ * @param int[] $sketch
+ * @return array<array{id:int,domain:string}>
+ */
+function sales_clone_siblings(array $sketch, int $excludeId): array
+{
+    if (!$sketch) return [];
+    $stmt = sales_db()->prepare("SELECT id, domain, clone_fingerprint FROM sales_prospects WHERE clone_fingerprint != '' AND id != ?");
+    $stmt->execute([$excludeId]);
+    $siblings = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $other = sales_clone_sketch_decode($row['clone_fingerprint']);
+        if (count(array_intersect($sketch, $other)) >= 8) {
+            $siblings[] = ['id' => (int) $row['id'], 'domain' => $row['domain']];
+        }
+    }
+    return $siblings;
+}
+
+/**
  * Parses an already-downloaded sitemap.xml body — shared by the one-at-a-time
  * path below and the concurrent discovery path (sales_check_businesses_concurrent())
  * so the two can't drift on what counts as a url/child-sitemap. Counts
@@ -1361,8 +1490,10 @@ function sales_list_prospects(array $filters = []): array
         $where[] = 'domain LIKE ? ESCAPE \'\\\'';
         $params[] = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $filters['domain']) . '%';
     }
-    // Four simple presence checks — "does it have X at all," not a threshold like
+    // Simple presence checks — "does it have X at all," not a threshold like
     // min_dr/min_reviews already cover. 'yes'/'no'; anything else (blank) means "any."
+    // (Reviews had one of these too — "has_reviews" — until min_reviews >= 1 made it
+    // redundant; removed 2026-12-31.)
     if (!empty($filters['has_facebook'])) {
         $where[] = $filters['has_facebook'] === 'yes' ? "facebook_url != ''" : "facebook_url = ''";
     }
@@ -1371,13 +1502,17 @@ function sales_list_prospects(array $filters = []): array
     }
     if (!empty($filters['has_rank'])) {
         // > 0, not just IS NOT NULL — a domain genuinely checked and scored DR 0 is
-        // not a useful signal here, same reasoning as has_reviews below. Confirmed
-        // live 2026-12-20: 606 real leads have domain_rank = 0, and "Has rank" was
-        // wrongly including every one of them.
+        // not a useful signal here. Confirmed live 2026-12-20: 606 real leads have
+        // domain_rank = 0, and "Has rank" was wrongly including every one of them.
         $where[] = $filters['has_rank'] === 'yes' ? 'domain_rank > 0' : '(domain_rank IS NULL OR domain_rank = 0)';
     }
-    if (!empty($filters['has_reviews'])) {
-        $where[] = $filters['has_reviews'] === 'yes' ? 'google_review_count > 0' : '(google_review_count IS NULL OR google_review_count = 0)';
+    // 'not_checked' means the generic equality match below would be comparing
+    // against the empty string, which !empty() always treats as "no filter" —
+    // so it needs its own branch rather than joining the plain niche/state/
+    // is_wordpress equality loop above.
+    if (!empty($filters['clone_flag'])) {
+        $where[] = $filters['clone_flag'] === 'not_checked' ? "clone_flag = ''" : 'clone_flag = ?';
+        if ($filters['clone_flag'] !== 'not_checked') $params[] = $filters['clone_flag'];
     }
     // Scopes to an explicit set of ids — the results table's row checkboxes, for a
     // bulk action launched against a hand-picked selection rather than "everything
@@ -1696,6 +1831,37 @@ function sales_launch_social_lookup_job(array $filters): array
         }
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_social_lookup_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * Runs the Clone Detector (sales_clone_sketch()) against every SAVED lead
+ * matching $filters that hasn't been checked yet (clone_flag === ''). A real
+ * background job (includes/sales_detect_clone_cli.php), same shape as the
+ * office backfill: free (no paid API), one real homepage fetch per lead.
+ * Shares the SAME launch lock as discovery/rank/office/social/keyword-verify —
+ * one background job of any kind at a time, deliberately.
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function sales_launch_clone_detector_job(array $filters): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_detect_clone_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];

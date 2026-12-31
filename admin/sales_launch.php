@@ -28,7 +28,11 @@
  *   - POST action=social_lookup: launches includes/sales_social_lookup_cli.php
  *     detached via sales_launch_social_lookup_job() — a BBB profile (rating +
  *     link) and Facebook page link for every checked lead missing either one.
- *   All four bulk actions above take `ids` (JSON array of sales_prospects ids —
+ *   - POST action=clone_detector: launches includes/sales_detect_clone_cli.php
+ *     detached via sales_launch_clone_detector_job() — the Clone Detector, flags
+ *     every checked lead not yet checked that shares its site template with
+ *     another saved lead.
+ *   All five bulk actions above take `ids` (JSON array of sales_prospects ids —
  *   the results table's row checkboxes), NOT the dropdown filters above the
  *   table — a past bug here (the filters were silently dropped, see commit
  *   51730693) had these launches re-matching the FULL unfiltered table; scoping
@@ -151,6 +155,13 @@ if (($_POST['action'] ?? '') === 'social_lookup') {
     $ids = sales_launch_ids_from_post();
     if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
     echo json_encode(sales_launch_social_lookup_job(['ids' => $ids]));
+    exit;
+}
+
+if (($_POST['action'] ?? '') === 'clone_detector') {
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_clone_detector_job(['ids' => $ids]));
     exit;
 }
 

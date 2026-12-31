@@ -556,6 +556,7 @@ function fmt_date(string $iso): string {
                 <?php include __DIR__ . '/_fleet_index.php'; ?>
                 <?php include __DIR__ . '/_fleet_rank.php'; ?>
                 <?php include __DIR__ . '/_fleet_calls.php'; ?>
+                <?php include __DIR__ . '/_fleet_mass_callers.php'; ?>
                 <?php include __DIR__ . '/_fleet_revenue.php'; ?>
                 <?php include __DIR__ . '/_fleet_audit_settings.php'; ?>
             </div>

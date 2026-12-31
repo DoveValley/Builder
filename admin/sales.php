@@ -51,7 +51,7 @@ $filters = [
     'has_facebook'  => trim((string) ($_GET['has_facebook'] ?? '')),
     'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
     'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
-    'has_reviews'   => trim((string) ($_GET['has_reviews'] ?? '')),
+    'clone_flag'    => trim((string) ($_GET['clone_flag'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
@@ -411,10 +411,11 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <option value="yes" <?= $filters['has_rank'] === 'yes' ? 'selected' : '' ?>>Has rank</option>
             <option value="no" <?= $filters['has_rank'] === 'no' ? 'selected' : '' ?>>No rank</option>
         </select>
-        <select name="has_reviews" onchange="this.form.submit()" title="Does it have any Google reviews?">
-            <option value="">Reviews: any</option>
-            <option value="yes" <?= $filters['has_reviews'] === 'yes' ? 'selected' : '' ?>>Has reviews</option>
-            <option value="no" <?= $filters['has_reviews'] === 'no' ? 'selected' : '' ?>>No reviews</option>
+        <select name="clone_flag" onchange="this.form.submit()" title="Flagged as sharing its site template with another saved lead?">
+            <option value="">Clone check: any</option>
+            <option value="not_checked" <?= $filters['clone_flag'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
+            <option value="clean" <?= $filters['clone_flag'] === 'clean' ? 'selected' : '' ?>>Clean</option>
+            <option value="flagged" <?= $filters['clone_flag'] === 'flagged' ? 'selected' : '' ?>>Flagged</option>
         </select>
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
@@ -430,6 +431,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline" disabled>Look up domain rank</button>
         <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline" disabled>Backfill office cities (WordPress only)</button>
         <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
+        <button type="button" id="sales-clone-detector-btn" class="btn-sm-outline" disabled>Check for clones</button>
         <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:220px;">
         <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline" disabled>Verify homepage contains phrase</button>
         <button type="button" id="sales-build-demos-btn" class="btn-sm-outline" disabled>Build demos + printouts</button>
@@ -456,13 +458,14 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <th><?= sales_sort_link('bbb_accredited', 'BBB Accredited', $filters) ?></th>
             <th>Facebook</th>
             <th>Keyword Check</th>
+            <th>Clone Check</th>
             <th>Status</th>
             <th>Notes</th>
             <th></th>
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="18" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="19" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
@@ -473,7 +476,8 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                         data-is-wordpress="<?= h($r['is_wordpress']) ?>"
                         data-office-missing="<?= ($r['office_cities'] === '' && $r['is_wordpress'] === 'yes') ? '1' : '0' ?>"
                         data-bbb-missing="<?= $r['bbb_url'] === '' ? '1' : '0' ?>"
-                        data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>">
+                        data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>"
+                        data-clone-missing="<?= $r['clone_flag'] === '' ? '1' : '0' ?>">
                 </td>
                 <td><a href="sales_lead.php?id=<?= (int) $r['id'] ?>"><?= h($r['business_name']) ?></a></td>
                 <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
@@ -502,6 +506,11 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                     </span>
                     <div style="color:var(--pc-muted,#52607a);font-size:.74rem;">"<?= h($r['homepage_keyword']) ?>"</div>
                 <?php endif; ?></td>
+                <td><?php if ($r['clone_flag'] === 'flagged'): ?>
+                    <span class="sales-pill sales-pill-no" title="<?= h($r['clone_detail']) ?>">Flagged</span>
+                <?php elseif ($r['clone_flag'] === 'clean'): ?>
+                    <span class="sales-pill sales-pill-yes">Clean</span>
+                <?php else: ?>&mdash;<?php endif; ?></td>
                 <td>
                     <select class="sales-status-select" data-id="<?= (int) $r['id'] ?>">
                         <?php foreach ($statusLabels as $k => $label): ?>
@@ -924,6 +933,12 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far found something.',
             stale: 'The lookup stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'clone_detector' ? ({
+            running: 'Checking ' + s.done + ' of ' + s.total + ' sites for a shared template&hellip; (' + s.found_new + ' flagged so far)',
+            done: 'Done — flagged ' + s.found_new + ' of ' + s.total + ' leads as sharing a template with another saved lead.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far were flagged.',
+            stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -1113,10 +1128,11 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     var bulkRankBtn = document.getElementById('sales-bulk-rank-btn');
     var backfillBtn = document.getElementById('sales-backfill-offices-btn');
     var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
+    var cloneBtn = document.getElementById('sales-clone-detector-btn');
     var verifyBtn = document.getElementById('sales-verify-keyword-btn');
     var verifyPhraseInput = document.getElementById('sales-verify-phrase');
     var buildDemosBtn = document.getElementById('sales-build-demos-btn');
-    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, verifyBtn, buildDemosBtn].filter(Boolean);
+    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, verifyBtn, buildDemosBtn].filter(Boolean);
 
     function selectedRows() { return rowCheckboxes.filter(function(cb) { return cb.checked; }); }
 
@@ -1209,6 +1225,27 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                 progressCard.style.display = 'block';
                 poll(s.run_id);
             }).catch(function(err) { alert('Could not reach the server to start the lookup: ' + err); resetBtn(); });
+        });
+    }
+
+    /* ---- Clone Detector, scoped to the checked selection — a real background job ---- */
+    if (cloneBtn) {
+        cloneBtn.addEventListener('click', function() {
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var missing = rows.filter(function(cb) { return cb.dataset.cloneMissing === '1'; });
+            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for clones.'); return; }
+            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a shared site template with another saved lead. '
+                + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            cloneBtn.disabled = true; cloneBtn.textContent = 'Starting…';
+            var resetBtn = function() { cloneBtn.textContent = 'Check for clones'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'clone_detector', ids: idsParam(rows), csrf_token: csrfToken });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the check: ' + err); resetBtn(); });
         });
     }
 

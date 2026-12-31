@@ -294,6 +294,56 @@ function calls_audit_duration_buckets(array $rows, int $engagedAt): array
     return $ranges;
 }
 
+/** A caller_number touching this many or more DIFFERENT fleet domains is flagged by
+ *  calls_audit_mass_callers() as a scanner/robocall network rather than a customer. */
+const CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD = 5;
+
+/**
+ * A caller_number that dialed CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD+ DIFFERENT
+ * fleet domains is not a customer — a real person doesn't call dozens of unrelated
+ * appliance/pest/mold/restoration businesses. Confirmed live 2026-12-31: 96 such
+ * numbers account for 1,971 of the fleet's 3,191 total calls (62%), including one
+ * number that hit 237 different domains at exactly 0 seconds duration every time — a
+ * line-liveness probe, not a person.
+ *
+ * Distinct from calls_audit_call_rows()'s existing "repeat callers only" filter —
+ * that one only catches the SAME number calling the SAME domain more than once, which
+ * is exactly backwards for this pattern: a scanner hits each domain exactly ONCE, so
+ * it never trips a per-domain repeat count at all.
+ *
+ * $scope limits which FLAGGED numbers are shown (at least one call lands on a domain
+ * in scope) — "is this number a mass caller" is still decided fleet-wide regardless
+ * of scope, since that's a real property of the number, not of whichever niche is
+ * currently being viewed.
+ * @param ?array $scope domain(lower) => true, from infra_audit_scope() — null means every synced domain.
+ * @return array<array{caller_number:string,domains_hit:int,calls:int,avg_duration:float,last_called_at:string}>
+ */
+function calls_audit_mass_callers(?array $scope = null): array
+{
+    $db = calls_audit_db();
+    $rows = $db->query('
+        SELECT caller_number, COUNT(DISTINCT domain) AS domains_hit, COUNT(*) AS calls,
+               AVG(duration) AS avg_duration, MAX(called_at) AS last_called_at
+        FROM ctm_call
+        WHERE caller_number != \'\'
+        GROUP BY caller_number
+        HAVING COUNT(DISTINCT domain) >= ' . CALLS_AUDIT_MASS_CALLER_DOMAIN_THRESHOLD . '
+        ORDER BY domains_hit DESC
+    ')->fetchAll(PDO::FETCH_ASSOC);
+
+    if ($scope === null || !$rows) return $rows;
+
+    $numbers = array_column($rows, 'caller_number');
+    $placeholders = implode(',', array_fill(0, count($numbers), '?'));
+    $st = $db->prepare("SELECT DISTINCT caller_number, domain FROM ctm_call WHERE caller_number IN ($placeholders)");
+    $st->execute($numbers);
+    $inScopeNumbers = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if (isset($scope[$r['domain']])) $inScopeNumbers[$r['caller_number']] = true;
+    }
+    return array_values(array_filter($rows, fn($r) => isset($inScopeNumbers[$r['caller_number']])));
+}
+
 /** Hard cap on individual call rows returned per request — a scope/filter combo that
  *  still matches more than this is reported as truncated (see calls_audit_call_rows),
  *  never silently cut with no sign anything was dropped. */

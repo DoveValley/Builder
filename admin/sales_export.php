@@ -24,7 +24,7 @@ $filters = [
     'has_facebook'  => trim((string) ($_GET['has_facebook'] ?? '')),
     'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
     'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
-    'has_reviews'   => trim((string) ($_GET['has_reviews'] ?? '')),
+    'clone_flag'    => trim((string) ($_GET['clone_flag'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? '')),
     'dir'           => trim((string) ($_GET['dir'] ?? '')),
 ];
@@ -37,7 +37,8 @@ $out = fopen('php://output', 'w');
 $columns = ['id', 'business_name', 'phone', 'domain', 'website_url', 'niche', 'niche_keyword', 'city', 'state',
     'office_cities', 'google_rating', 'google_review_count', 'is_wordpress', 'sitemap_url_count', 'domain_rank',
     'bbb_rating', 'bbb_url', 'bbb_accredited', 'facebook_url',
-    'homepage_keyword', 'homepage_keyword_match', 'status', 'notes', 'found_at', 'last_checked_at'];
+    'homepage_keyword', 'homepage_keyword_match', 'clone_flag', 'clone_detail',
+    'status', 'notes', 'found_at', 'last_checked_at'];
 fputcsv($out, $columns);
 foreach ($rows as $row) {
     fputcsv($out, array_map(fn($c) => $row[$c] ?? '', $columns));
