@@ -14,6 +14,82 @@
  */
 
 /**
+ * The Reporting card's actual content — clicks table + the last 30 days of
+ * calls (with recordings) — pulled out of admin/pluscities_engagement.php so
+ * the client-facing admin/client_portal_reporting.php can show a client their
+ * OWN results through the exact same code, not a second copy that could
+ * drift. Read-only by design: no Setup/DNI-configuration controls here,
+ * since a client should only ever see their results, not manage tracking-
+ * number setup. Assumes includes/calltrackingmetrics.php is already loaded
+ * by the caller, same convention as every other cross-file call in this app.
+ */
+function pluscities_render_reporting_card(array $client, string $clientId): void
+{
+    $counts = pluscities_click_counts($clientId);
+    $niche  = $client['niche_id'] ? pluscities_niche_resolved($client['niche_id']) : null;
+    ?>
+    <div class="pc-card">
+        <h3 style="margin-top:0;">Reporting</h3>
+        <?php if (!$counts): ?>
+            <p style="color:var(--pc-muted,#52607a);">No clicks recorded yet.</p>
+        <?php else: ?>
+            <table class="pc-engage-table">
+                <tr><th>Page</th><th>Phone clicks</th><th>Contact Us clicks</th></tr>
+                <?php foreach ($counts as $pageId => $row):
+                    $label = trim(
+                        pluscities_service_label($niche, $row['service_key'] ?? null) . ' — ' .
+                        ($row['city_id'] ? pluscities_city_label($row['city_id']) : ''),
+                        ' —'
+                    );
+                ?>
+                    <tr>
+                        <td><?= h($label !== '' ? $label : $pageId) ?></td>
+                        <td><?= (int) $row['phone_click'] ?></td>
+                        <td><?= (int) $row['contact_click'] ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        <?php endif; ?>
+
+        <h4 style="margin:22px 0 8px;">Calls (last 30 days)</h4>
+        <?php
+            $ctmAccountId = trim((string) ($client['ctm_account_id'] ?? ''));
+            $bareNumbers  = array_values(array_filter(array_map(
+                fn($n) => preg_replace('/[^0-9]/', '', $n['number'] ?? ''),
+                $client['dni_numbers'] ?? []
+            )));
+            $bareNumbers = array_map(fn($n) => (strlen($n) === 11 && $n[0] === '1') ? substr($n, 1) : $n, $bareNumbers);
+        ?>
+        <?php if ($ctmAccountId === '' || !$bareNumbers): ?>
+            <p style="color:var(--pc-muted,#52607a);">No tracking numbers set up yet — nothing to show here.</p>
+        <?php else:
+            $callsResult = ctm_calls_for_numbers($ctmAccountId, $bareNumbers, date('Y-m-d', strtotime('-30 days')), date('Y-m-d'));
+        ?>
+            <?php if (!$callsResult['ok']): ?>
+                <p style="color:#b91c1c;">Couldn't load call data right now.</p>
+            <?php elseif (!$callsResult['calls']): ?>
+                <p style="color:var(--pc-muted,#52607a);">No calls to these numbers in the last 30 days.</p>
+            <?php else: ?>
+                <table class="pc-engage-table">
+                    <tr><th>When</th><th>Duration</th><th>Number</th><th>Caller</th><th>Status</th><th>Recording</th></tr>
+                    <?php foreach ($callsResult['calls'] as $call): ?>
+                        <tr>
+                            <td><?= h($call['called_at']) ?></td>
+                            <td><?= (int) $call['duration'] ?>s</td>
+                            <td><?= h($call['tracking_number_format']) ?></td>
+                            <td><?= h($call['caller_number_format']) ?></td>
+                            <td><?= h($call['status']) ?></td>
+                            <td><?php if ($call['audio_url']): ?><a href="<?= h($call['audio_url']) ?>" target="_blank">Play</a><?php endif; ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
+/**
  * HMAC token a page's tracking beacon must present to log a click for that
  * exact page_id — scoped to ONE page, never the client's real API key. The
  * token necessarily ships in public page source (it has to run in the

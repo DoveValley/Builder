@@ -1,7 +1,10 @@
 <?php
 /**
- * admin/client_portal.php — the End Client's one screen: read-only reporting
- * on their own pages, nothing else. Rebuilt 2026-11-24 against the current
+ * admin/client_portal.php — the End Client's Pages screen: read-only status
+ * on their own pages, nothing else (see admin/client_portal_reporting.php
+ * for the actual clicks/calls Reporting screen — split out 2026-12-31; this
+ * file used to be mislabeled "Reporting" while only ever showing page
+ * approval status). Rebuilt 2026-11-24 against the current
  * PlusCities data model (pluscities_clients/*.json + pluscities.db) — the
  * previous version of this file (deleted 2026-11-23 in the LPC retirement)
  * was built against the old LPC client record shape and would not have
@@ -59,13 +62,13 @@ if (!empty($_GET['msg'])) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reporting — <?= h($businessName) ?></title>
+<title>Pages — <?= h($businessName) ?></title>
 <link rel="stylesheet" href="../assets/css/style.css">
 <?php $_adminCssMtime = css_minify_to(__DIR__ . '/../assets/css/admin.src.css', __DIR__ . '/../assets/css/admin.css'); ?>
 <link rel="stylesheet" href="../assets/css/admin.css?v=<?= (int) $_adminCssMtime ?>">
 <?php lpc_admin_head_assets(); ?>
 </head>
-<?php lpc_admin_open('reporting', 'Reporting'); ?>
+<?php lpc_admin_open('pages', 'Pages'); ?>
 <style>
 .pc-report-table{width:100%;border-collapse:collapse;}
 .pc-report-table th{text-align:left;font-size:.74rem;color:var(--pc-muted,#52607a);background:#f9fafb;padding:8px 12px;}

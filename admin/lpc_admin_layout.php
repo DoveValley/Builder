@@ -144,14 +144,21 @@ body.admin-body{margin:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,sa
 function lpc_admin_nav_items(): array {
     $role = lpc_current_actor_role();
 
-    // An End Client has exactly one screen (this one) and no business on
-    // any of the editing/approval/agency pages below — every one of those
-    // redirects an end_client session straight back here anyway, so the
-    // nav shouldn't offer them in the first place.
+    // An End Client has exactly two screens — Pages (their site's own page
+    // list/approval) and Reporting (clicks + calls, read-only version of
+    // admin/pluscities_engagement.php's own Reporting card) — and no
+    // business on any of the editing/agency pages below; every one of those
+    // redirects an end_client session straight back here anyway, so the nav
+    // shouldn't offer them in the first place. Split into two items
+    // 2026-12-31 — previously one single item was mislabeled "Reporting"
+    // while actually showing page-approval status, which is a different
+    // thing from an actual reporting screen.
     if ($role === 'end_client') {
         return [
-            ['key' => 'reporting', 'href' => 'client_portal.php', 'label' => 'Reporting',
+            ['key' => 'pages', 'href' => 'client_portal.php', 'label' => 'Pages',
                 'icon' => '<path d="M3 3v18h18M7 14l4-4 3 3 5-6"/>'],
+            ['key' => 'reporting', 'href' => 'client_portal_reporting.php', 'label' => 'Reporting',
+                'icon' => '<path d="M3 3v18h18M7 9h10M7 13h7M7 17h4"/>'],
         ];
     }
 
