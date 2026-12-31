@@ -32,6 +32,15 @@ if (!$lead) {
 $id = (int) $lead['id'];
 sales_crm_migrate_notes_once($id);
 
+$alert = null;
+if (!empty($_GET['msg'])) {
+    $raw = (string) $_GET['msg'];
+    if (strpos($raw, ':') !== false) {
+        [$type, $text] = explode(':', $raw, 2);
+        if (in_array($type, ['success', 'error', 'warning'], true)) $alert = ['type' => $type, 'text' => $text];
+    }
+}
+
 $statusLabels = sales_crm_status_labels();
 $activity = sales_crm_list_activity($id);
 
@@ -88,6 +97,8 @@ $quickButtons = [
 </head>
 <?php lpc_admin_open('sales', 'Sales'); ?>
 <?php pluscities_sales_subtabs('prospecting'); ?>
+
+<?php if ($alert): ?><div class="alert alert-<?= h($alert['type']) ?>"><?= h($alert['text']) ?></div><?php endif; ?>
 
 <div class="pc-card">
     <div class="scrm-top">
