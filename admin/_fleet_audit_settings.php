@@ -63,6 +63,10 @@ $fasCsrf = $csrf ?? ($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
              'A phone number that has called this many or more DIFFERENT fleet domains is flagged as a scanner/spam network, not a customer. Confirmed live 2026-12-31 at the default of 5: 110 numbers accounted for ~62% of all calls fleet-wide. Lower to flag more (3-4 domains showed the same short, uniform-duration signature as the confirmed 5+ bots when checked live) &mdash; but a real person comparing 2-3 repair quotes is also plausible at the low end, so this is a judgement call, not a measured fact.'],
             ['Mass-caller min calls', 'mass_caller_min_calls', 'number', 'calls', 'calls',
              'An additional, optional floor &mdash; also require this many total calls before flagging, not just domain spread. Default 1 is a no-op (every flagged number already has at least 1 call by definition).'],
+            ['Burst min calls', 'mass_caller_burst_min_calls', 'number', 'calls', 'calls',
+             'A SECOND, independent flagging rule &mdash; the opposite shape from the domain threshold above: a number hammering ONE site repeatedly instead of spreading across many. Flags when a number has at least this many calls AND every single one is under the Burst max duration below. Confirmed live 2026-12-31 against 3 real numbers the domain-spread rule missed: one called the same site 8 times over a month at exactly 0s each; two others called one site 5-7 times within a single minute.'],
+            ['Burst max duration', 'mass_caller_burst_max_seconds', 'number', 'seconds', 'calls',
+             'The duration ceiling for the Burst rule above &mdash; checks the LONGEST of the number&rsquo;s calls, not the average, so one real answered call is enough to clear a number of this rule entirely.'],
         ];
         foreach ($fields as [$label, $key, $type, $suffix, $affects, $help]): ?>
             <tr style="border-top:1px solid #f1f5f9">

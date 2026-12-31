@@ -1,12 +1,15 @@
 <?php
 /**
- * The mass-caller filter — phone numbers that have called mass_caller_domain_threshold+
- * DIFFERENT fleet domains (a Fleet audit settings knob, default 5), almost certainly a
- * scanner/robocall network rather than real customers. Confirmed live 2026-12-31 while
- * reviewing which domains were "getting real calls": at the default threshold, 110
- * such numbers account for ~62% of all calls stored at the time, including one number
- * that hit 237 different domains at exactly 0 seconds every time (turned out on
- * inspection to be an SMS marketing bot, not a call scanner).
+ * The mass-caller filter — phone numbers flagged by calls_audit_mass_callers() on
+ * either of two rules (see that function's docblock for the full detail and the real
+ * numbers behind each): SPREAD (calling mass_caller_domain_threshold+ DIFFERENT fleet
+ * domains, default 5 — a scanner working through the fleet) or BURST (mass_caller_
+ * burst_min_calls+ calls, default 5, every one under mass_caller_burst_max_seconds,
+ * default 20s — hammering one site repeatedly instead of spreading). Confirmed live
+ * 2026-12-31: SPREAD alone caught 110 numbers (~62% of all calls fleet-wide, including
+ * a 237-domain SMS marketing bot); BURST caught 3 more SPREAD missed entirely (one
+ * calling a single domain 8 times over a month at exactly 0s each, two others redial-
+ * bursting one domain 5-7 times within a single minute).
  *
  * ⚠ ONE PLACE ONLY, same reasoning as the other fleet boxes — do not add this to
  * batch.php or rollout.php.
@@ -24,25 +27,30 @@
 require_once __DIR__ . '/infra/lib/calls_audit.php';
 
 $fmcThreshold = (int) infra_audit_setting('mass_caller_domain_threshold');
+$fmcBurstMinCalls = (int) infra_audit_setting('mass_caller_burst_min_calls');
+$fmcBurstMaxSeconds = (int) infra_audit_setting('mass_caller_burst_max_seconds');
 $fmcRows = calls_audit_mass_callers($faScope ?? null);
 $fmcCalls = array_sum(array_column($fmcRows, 'calls'));
 $fmcTotalCalls = (int) calls_audit_db()->query('SELECT COUNT(*) FROM ctm_call')->fetchColumn();
 $fmcColour = $fmcRows ? '#b45309' : '#94a3b8';
 $fmcCsrf = $csrf ?? ($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
+$fmcReasonLabel = ['spread' => 'Spread', 'burst' => 'Burst', 'spread+burst' => 'Spread + Burst'];
 ?>
 <div id="fmc" class="card" style="margin:0 0 16px;padding:12px 14px;border-left:3px solid <?= $fmcColour ?>">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <strong style="font-size:.92rem">Mass caller filter</strong>
+        <a href="#" onclick="fmcInfo();return false;" title="What this flags, and what the button does"
+           style="text-decoration:none;color:#94a3b8;font-size:1.05rem">&#9432;</a>
         <span style="font-size:.85rem">
             <?php if (!$fmcRows): ?>
-                <span style="color:#64748b">No numbers crossing <?= $fmcThreshold ?>+ domains in this view.</span>
+                <span style="color:#64748b">No numbers flagged in this view.</span>
             <?php else: ?>
                 <strong><?= count($fmcRows) ?></strong>
-                <span style="color:#64748b">number<?= count($fmcRows) === 1 ? '' : 's' ?> each calling <?= $fmcThreshold ?>+ different sites</span>
+                <span style="color:#64748b">number<?= count($fmcRows) === 1 ? '' : 's' ?> flagged (spread across <?= $fmcThreshold ?>+ sites, or bursting <?= $fmcBurstMinCalls ?>+ calls under <?= $fmcBurstMaxSeconds ?>s)</span>
                 <span class="fa-warn">&middot; <?= (int) $fmcCalls ?> calls (<?= $fmcTotalCalls ? round(100 * $fmcCalls / $fmcTotalCalls) : 0 ?>% of all <?= (int) $fmcTotalCalls ?> calls fleet-wide)</span>
             <?php endif; ?>
         </span>
-        <span style="font-size:.78rem;color:#94a3b8;margin-left:auto">Threshold: <?= $fmcThreshold ?>+ domains &middot; <?= (int) infra_audit_setting('mass_caller_min_calls') ?>+ calls (Fleet audit settings)</span>
+        <span style="font-size:.78rem;color:#94a3b8;margin-left:auto">Thresholds set on Fleet audit settings</span>
         <button type="button" class="btn-sm-outline" id="fmcb-run" onclick="fmcbRun()" <?= $fmcRows ? '' : 'disabled' ?>>Block these now</button>
     </div>
     <div style="margin-top:6px;font-size:.78rem;color:#64748b">
@@ -58,18 +66,22 @@ $fmcCsrf = $csrf ?? ($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
         <table class="fa-t">
             <thead><tr>
                 <th>Caller</th>
+                <th title="Which rule flagged this number — see the card's own docblock for what each means">Why</th>
                 <th title="How many different fleet domains this number has called, all-time">Domains hit</th>
                 <th>Calls</th>
                 <th title="Ring-to-hangup, averaged">Avg duration</th>
+                <th title="The LONGEST single call — what the Burst rule actually checks">Max duration</th>
                 <th>Last call</th>
             </tr></thead>
             <tbody>
                 <?php foreach ($fmcRows as $r): ?>
                 <tr>
                     <td><?= h($r['caller_number']) ?></td>
+                    <td><?= h($fmcReasonLabel[$r['reason']] ?? $r['reason']) ?></td>
                     <td><?= (int) $r['domains_hit'] ?></td>
                     <td><?= (int) $r['calls'] ?></td>
                     <td><?= round((float) $r['avg_duration'], 1) ?>s</td>
+                    <td><?= (int) $r['max_duration'] ?>s</td>
                     <td><?= h($r['last_called_at']) ?></td>
                 </tr>
                 <?php endforeach; ?>
@@ -81,7 +93,73 @@ $fmcCsrf = $csrf ?? ($csrfToken ?? ($_SESSION['csrf_token'] ?? ''));
          white-space:pre-wrap;color:#475569;max-height:200px;overflow:auto"></div>
 </div>
 
+<div id="fmc-modal-bg" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;
+     align-items:center;justify-content:center" onclick="fmcInfoClose(event)">
+    <div style="background:#fff;border-radius:8px;padding:18px 22px;max-width:720px;width:92%;max-height:84vh;
+         overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.2);line-height:1.6;font-size:.86rem;color:#334155">
+        <h3 style="margin:0 0 4px;font-size:1.05rem;color:#1e3a5f">Mass caller filter</h3>
+        <p style="margin:0 0 14px;color:#64748b">
+            Which phone numbers calling your fleet's tracking numbers are probably NOT real customers.
+        </p>
+
+        <h4 style="margin:0 0 4px;font-size:.9rem">Rule 1 — Spread</h4>
+        <p style="margin:0 0 14px">
+            A number gets flagged if it has called at least <strong><?= $fmcThreshold ?></strong> DIFFERENT
+            fleet domains (all-time) AND has made at least <strong><?= (int) infra_audit_setting('mass_caller_min_calls') ?></strong>
+            call(s) total. A real person doesn't call dozens of unrelated appliance/pest/mold/restoration
+            businesses — this catches scanners and spam bots working through the fleet's numbers one by
+            one. Confirmed live 2026-12-31: at the default threshold of 5, 110 numbers accounted for ~62%
+            of all calls fleet-wide, including one number that had texted 237 different domains the moment
+            each one went live (an SMS marketing bot, not a phone scanner).
+        </p>
+
+        <h4 style="margin:0 0 4px;font-size:.9rem">Rule 2 — Burst</h4>
+        <p style="margin:0 0 14px">
+            A number gets flagged if it has made at least <strong><?= $fmcBurstMinCalls ?></strong> calls
+            total AND every single one of them was under <strong><?= $fmcBurstMaxSeconds ?></strong> seconds
+            (checked against the LONGEST call it ever made, not the average — one real answered call is
+            enough to clear a number of this rule). This is the opposite shape from Spread: hammering ONE
+            or two sites repeatedly instead of spreading across many. Confirmed live 2026-12-31 against 3
+            real numbers Spread missed entirely: one called the same domain 8 times over a month, every
+            call exactly 0 seconds (looks like an automated line-check on a schedule); two others called a
+            single domain 5-7 times within ONE MINUTE (a redial burst).
+        </p>
+
+        <p style="margin:0 0 14px">
+            A number only needs to trip ONE of the two rules to be flagged — the "Why" column in the table
+            shows which. Both rules' numbers (how many domains, how many calls, how many seconds) are
+            adjustable on the <strong>Fleet audit settings</strong> card below, and take effect immediately.
+        </p>
+
+        <h4 style="margin:0 0 4px;font-size:.9rem">What the button actually does</h4>
+        <p style="margin:0 0 14px">
+            Flagging here is reporting only — nothing is blocked automatically. Clicking
+            <strong>Block these now</strong> checks the current flagged list against CTM's real Do Not Call
+            list, skips any number already on it, and adds the rest — from that point on, that caller gets
+            a busy signal instead of ringing through to any tracking number on the account, and you're not
+            charged for the attempt. Deliberately no cron — this only ever runs when you click it, and it's
+            safe to click again later; it only ever adds what's newly flagged and not yet blocked.
+        </p>
+
+        <h4 style="margin:0 0 4px;font-size:.9rem">One real limit worth knowing</h4>
+        <p style="margin:0 0 14px">
+            This only covers CTM account(s) listed in <strong>CTM sub-account IDs</strong> on the Fleet
+            audit settings card. Other configured CTM accounts whose tracking labels don't follow this
+            fleet's domain-naming format (checked live 2026-12-31) can't be matched to a specific domain
+            here, so numbers calling them won't show up in this filter even if they're added to that list.
+        </p>
+        <div style="text-align:right"><button type="button" class="btn-sm-outline" onclick="fmcInfoClose()">Close</button></div>
+    </div>
+</div>
+
 <script>
+function fmcInfo() { document.getElementById('fmc-modal-bg').style.display = 'flex'; }
+function fmcInfoClose(e) {
+    if (e && e.type === 'click' && e.target && e.target.id !== 'fmc-modal-bg') return;
+    document.getElementById('fmc-modal-bg').style.display = 'none';
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fmcInfoClose(); });
+
 var FMCB_CSRF = <?= json_encode($fmcCsrf) ?>;
 function fmcbRun() {
     var btn = document.getElementById('fmcb-run'), log = document.getElementById('fmcb-log');

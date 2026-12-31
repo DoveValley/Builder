@@ -295,37 +295,50 @@ function calls_audit_duration_buckets(array $rows, int $engagedAt): array
 }
 
 /**
- * A caller_number that dialed mass_caller_domain_threshold+ DIFFERENT fleet domains
- * (default 5, a Fleet audit settings knob — see infra/lib/audit_settings.php) is not
- * a customer — a real person doesn't call dozens of unrelated appliance/pest/mold/
- * restoration businesses. Confirmed live 2026-12-31: at the default 5, 110 numbers
- * accounted for ~62% of all calls fleet-wide, including one number that hit 237
- * different domains at exactly 0 seconds duration every time — turned out on
- * inspection to be an SMS marketing bot, not a call scanner. mass_caller_min_calls
- * is an additional optional floor (default 1 — no-op unless raised).
+ * Flags a caller_number on EITHER of two independent rules — a number can trip one,
+ * the other, or both:
+ *
+ * 1. SPREAD: dialed mass_caller_domain_threshold+ DIFFERENT fleet domains (default 5).
+ *    A real person doesn't call dozens of unrelated appliance/pest/mold/restoration
+ *    businesses. Confirmed live 2026-12-31: at the default 5, 110 numbers accounted
+ *    for ~62% of all calls fleet-wide, including one number that hit 237 different
+ *    domains at exactly 0 seconds duration every time — an SMS marketing bot, not a
+ *    call scanner, found on inspection. mass_caller_min_calls is an additional
+ *    optional floor on this rule (default 1 — no-op unless raised).
+ *
+ * 2. BURST: mass_caller_burst_min_calls+ calls (default 5) where EVERY one is under
+ *    mass_caller_burst_max_seconds (default 20s) — the opposite shape from SPREAD:
+ *    hammering one or two sites repeatedly instead of scanning broadly. Confirmed live
+ *    2026-12-31 against 3 real numbers SPREAD missed entirely: one called the same
+ *    domain 8 times over a month, every call exactly 0s (an automated line-check on a
+ *    schedule); two others called a single domain 5-7 times within ONE MINUTE, 0-2s
+ *    each (a redial burst). Checks MAX(duration), not AVG — "every call" means the
+ *    worst one still has to clear the bar, not just the average.
  *
  * Distinct from calls_audit_call_rows()'s existing "repeat callers only" filter —
- * that one only catches the SAME number calling the SAME domain more than once, which
- * is exactly backwards for this pattern: a scanner hits each domain exactly ONCE, so
- * it never trips a per-domain repeat count at all.
+ * that one only flags a SAME-domain repeat, useful for SPREAD-style scanners (which
+ * hit each domain once, never tripping it) but is actually what BURST-style numbers
+ * already show up as there; this function exists to surface BOTH shapes together as
+ * "likely not a customer," not to replace that per-domain detail view.
  *
  * $scope limits which FLAGGED numbers are shown (at least one call lands on a domain
  * in scope) — "is this number a mass caller" is still decided fleet-wide regardless
  * of scope, since that's a real property of the number, not of whichever niche is
  * currently being viewed.
  * @param ?array $scope domain(lower) => true, from infra_audit_scope() — null means every synced domain.
- * @return array<array{caller_number:string,domains_hit:int,calls:int,avg_duration:float,last_called_at:string}>
+ * @return array<array{caller_number:string,domains_hit:int,calls:int,avg_duration:float,max_duration:int,last_called_at:string,reason:string}>
  */
 function calls_audit_mass_callers(?array $scope = null): array
 {
     $db = calls_audit_db();
     $st = $db->prepare('
         SELECT caller_number, COUNT(DISTINCT domain) AS domains_hit, COUNT(*) AS calls,
-               AVG(duration) AS avg_duration, MAX(called_at) AS last_called_at
+               AVG(duration) AS avg_duration, MAX(duration) AS max_duration, MAX(called_at) AS last_called_at
         FROM ctm_call
         WHERE caller_number != \'\'
         GROUP BY caller_number
-        HAVING COUNT(DISTINCT domain) >= :threshold AND COUNT(*) >= :min_calls
+        HAVING (COUNT(DISTINCT domain) >= :threshold AND COUNT(*) >= :min_calls)
+            OR (COUNT(*) >= :burst_min_calls AND MAX(duration) < :burst_max_seconds)
         ORDER BY domains_hit DESC
     ');
     // bindValue() with an explicit type, NOT execute([...]) — confirmed live 2026-12-31
@@ -333,10 +346,25 @@ function calls_audit_mass_callers(?array $scope = null): array
     // bound STRING compared against an INTEGER aggregate inside HAVING silently matched
     // zero rows here (a literal `>= 5` in the SQL text works fine; `>= :threshold` bound
     // as '5' does not) — a real, reproduced gotcha, not a guess.
-    $st->bindValue(':threshold', (int) infra_audit_setting('mass_caller_domain_threshold'), PDO::PARAM_INT);
-    $st->bindValue(':min_calls', (int) infra_audit_setting('mass_caller_min_calls'), PDO::PARAM_INT);
+    $threshold       = (int) infra_audit_setting('mass_caller_domain_threshold');
+    $minCalls        = (int) infra_audit_setting('mass_caller_min_calls');
+    $burstMinCalls   = (int) infra_audit_setting('mass_caller_burst_min_calls');
+    $burstMaxSeconds = (int) infra_audit_setting('mass_caller_burst_max_seconds');
+    $st->bindValue(':threshold', $threshold, PDO::PARAM_INT);
+    $st->bindValue(':min_calls', $minCalls, PDO::PARAM_INT);
+    $st->bindValue(':burst_min_calls', $burstMinCalls, PDO::PARAM_INT);
+    $st->bindValue(':burst_max_seconds', $burstMaxSeconds, PDO::PARAM_INT);
     $st->execute();
     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+
+    // SQL OR doesn't say WHICH side matched — recomputed here in PHP, once per row,
+    // purely so the UI can show "why" rather than just "flagged".
+    foreach ($rows as &$r) {
+        $spread = (int) $r['domains_hit'] >= $threshold && (int) $r['calls'] >= $minCalls;
+        $burst  = (int) $r['calls'] >= $burstMinCalls && (int) $r['max_duration'] < $burstMaxSeconds;
+        $r['reason'] = $spread && $burst ? 'spread+burst' : ($spread ? 'spread' : 'burst');
+    }
+    unset($r);
 
     if ($scope === null || !$rows) return $rows;
 

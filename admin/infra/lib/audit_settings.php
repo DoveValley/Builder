@@ -91,6 +91,16 @@ function infra_audit_settings_defaults(): array
         // domain spread. Default 1 means "no extra filter" (every flagged number
         // already has at least 1 call by definition).
         'mass_caller_min_calls' => 1,
+        // A SECOND, independent flagging rule — catches the opposite shape from the
+        // domain-spread rule above: a number hammering ONE or TWO sites repeatedly,
+        // every call too short to be a real conversation, rather than spreading across
+        // many sites. Confirmed live 2026-12-31 against 3 real numbers the spread rule
+        // missed entirely: one called the same domain 8 times over a month, every call
+        // exactly 0 seconds (looks like an automated line-check on a schedule); two
+        // others called a single domain 5-7 times within one minute, 0-2s each (a
+        // redial burst). A number is flagged if it trips EITHER rule.
+        'mass_caller_burst_min_calls'    => 5,
+        'mass_caller_burst_max_seconds'  => 20,
     ];
 }
 
@@ -136,6 +146,8 @@ function infra_audit_settings_clean(array $raw): array
         // own first call is not "many domains" by any reading of the word.
         'mass_caller_domain_threshold' => $int($raw['mass_caller_domain_threshold'] ?? null, 2, 50, $d['mass_caller_domain_threshold']),
         'mass_caller_min_calls'        => $int($raw['mass_caller_min_calls']        ?? null, 1, 100, $d['mass_caller_min_calls']),
+        'mass_caller_burst_min_calls'   => $int($raw['mass_caller_burst_min_calls']   ?? null, 2,  100, $d['mass_caller_burst_min_calls']),
+        'mass_caller_burst_max_seconds' => $int($raw['mass_caller_burst_max_seconds'] ?? null, 1,  300, $d['mass_caller_burst_max_seconds']),
     ];
 }
 
