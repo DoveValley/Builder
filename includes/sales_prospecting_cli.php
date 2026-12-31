@@ -149,24 +149,22 @@ $citiesTotal = count($cities);
 $citiesDone = 0; $foundNew = 0; $skippedKnown = 0; $errors = 0;
 $newDomainsThisRun = [];
 
-foreach ($cities as $city) {
-    $cityLabel = $city['city'] . ', ' . $city['ss'];
+// Cities are searched SALES_CITY_SEARCH_CONCURRENCY at a time, not one at a time —
+// the search call itself (not the per-business site checks below, already
+// concurrent) was the real bottleneck: a prior real run averaged ~7.8s/city with
+// every city waited on in turn. Overlapping the search requests cuts that
+// proportionally; everything after a city's search result comes back (business
+// filtering, site checks, saving) stays exactly as it was, per city, in order.
+foreach (array_chunk($cities, SALES_CITY_SEARCH_CONCURRENCY) as $chunk) {
     $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors, [
-        'phase' => 'searching', 'current_city' => $cityLabel,
+        'phase' => 'searching', 'current_city' => $chunk[0]['city'] . ', ' . $chunk[0]['ss'] . ' (+' . (count($chunk) - 1) . ' more)',
         'niche_mode' => $isCategory ? 'category' : 'keyword',
     ]);
+    $searches = sales_dataforseo_search_many($c, $chunk, $isCategory, $searchTerm, $businessesPerCity, SALES_CITY_SEARCH_CONCURRENCY);
 
-    $radiusKm = max(1, min(100000, (int) ($city['radius_km'] ?? 20))); // each picked city carries its OWN radius
-    // Category mode stays on business_listings/search (a real GMB taxonomy match,
-    // querying DataForSEO's own indexed data). Keyword-GROUP mode uses the live Maps
-    // SERP endpoint instead of a `title` filter — confirmed against DataForSEO's docs
-    // 2026-11-27 that `title` only matches a business's own LISTING NAME, not a real
-    // search of what Google Maps shows for that phrase (see sales_dataforseo_maps_search()'s
-    // own docblock for the full reasoning — this is the fix for "Google Maps shows
-    // hundreds, this tool only found 23").
-    $search = $isCategory
-        ? sales_dataforseo_business_search($c, $searchTerm, true, (string) $city['lat'], (string) $city['lng'], $radiusKm, $businessesPerCity)
-        : sales_dataforseo_maps_search($c, $searchTerm, (string) $city['lat'], (string) $city['lng'], $radiusKm, $businessesPerCity);
+    foreach ($chunk as $i => $city) {
+    $cityLabel = $city['city'] . ', ' . $city['ss'];
+    $search = $searches[$i];
     $costUsd += $search['cost'];
     sales_log_cost($runId, 'dataforseo', $isCategory ? 'business_search' : 'maps_search', $search['cost'], 'usd');
     if (!$search['ok']) {
@@ -177,6 +175,10 @@ foreach ($cities as $city) {
         $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors);
         continue;
     }
+    // A completed search (found something or not) is real coverage either way —
+    // recorded regardless of $foundNew, so a sparse city/niche combo doesn't look
+    // "never searched" forever just because nothing new turned up.
+    sales_coverage_mark_searched($searchTerm, $niche, $isCategory, (string) ($city['city_id'] ?? sales_city_id_for($city['city'], $city['ss'])), $city['ss']);
 
     $itemsTotal = count($search['items']);
     $cityFoundNew = 0; $citySkipped = 0; $itemsChecked = 0;
@@ -255,6 +257,7 @@ foreach ($cities as $city) {
     ];
     $citiesDone++;
     $writeStatus('running', $citiesDone, $citiesTotal, $foundNew, $skippedKnown, $errors);
+    } // end foreach ($chunk as $i => $city)
 }
 
 // Domain Rating comes from Ahrefs, not DataForSEO (swapped 2026-11-27 — DataForSEO's

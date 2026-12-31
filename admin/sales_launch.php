@@ -176,6 +176,11 @@ foreach ($cities as $city) {
         'lat'       => $lat,
         'lng'       => $lng,
         'radius_km' => max(1, min(100000, (int) ($city['radius_km'] ?? 20))),
+        // Resolved server-side, not trusted from the browser — the city-picker
+        // endpoints already return a real `id` from fleet.db's cities table, but
+        // this payload never asked the client to round-trip it, so it's looked up
+        // fresh here for the search-coverage ledger (sales_coverage_mark_searched()).
+        'city_id'   => sales_city_id_for($name, $ss) ?? '',
     ];
 }
 

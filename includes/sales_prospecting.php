@@ -62,6 +62,13 @@ const SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL = 50;
 // process.
 const SALES_SITE_CHECK_CONCURRENCY = 12;
 
+// How many cities' discovery search gets overlapped at once instead of searched
+// one at a time — same conservative middle ground already proven for this exact
+// API elsewhere in this app (rank_audit.php/index_audit.php cap at 8, research.php
+// runs 24; 10 sits between the two since this is a different endpoint than either
+// of those, not yet load-tested at their higher end).
+const SALES_CITY_SEARCH_CONCURRENCY = 10;
+
 function sales_runs_dir(): string { return BASE_DIR . '/sales_runs'; }
 function sales_state_dir(): string { return BASE_DIR . '/admin/infra/state'; }
 function sales_categories_cache_path(): string { return sales_state_dir() . '/sales_categories.json'; }
@@ -195,6 +202,26 @@ function sales_db(): PDO
     )');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_cost_log_run_id ON sales_cost_log(run_id)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_cost_log_recorded_at ON sales_cost_log(recorded_at)');
+
+    // A real record of "this exact term was searched in this exact city," independent
+    // of whether it found anything — closes a real gap where coverage was only ever
+    // guessed from whether sales_prospects happened to have a saved lead for a
+    // city/niche. search_term is the literal string sent to DataForSEO (a category
+    // slug, or one specific keyword-group phrase) — NOT the niche/group display name,
+    // since a keyword group can hold several phrases added at different times and each
+    // one needs its own coverage, not one shared status that quietly goes stale the
+    // moment a new phrase is added to an existing group (see includes/sales_prospecting_cli.php's
+    // own notes on category vs. keyword-group search for why niche != search_term).
+    $db->exec('CREATE TABLE IF NOT EXISTS sales_search_coverage (
+        search_term TEXT NOT NULL,
+        niche       TEXT NOT NULL,
+        is_category INTEGER NOT NULL DEFAULT 0,
+        city_id     TEXT NOT NULL,
+        state       TEXT NOT NULL,
+        searched_at TEXT NOT NULL,
+        PRIMARY KEY (search_term, city_id)
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_search_coverage_term_state ON sales_search_coverage(search_term, state)');
     return $db;
 }
 
@@ -229,6 +256,88 @@ function sales_fleet_db(): PDO
     $db = new PDO('sqlite:' . sales_state_dir() . '/fleet.db');
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     return $db;
+}
+
+/* -------------------------------------------------------- search coverage */
+
+/** The real cities table's own id for an exact city+state match, or null — the picker endpoints already select `id`, but admin/sales_launch.php's own city payload doesn't carry it through from the browser, so it's re-resolved here server-side rather than trusting the client to round-trip a field it was never asked to keep. */
+function sales_city_id_for(string $city, string $ss): ?string
+{
+    $stmt = sales_fleet_db()->prepare('SELECT id FROM cities WHERE city = ? AND ss = ? LIMIT 1');
+    $stmt->execute([trim($city), strtoupper(trim($ss))]);
+    $id = $stmt->fetchColumn();
+    return $id !== false ? (string) $id : null;
+}
+
+/** Records that $searchTerm was actually searched in $cityId — idempotent, re-searching just bumps the timestamp. */
+function sales_coverage_mark_searched(string $searchTerm, string $niche, bool $isCategory, string $cityId, string $state): void
+{
+    if ($cityId === '') return; // a city the fleet db doesn't recognize — nothing to record against
+    sales_db()->prepare('INSERT INTO sales_search_coverage (search_term, niche, is_category, city_id, state, searched_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(search_term, city_id) DO UPDATE SET searched_at = excluded.searched_at')
+        ->execute([$searchTerm, $niche, $isCategory ? 1 : 0, $cityId, strtoupper($state), gmdate('c')]);
+}
+
+/** Every distinct term ever searched, newest first — the coverage dashboard's own row list. */
+function sales_coverage_known_terms(): array
+{
+    return sales_db()->query('SELECT search_term, niche, is_category, COUNT(*) AS cities_searched, MAX(searched_at) AS last_searched_at
+        FROM sales_search_coverage GROUP BY search_term ORDER BY last_searched_at DESC')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Per-state searched/total/percent for one search term, across all 51 — real cities
+ * come from fleet.db (the same table every city-picker already reads), searched
+ * counts from sales_search_coverage. Two small, separate queries combined in PHP
+ * rather than one cross-database JOIN, since sales.db and fleet.db are genuinely
+ * different SQLite files (no ATTACH in use here, matching sales_fleet_db()'s own
+ * "read-only, never written to" boundary).
+ * @return array<string,array{total:int,searched:int,percent:float}> keyed by state abbrev
+ */
+function sales_coverage_state_summary(string $searchTerm): array
+{
+    $totals = sales_fleet_db()->query('SELECT ss, COUNT(*) AS n FROM cities GROUP BY ss')->fetchAll(PDO::FETCH_KEY_PAIR);
+    $stmt = sales_db()->prepare('SELECT state, COUNT(*) AS n FROM sales_search_coverage WHERE search_term = ? GROUP BY state');
+    $stmt->execute([$searchTerm]);
+    $searched = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    $out = [];
+    foreach (sales_us_states() as $ss => $label) {
+        $total = (int) ($totals[$ss] ?? 0);
+        $done = (int) ($searched[$ss] ?? 0);
+        $out[$ss] = ['total' => $total, 'searched' => $done, 'percent' => $total > 0 ? round($done / $total * 100, 1) : 0.0];
+    }
+    return $out;
+}
+
+/**
+ * Exactly the cities in $state not yet searched for $searchTerm — the real gap list,
+ * in the same shape admin/sales_launch.php already builds for the CLI worker's
+ * --cities= payload (city/state/ss/lat/lng/radius_km), so "finish this state" can
+ * feed straight into the existing launch path with no new city-shape handling.
+ */
+function sales_coverage_missing_cities(string $searchTerm, string $state, int $radiusKm = 20): array
+{
+    $state = strtoupper(trim($state));
+    $stmt = sales_fleet_db()->prepare('SELECT id, city, state AS state_name, ss, lat, lng FROM cities WHERE ss = ?');
+    $stmt->execute([$state]);
+    $all = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    if (!$all) return [];
+
+    $stmt2 = sales_db()->prepare('SELECT city_id FROM sales_search_coverage WHERE search_term = ? AND state = ?');
+    $stmt2->execute([$searchTerm, $state]);
+    $done = array_flip($stmt2->fetchAll(PDO::FETCH_COLUMN));
+
+    $out = [];
+    foreach ($all as $c) {
+        if (isset($done[$c['id']])) continue;
+        $out[] = [
+            'city' => $c['city'], 'state' => $c['state_name'], 'ss' => $c['ss'],
+            'lat' => $c['lat'], 'lng' => $c['lng'], 'radius_km' => $radiusKm,
+        ];
+    }
+    return $out;
 }
 
 /* --------------------------------------------------------------- geography */
@@ -570,6 +679,50 @@ function sales_dataforseo_maps_search(array $c, string $keyword, string $lat, st
     $items = $r['result'];
     if (isset($items[0]['items']) && is_array($items[0]['items'])) $items = $items[0]['items'];
     return ['ok' => true, 'msg' => '', 'items' => $items, 'cost' => $cost];
+}
+
+/**
+ * Many cities' worth of the SAME search (a discovery run is always all-category or
+ * all-keyword-group, never mixed) overlapped via infra_kw_dfs_post_many() instead of
+ * one city at a time — same concurrency pattern already proven against this exact
+ * API elsewhere in this app (admin/infra/lib/rank_audit.php, index_audit.php,
+ * research.php). DataForSEO's live/advanced endpoints only ever take one task per
+ * request body, so this is many separate concurrent single-task requests, not one
+ * batched request — matches sales_dataforseo_business_search()/_maps_search()'s own
+ * category-only call shape (the CLI worker only ever invokes the category function
+ * with $isCategory=true; its 'title' mode is unused from this call site).
+ * @param array $cities each needs city/ss/lat/lng/radius_km, same shape the CLI worker already carries
+ * @return array same length/order as $cities, each {ok,msg,items,cost}
+ */
+function sales_dataforseo_search_many(array $c, array $cities, bool $isCategory, string $searchTerm, int $limit, int $concurrency): array
+{
+    $path = $isCategory ? 'business_data/business_listings/search/live' : 'serp/google/maps/live/advanced';
+    $tasks = array_map(function ($city) use ($isCategory, $searchTerm, $limit) {
+        $radiusKm = max(1, min(100000, (int) ($city['radius_km'] ?? 20)));
+        if ($isCategory) {
+            return [
+                'location_coordinate' => $city['lat'] . ',' . $city['lng'] . ',' . $radiusKm,
+                'limit'               => max(1, min(1000, $limit)),
+                'categories'          => [$searchTerm],
+            ];
+        }
+        $zoom = sales_radius_km_to_zoom($radiusKm);
+        return [
+            'keyword'             => $searchTerm,
+            'location_coordinate' => $city['lat'] . ',' . $city['lng'] . ',' . $zoom . 'z',
+            'language_code'       => 'en',
+            'device'              => 'desktop',
+            'depth'               => max(1, min(700, $limit)),
+        ];
+    }, $cities);
+
+    $raw = infra_kw_dfs_post_many($c, $path, $tasks, $concurrency);
+    return array_map(function ($r) {
+        if (!$r['ok']) return ['ok' => false, 'msg' => $r['msg'], 'items' => [], 'cost' => $r['cost']];
+        $items = $r['result'];
+        if (isset($items[0]['items']) && is_array($items[0]['items'])) $items = $items[0]['items'];
+        return ['ok' => true, 'msg' => '', 'items' => $items, 'cost' => $r['cost']];
+    }, $raw);
 }
 
 /**
