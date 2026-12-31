@@ -409,6 +409,38 @@ if ($action === 'push_live') {
     exit;
 }
 
+if ($action === 'set_client_login') {
+    // Agency Admin territory, same as toggle_client_approval — giving a
+    // client real portal access is a trust decision about that relationship.
+    $clientId = trim((string) ($_POST['client_id'] ?? ''));
+    $client = pc_require_agency_admin_client($clientId);
+    $username = trim((string) ($_POST['login_username'] ?? ''));
+    $password = (string) ($_POST['login_password'] ?? '');
+
+    if ($username === '') {
+        header('Location: pluscities_client_overview.php?client_id=' . urlencode($clientId) . '&msg=error:Username+is+required');
+        exit;
+    }
+    $existing = pluscities_client_find_by_username($username);
+    if ($existing && ($existing['client_id'] ?? '') !== $clientId) {
+        header('Location: pluscities_client_overview.php?client_id=' . urlencode($clientId) . '&msg=error:That+username+is+already+in+use');
+        exit;
+    }
+
+    $client['login']['username'] = $username;
+    pluscities_atomic_write_json(PLUSCITIES_CLIENTS_DIR . $clientId . '.json', $client);
+
+    // A blank password field means "keep the existing one" — same rule the
+    // Stripe-key form uses, so re-saving the username alone can't wipe it.
+    if ($password !== '') {
+        pluscities_client_set_password($clientId, $password);
+    }
+
+    pluscities_log_event($actor, 'set_client_login', 'client:' . $clientId, 'username -> ' . $username);
+    header('Location: pluscities_client_overview.php?client_id=' . urlencode($clientId) . '&msg=success:Login+saved');
+    exit;
+}
+
 if ($action === 'toggle_client_approval') {
     // Agency Admin territory, not Agency Editor — this is a trust-level
     // decision about how much the client is involved, same spirit as other

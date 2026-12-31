@@ -296,14 +296,25 @@ function lpc_actor_branding() {
             ];
         }
     } elseif ($role === 'end_client') {
-        // An end client's portal has always shown their OWN business name here
-        // (never "Site Factory" or their reselling agency's name) — preserved
-        // as-is when client_portal.php moved onto the shared sidebar, not a
-        // new behavior. pluscities_client_load(), not lpc_load_client() —
-        // fixed 2026-11-24, same dead-old-LPC-store bug found elsewhere
-        // today (see lpc_actor_identity_label() a few lines down).
+        // Prefer the reselling agency's own white-label branding (e.g. a
+        // MoreTowns customer should see "MoreTowns," not their own company
+        // name reflected back at them) — added for the Customer system's
+        // client call dashboard. Falls back to the client's own business
+        // name, the portal's original behavior, only when the agency hasn't
+        // set any branding of its own, so an unbranded agency's clients
+        // don't regress to a generic "PlusCities" default.
+        // pluscities_client_load(), not lpc_load_client() — fixed 2026-11-24,
+        // same dead-old-LPC-store bug found elsewhere today (see
+        // lpc_actor_identity_label() a few lines down).
         $client = pluscities_client_load(lpc_current_actor_client_id());
         if ($client) {
+            $agency = lpc_load_agency($client['agency_id'] ?? '');
+            if ($agency && ($agency['branding']['display_name'] !== '' || $agency['branding']['logo_url'] !== '')) {
+                return [
+                    'name'     => $agency['branding']['display_name'] ?: $default['name'],
+                    'logo_url' => $agency['branding']['logo_url'],
+                ];
+            }
             return ['name' => $client['identity']['business_name'] ?: lpc_current_actor_client_id(), 'logo_url' => ''];
         }
     }

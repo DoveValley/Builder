@@ -36,4 +36,36 @@ $settings['signup_message'] = (string) ($_POST['signup_message'] ?? $settings['s
 $settings['thankyou_message'] = (string) ($_POST['thankyou_message'] ?? $settings['thankyou_message']);
 
 $ok = sales_crm_settings_save($settings);
-header('Location: sales_parameters.php?msg=' . ($ok ? 'success:Parameters+saved' : 'error:Save+failed'));
+
+/**
+ * Stripe keys never go through sales_crm_settings_save()'s JSON blob — they
+ * get written straight to the same chmod-600 dotfiles config.php already
+ * reads (same file-then-env pattern as every other API key in this app).
+ * A blank field means "leave the saved one alone," never "clear it" — so
+ * saving every OTHER parameter on this page can't accidentally wipe a key.
+ * Hard-blocks a live key from ever being saved through this form at all —
+ * this project's own history is a live Stripe key landing in chat multiple
+ * times; the form itself should refuse one, not just warn about it.
+ */
+$keyError = '';
+$secretKey = trim((string) ($_POST['moretowns_stripe_secret_key'] ?? ''));
+if ($secretKey !== '') {
+    if (strpos($secretKey, 'sk_live_') === 0 || strpos($secretKey, 'rk_live_') === 0) {
+        $keyError = 'Refused to save a live Stripe key here — use a sk_test_... key until the Part 1 checkpoint is approved.';
+    } else {
+        file_put_contents(BASE_DIR . '/.moretowns_stripe_secret_key', $secretKey);
+        chmod(BASE_DIR . '/.moretowns_stripe_secret_key', 0600);
+    }
+}
+
+$webhookSecret = trim((string) ($_POST['moretowns_stripe_webhook_secret'] ?? ''));
+if ($webhookSecret !== '' && $keyError === '') {
+    file_put_contents(BASE_DIR . '/.moretowns_stripe_webhook_secret', $webhookSecret);
+    chmod(BASE_DIR . '/.moretowns_stripe_webhook_secret', 0600);
+}
+
+if ($keyError !== '') {
+    header('Location: sales_parameters.php?msg=error:' . rawurlencode($keyError));
+} else {
+    header('Location: sales_parameters.php?msg=' . ($ok ? 'success:Parameters+saved' : 'error:Save+failed'));
+}

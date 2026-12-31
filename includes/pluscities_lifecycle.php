@@ -46,6 +46,50 @@ function pluscities_client_load(string $client_id): ?array
 }
 
 /**
+ * A client's own portal login — the piece `end_client` never had until now
+ * (every prior use of that role was Scott/an agency impersonating, never a
+ * client typing in their own password; see `client_logged_in` in
+ * lpc_actor_is_authenticated(), a flag that existed with nothing to set it).
+ * Same shape as pluscities_user_set_password()/_verify_password(): the hash
+ * lives in a sibling secrets file, never in the tracked client JSON.
+ */
+function pluscities_client_login_secret_file(string $client_id): ?string
+{
+    if (!pluscities_valid_id($client_id)) return null;
+    return PLUSCITIES_CLIENT_LOGIN_SECRETS_DIR . $client_id . '.txt';
+}
+
+function pluscities_client_set_password(string $client_id, string $password): bool
+{
+    $file = pluscities_client_login_secret_file($client_id);
+    if ($file === null) return false;
+    $dir = dirname($file);
+    if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) return false;
+    return file_put_contents($file, password_hash($password, PASSWORD_DEFAULT)) !== false;
+}
+
+function pluscities_client_verify_password(string $client_id, string $password): bool
+{
+    $file = pluscities_client_login_secret_file($client_id);
+    if ($file === null || !file_exists($file)) return false;
+    return password_verify($password, (string) file_get_contents($file));
+}
+
+/** Scans every client for a matching login.username — same linear-glob shape sales_crm_find_client_by_lead_id() already uses for this same directory. */
+function pluscities_client_find_by_username(string $username): ?array
+{
+    $username = trim($username);
+    if ($username === '') return null;
+    foreach (glob(PLUSCITIES_CLIENTS_DIR . '*.json') ?: [] as $f) {
+        $client = json_decode((string) file_get_contents($f), true);
+        if (is_array($client) && strcasecmp((string) ($client['login']['username'] ?? ''), $username) === 0) {
+            return $client;
+        }
+    }
+    return null;
+}
+
+/**
  * service_key => real stored slug, for every page that actually exists for
  * this client/city — the single source of truth a page's slug was already
  * resolved into once, at creation (pluscities_resolve_slug()), respecting

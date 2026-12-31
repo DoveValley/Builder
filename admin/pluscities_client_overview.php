@@ -269,6 +269,31 @@ $health = pluscities_client_health_summary($clientId);
     </div>
 </div>
 
+<?php if ($canManage): ?>
+<div class="pc-card">
+    <h3 style="margin-top:0;">Client portal login</h3>
+    <p style="font-size:.82rem;color:var(--pc-muted,#52607a);margin-top:0;">
+        Lets this client log into their own portal directly, without you impersonating them.
+        <?= !empty($client['login']['username']) ? 'Current username: <strong>' . h($client['login']['username']) . '</strong>.' : 'No login set up yet.' ?>
+        Leave the password blank to change only the username.
+    </p>
+    <form method="post" action="pluscities_clients_save.php" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <input type="hidden" name="csrf_token" value="<?= h($csrf) ?>">
+        <input type="hidden" name="action" value="set_client_login">
+        <input type="hidden" name="client_id" value="<?= h($clientId) ?>">
+        <div class="scrm-params-field" style="margin-bottom:0;">
+            <label>Username</label>
+            <input type="text" name="login_username" value="<?= h($client['login']['username'] ?? '') ?>" autocomplete="off">
+        </div>
+        <div class="scrm-params-field" style="margin-bottom:0;">
+            <label>New password</label>
+            <input type="password" name="login_password" autocomplete="new-password" placeholder="Leave blank to keep current">
+        </div>
+        <button type="submit" class="btn-sm-outline">Save login</button>
+    </form>
+</div>
+<?php endif; ?>
+
 <dialog id="pc-install-dialog" class="pc-dialog">
     <h3 style="margin-top:0;">Install the Plugin</h3>
     <ol style="font-size:.88rem;line-height:1.7;padding-left:20px;margin:0 0 16px;">

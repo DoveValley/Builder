@@ -30,6 +30,12 @@ if (!empty($_GET['msg'])) {
 }
 
 $settings = sales_crm_settings_get();
+
+// Never read the actual secret values into this page — only whether a
+// non-empty one is currently on disk, so the form can say "already set"
+// without ever putting the real value back into the HTML it renders.
+$mtStripeKeySet = MORETOWNS_STRIPE_SECRET_KEY !== '';
+$mtStripeWhSecSet = MORETOWNS_STRIPE_WEBHOOK_SECRET !== '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -123,6 +129,30 @@ $settings = sales_crm_settings_get();
         <label>Thank-you text (fills in {first name}/{day})</label>
         <textarea name="thankyou_message" rows="3" style="width:100%;padding:8px;border:1px solid var(--pc-line,#e2e8f2);border-radius:6px;font-size:.85rem;"><?= h($settings['thankyou_message']) ?></textarea>
     </div>
+</div>
+
+<div class="pc-card" style="margin-bottom:14px;">
+    <h3 style="margin-top:0;">Stripe keys (MoreTowns customer billing)</h3>
+    <p style="font-size:.82rem;color:var(--pc-muted,#52607a);margin-top:0;">
+        A separate Stripe account from the one PlusCities agencies pay through — this one is for
+        MoreTowns customers paying for their pages. These fields never show a saved value back to
+        you; they only say whether one is currently on file. Leave a field blank and save to keep
+        whatever's already set — nothing is cleared unless you type a new value.
+    </p>
+    <div class="scrm-params-grid">
+        <div class="scrm-params-field">
+            <label>Secret key (<?= $mtStripeKeySet ? 'a key is currently saved' : 'not set yet' ?>)</label>
+            <input type="password" name="moretowns_stripe_secret_key" autocomplete="off" placeholder="<?= $mtStripeKeySet ? 'Leave blank to keep the saved key' : 'sk_test_...' ?>">
+        </div>
+        <div class="scrm-params-field">
+            <label>Webhook signing secret (<?= $mtStripeWhSecSet ? 'a secret is currently saved' : 'not set yet' ?>)</label>
+            <input type="password" name="moretowns_stripe_webhook_secret" autocomplete="off" placeholder="<?= $mtStripeWhSecSet ? 'Leave blank to keep the saved secret' : 'whsec_...' ?>">
+        </div>
+    </div>
+    <p style="font-size:.78rem;color:var(--pc-muted,#52607a);margin:4px 0 0;">
+        Use a <strong>test-mode</strong> key (<code>sk_test_...</code>) until the Part 1 checkpoint is
+        approved — never a live key (<code>sk_live_...</code>/<code>rk_live_...</code>) this early.
+    </p>
 </div>
 
 <button type="submit" class="pc-btn pc-btn-lime">Save parameters</button>

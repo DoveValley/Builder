@@ -36,6 +36,11 @@ niche_families_deleted/
 # in this sibling flat tree instead.
 pluscities_agency_users_secrets/
 
+# Same reasoning again, for a client's own portal login password (config.php's
+# PLUSCITIES_CLIENT_LOGIN_SECRETS_DIR) — pluscities_clients/*.json is tracked
+# source; the password hash lives in this sibling flat tree instead.
+pluscities_client_login_secrets/
+
 # Bulk page-creation job output (config.php's PLUSCITIES_BULK_RUNS_DIR) — run
 # status JSON files and raw job logs, ephemeral build output, not source.
 pluscities_bulk_runs/
@@ -193,6 +198,12 @@ __pycache__/
 .stripe_secret_key
 .stripe_publishable_key
 .stripe_webhook_secret
+
+# Same, for the separate MoreTowns customer-billing Stripe account (config.php's
+# MORETOWNS_STRIPE_SECRET_KEY / MORETOWNS_STRIPE_WEBHOOK_SECRET) — a different
+# account from the one above, same never-commit rule.
+.moretowns_stripe_secret_key
+.moretowns_stripe_webhook_secret
 
 # Test Lab AI-image-generator output — throwaway, paid-API artifacts, not curated examples
 admin/_labshots/ai_generated_*

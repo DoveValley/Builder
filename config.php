@@ -211,6 +211,13 @@ define('PLUSCITIES_COMPLIANCE_PRESETS_DELETED_DIR', BASE_DIR . '/compliance_pres
 // hash in the sibling secrets dir, same convention as above.
 define('PLUSCITIES_AGENCY_USERS_DIR', BASE_DIR . '/pluscities_agency_users/');
 define('PLUSCITIES_AGENCY_USERS_SECRETS_DIR', BASE_DIR . '/pluscities_agency_users_secrets/');
+
+// A client's own portal login password, kept in its own sibling secrets
+// directory — same "never in the tracked JSON" rule as agency editors above
+// and the WP plugin's delivery API key (PLUSCITIES_CLIENTS_SECRETS_DIR,
+// which is a different secret for a different purpose, deliberately not
+// reused here).
+define('PLUSCITIES_CLIENT_LOGIN_SECRETS_DIR', BASE_DIR . '/pluscities_client_login_secrets/');
 // Bulk "multiple cities x multiple services" page-creation jobs (2026-11-26) —
 // one subfolder per client, each holding that client's run status JSON files
 // (runs/{run_id}.json) plus the detached job's raw .out/.pid bookkeeping files,
