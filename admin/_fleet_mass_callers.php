@@ -98,8 +98,17 @@ $fmcReasonLabel = ['spread' => 'Spread', 'burst' => 'Burst', 'spread+burst' => '
     <div style="background:#fff;border-radius:8px;padding:18px 22px;max-width:720px;width:92%;max-height:84vh;
          overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.2);line-height:1.6;font-size:.86rem;color:#334155">
         <h3 style="margin:0 0 4px;font-size:1.05rem;color:#1e3a5f">Mass caller filter</h3>
-        <p style="margin:0 0 14px;color:#64748b">
+        <p style="margin:0 0 10px;color:#64748b">
             Which phone numbers calling your fleet's tracking numbers are probably NOT real customers.
+        </p>
+        <p style="margin:0 0 14px;padding:8px 10px;background:#fef3c7;border-radius:6px;color:#78350f">
+            <strong>CTM account(s) in scope right now: <?= h(infra_audit_setting('ctm_account_ids')) ?></strong> —
+            only calls synced from THESE account(s) are checked by anything on this card. Other CTM accounts
+            can be added on the <strong>CTM sub-account IDs</strong> field (Fleet audit settings, below), but
+            an account only actually counts for anything here once its own tracking labels can be matched
+            back to a fleet domain — confirmed live 2026-12-31 that two other real, active CTM accounts on
+            this estate (one legacy-labelled, one PlusCities' own per-client tracking) produced zero usable
+            matches when tried, so they were taken back out rather than left configured for no benefit.
         </p>
 
         <h4 style="margin:0 0 4px;font-size:.9rem">Rule 1 — Spread</h4>
@@ -139,14 +148,6 @@ $fmcReasonLabel = ['spread' => 'Spread', 'burst' => 'Burst', 'spread+burst' => '
             a busy signal instead of ringing through to any tracking number on the account, and you're not
             charged for the attempt. Deliberately no cron — this only ever runs when you click it, and it's
             safe to click again later; it only ever adds what's newly flagged and not yet blocked.
-        </p>
-
-        <h4 style="margin:0 0 4px;font-size:.9rem">One real limit worth knowing</h4>
-        <p style="margin:0 0 14px">
-            This only covers CTM account(s) listed in <strong>CTM sub-account IDs</strong> on the Fleet
-            audit settings card. Other configured CTM accounts whose tracking labels don't follow this
-            fleet's domain-naming format (checked live 2026-12-31) can't be matched to a specific domain
-            here, so numbers calling them won't show up in this filter even if they're added to that list.
         </p>
         <div style="text-align:right"><button type="button" class="btn-sm-outline" onclick="fmcInfoClose()">Close</button></div>
     </div>
