@@ -2,9 +2,15 @@
 /**
  * admin/sales_parameters.php — the mailer letter's business settings
  * (price per trade, setup-fee waiver, the Midway Press quote, calendar link,
- * sender phone) that Scott edits here instead of a code file. Backed by
- * sales_crm_settings_get()/_save() (includes/sales_crm.php), one JSON blob
- * in the sales_settings table.
+ * sender phone), each trade's Stripe payment link, the Terms version in
+ * force, and the sign-up/thank-you message templates — all editable here
+ * instead of a code file. Backed by sales_crm_settings_get()/_save()
+ * (includes/sales_crm.php), one JSON blob in the sales_settings table.
+ *
+ * The Stripe secret key / webhook signing secret fields on this page are a
+ * different, file-based mechanism (admin/sales_parameters_save.php writes
+ * them straight to chmod-600 dotfiles, never into this JSON blob) — see that
+ * file's own docblock.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';

@@ -58,7 +58,7 @@
             </tr>
             <tr>
                 <td class="se-tab">Customers</td>
-                <td class="se-does">A genuinely separate system from everything above, for the people who've already paid. The $99 Stripe payment is what moves a lead here automatically &mdash; nothing else does. Linked to its lead only by the lead ID, same as a client record is; no data is duplicated between them. Tracks the sign-up/Stripe link, the setup form, the stage (Needs setup &rarr; Building pages &rarr; Customer review &rarr; Live, counting calls &rarr; Paying monthly &rarr; Ended), and the call count toward 5. This is also where "Create client" or "Link existing client" happens, once setup is done.</td>
+                <td class="se-does">A genuinely separate system from everything above, for the people who've already paid. The upfront Stripe payment is what moves a lead here automatically &mdash; nothing else does (the amount itself isn't fixed and is tracked per customer, not assumed). Linked to its lead only by the lead ID, same as a client record is; no data is duplicated between them. Tracks the sign-up/Stripe link, the setup form, the stage (Needs setup &rarr; Building pages &rarr; Customer review &rarr; Live, counting calls &rarr; Paying monthly &rarr; Ended), and the call count toward 5. "Create client" or "Link existing client" are available as soon as payment lands, not gated on the setup form being filled in.</td>
             </tr>
             <tr>
                 <td class="se-tab">Niche Research</td>
@@ -74,7 +74,7 @@
     <p class="hint" style="margin:14px 0 0;">
         <strong>The short version:</strong> Prospecting finds it &rarr; the company page and the
         build/print step turn it into a mailed packet &rarr; Today and Pipeline are the two ways you
-        track it afterward &rarr; it either ends at Lost (with a reason on file), or the $99 payment
+        track it afterward &rarr; it either ends at Lost (with a reason on file), or the upfront payment
         moves it to Customers, where it becomes a client and the real-call/billing lifecycle runs.
     </p>
 </details>
