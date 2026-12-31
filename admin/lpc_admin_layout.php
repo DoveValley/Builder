@@ -379,9 +379,9 @@ function pluscities_client_subtabs(string $clientId, string $activeKey): void {
 function pluscities_sales_subtabs(string $activeKey): void {
     $tabs = [
         'today'          => ['sales_today.php', 'Today'],
+        'prospecting'    => ['sales.php', 'Prospecting'],
         'pipeline'       => ['sales_pipeline.php', 'Pipeline'],
         'customers'      => ['sales_customers.php', 'Customers'],
-        'prospecting'    => ['sales.php', 'Prospecting'],
         'niche_research' => ['sales_niche_research.php', 'Niche Research'],
         'parameters'     => ['sales_parameters.php', 'Parameters'],
     ];
