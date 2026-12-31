@@ -6,7 +6,7 @@
     "site_rev": 184,
     "plugin_rev": 0,
     "plugin_version": "0.3.8",
-    "last_seen_at": "2026-12-30T23:24:34+00:00",
+    "last_seen_at": "2026-12-31T01:56:24+00:00",
     "class_prefix": "lpc-septicpartnersllc",
     "radius_minutes": 25,
     "identity": {
@@ -156,5 +156,8 @@
     "dni_enabled": true,
     "dni_cookie_days": 90,
     "ctm_account_id": "152479",
-    "business_model": "referral"
+    "business_model": "referral",
+    "login": {
+        "username": "septicpartners"
+    }
 }

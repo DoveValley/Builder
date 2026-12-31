@@ -25,30 +25,37 @@
  */
 function pluscities_render_reporting_card(array $client, string $clientId): void
 {
-    $counts = pluscities_click_counts($clientId);
-    $niche  = $client['niche_id'] ? pluscities_niche_resolved($client['niche_id']) : null;
+    $niche = $client['niche_id'] ? pluscities_niche_resolved($client['niche_id']) : null;
     ?>
     <div class="pc-card">
         <h3 style="margin-top:0;">Reporting</h3>
-        <?php if (!$counts): ?>
-            <p style="color:var(--pc-muted,#52607a);">No clicks recorded yet.</p>
-        <?php else: ?>
-            <table class="pc-engage-table">
-                <tr><th>Page</th><th>Phone clicks</th><th>Contact Us clicks</th></tr>
-                <?php foreach ($counts as $pageId => $row):
-                    $label = trim(
-                        pluscities_service_label($niche, $row['service_key'] ?? null) . ' — ' .
-                        ($row['city_id'] ? pluscities_city_label($row['city_id']) : ''),
-                        ' —'
-                    );
-                ?>
-                    <tr>
-                        <td><?= h($label !== '' ? $label : $pageId) ?></td>
-                        <td><?= (int) $row['phone_click'] ?></td>
-                        <td><?= (int) $row['contact_click'] ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            </table>
+
+        <h4 style="margin:0 0 8px;">Clicks</h4>
+        <?php if (empty($client['engagement_enabled'])): ?>
+            <p style="color:var(--pc-muted,#52607a);">Click tracking isn't set up yet — nothing to show here.</p>
+        <?php else:
+            $counts = pluscities_click_counts($clientId);
+        ?>
+            <?php if (!$counts): ?>
+                <p style="color:var(--pc-muted,#52607a);">No clicks recorded yet.</p>
+            <?php else: ?>
+                <table class="pc-engage-table">
+                    <tr><th>Page</th><th>Phone clicks</th><th>Contact Us clicks</th></tr>
+                    <?php foreach ($counts as $pageId => $row):
+                        $label = trim(
+                            pluscities_service_label($niche, $row['service_key'] ?? null) . ' — ' .
+                            ($row['city_id'] ? pluscities_city_label($row['city_id']) : ''),
+                            ' —'
+                        );
+                    ?>
+                        <tr>
+                            <td><?= h($label !== '' ? $label : $pageId) ?></td>
+                            <td><?= (int) $row['phone_click'] ?></td>
+                            <td><?= (int) $row['contact_click'] ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+            <?php endif; ?>
         <?php endif; ?>
 
         <h4 style="margin:22px 0 8px;">Calls (last 30 days)</h4>
