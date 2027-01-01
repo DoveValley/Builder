@@ -32,7 +32,12 @@
  *     detached via sales_launch_clone_detector_job() — the Clone Detector, flags
  *     every checked lead not yet checked that shares its site template with
  *     another saved lead.
- *   All five bulk actions above take `ids` (JSON array of sales_prospects ids —
+ *   - POST action=service_focus: launches includes/sales_detect_service_focus_cli.php
+ *     detached via sales_launch_service_focus_job() — for every checked lead not
+ *     yet checked, does its homepage actually mention this niche at all
+ *     (service_relevance), and if so, does it read as a specialist or a
+ *     generalist that also does other trades (service_focus).
+ *   All six bulk actions above take `ids` (JSON array of sales_prospects ids —
  *   the results table's row checkboxes), NOT the dropdown filters above the
  *   table — a past bug here (the filters were silently dropped, see commit
  *   51730693) had these launches re-matching the FULL unfiltered table; scoping
@@ -155,6 +160,13 @@ if (($_POST['action'] ?? '') === 'social_lookup') {
     $ids = sales_launch_ids_from_post();
     if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
     echo json_encode(sales_launch_social_lookup_job(['ids' => $ids]));
+    exit;
+}
+
+if (($_POST['action'] ?? '') === 'service_focus') {
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_service_focus_job(['ids' => $ids]));
     exit;
 }
 

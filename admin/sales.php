@@ -58,6 +58,8 @@ $filters = [
     'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
     'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
     'clone_flag'    => trim((string) ($_GET['clone_flag'] ?? '')),
+    'service_relevance' => trim((string) ($_GET['service_relevance'] ?? '')),
+    'service_focus' => trim((string) ($_GET['service_focus'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
@@ -150,6 +152,8 @@ table.sales-table th a{color:inherit;text-decoration:none;}
 table.sales-table thead th{writing-mode:vertical-rl;transform:rotate(180deg);height:120px;padding:8px 4px;white-space:nowrap;vertical-align:bottom;}
 table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writing-mode:horizontal-tb;transform:none;height:auto;vertical-align:middle;text-align:center;padding:7px 4px;}
 .sales-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.sales-filters-row2{padding-top:10px;border-top:1px dashed var(--pc-line,#e2e8f2);}
+.sales-filters-row-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--pc-muted,#52607a);align-self:center;margin-right:2px;}
 .sales-notes-input{width:160px;font-size:.8rem;}
 .sales-pill{font-size:.68rem;font-weight:700;text-transform:uppercase;padding:2px 7px;border-radius:10px;}
 .sales-pill-yes{background:#dcfce7;color:#166534;}
@@ -377,71 +381,91 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         </div>
     <?php endif; ?>
     <div class="sales-bar-label">Filters</div>
-    <form class="sales-filters" method="get">
-        <select name="niche" onchange="this.form.submit()">
-            <option value="">All categories</option>
-            <?php foreach ($knownNiches as $n): ?>
-                <option value="<?= h($n) ?>" <?= $filters['niche'] === $n ? 'selected' : '' ?>><?= h(sales_category_label($n)) ?></option>
+    <form method="get">
+        <div class="sales-filters">
+            <span class="sales-filters-row-label">Primary</span>
+            <select name="niche" onchange="this.form.submit()">
+                <option value="">All categories</option>
+                <?php foreach ($knownNiches as $n): ?>
+                    <option value="<?= h($n) ?>" <?= $filters['niche'] === $n ? 'selected' : '' ?>><?= h(sales_category_label($n)) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <select name="state" onchange="this.form.submit()">
+                <option value="">All states</option>
+                <?php foreach ($knownStates as $s): ?>
+                    <option value="<?= h($s) ?>" <?= $filters['state'] === $s ? 'selected' : '' ?>><?= h($s) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <select name="is_wordpress" onchange="this.form.submit()">
+                <option value="">WordPress: any</option>
+                <option value="yes" <?= $filters['is_wordpress'] === 'yes' ? 'selected' : '' ?>>Yes</option>
+                <option value="no" <?= $filters['is_wordpress'] === 'no' ? 'selected' : '' ?>>No</option>
+                <option value="unknown" <?= $filters['is_wordpress'] === 'unknown' ? 'selected' : '' ?>>Unknown</option>
+            </select>
+            <select name="clone_flag" onchange="this.form.submit()" title="Flagged as sharing its site template with another saved lead?">
+                <option value="">Clone check: any</option>
+                <option value="not_checked" <?= $filters['clone_flag'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
+                <option value="clean" <?= $filters['clone_flag'] === 'clean' ? 'selected' : '' ?>>Clean</option>
+                <option value="flagged" <?= $filters['clone_flag'] === 'flagged' ? 'selected' : '' ?>>Flagged</option>
+            </select>
+            <input type="text" name="domain" placeholder="Domain contains, e.g. foundation" style="min-width:200px;"
+                value="<?= h($filters['domain']) ?>" onchange="this.form.submit()" title="Only show leads whose domain name contains this text">
+            <input type="number" name="min_dr" placeholder="Min DR" step="0.1" min="0" style="width:90px;"
+                value="<?= h($filters['min_dr']) ?>" onchange="this.form.submit()" title="Only show leads with an Ahrefs DR of at least this">
+            <input type="number" name="min_reviews" placeholder="Min reviews" step="1" min="0" style="width:100px;"
+                value="<?= h($filters['min_reviews']) ?>" onchange="this.form.submit()" title="Only show leads with at least this many Google reviews">
+        </div>
+        <div class="sales-filters sales-filters-row2">
+            <span class="sales-filters-row-label">More</span>
+            <span style="font-size:.82rem;color:var(--pc-muted,#52607a);align-self:center;">Status:</span>
+            <?php foreach ($statusLabels as $k => $label): ?>
+                <label style="font-weight:400;display:flex;align-items:center;gap:4px;font-size:.82rem;" title="Check any number of statuses — none checked means any status">
+                    <input type="checkbox" name="status[]" value="<?= h($k) ?>" onchange="this.form.submit()" <?= in_array($k, $filters['status'], true) ? 'checked' : '' ?>>
+                    <?= h($label) ?>
+                </label>
             <?php endforeach; ?>
-        </select>
-        <select name="state" onchange="this.form.submit()">
-            <option value="">All states</option>
-            <?php foreach ($knownStates as $s): ?>
-                <option value="<?= h($s) ?>" <?= $filters['state'] === $s ? 'selected' : '' ?>><?= h($s) ?></option>
-            <?php endforeach; ?>
-        </select>
-        <span style="font-size:.82rem;color:var(--pc-muted,#52607a);align-self:center;">Status:</span>
-        <?php foreach ($statusLabels as $k => $label): ?>
-            <label style="font-weight:400;display:flex;align-items:center;gap:4px;font-size:.82rem;" title="Check any number of statuses — none checked means any status">
-                <input type="checkbox" name="status[]" value="<?= h($k) ?>" onchange="this.form.submit()" <?= in_array($k, $filters['status'], true) ? 'checked' : '' ?>>
-                <?= h($label) ?>
-            </label>
-        <?php endforeach; ?>
-        <select name="is_wordpress" onchange="this.form.submit()">
-            <option value="">WordPress: any</option>
-            <option value="yes" <?= $filters['is_wordpress'] === 'yes' ? 'selected' : '' ?>>Yes</option>
-            <option value="no" <?= $filters['is_wordpress'] === 'no' ? 'selected' : '' ?>>No</option>
-            <option value="unknown" <?= $filters['is_wordpress'] === 'unknown' ? 'selected' : '' ?>>Unknown</option>
-        </select>
-        <input type="number" name="min_dr" placeholder="Min DR" step="0.1" min="0" style="width:90px;"
-            value="<?= h($filters['min_dr']) ?>" onchange="this.form.submit()" title="Only show leads with an Ahrefs DR of at least this">
-        <input type="number" name="min_reviews" placeholder="Min reviews" step="1" min="0" style="width:100px;"
-            value="<?= h($filters['min_reviews']) ?>" onchange="this.form.submit()" title="Only show leads with at least this many Google reviews">
-        <select name="keyword_match" onchange="this.form.submit()">
-            <option value="">Keyword check: any</option>
-            <option value="yes" <?= $filters['keyword_match'] === 'yes' ? 'selected' : '' ?>>Passed</option>
-            <option value="no" <?= $filters['keyword_match'] === 'no' ? 'selected' : '' ?>>Failed</option>
-        </select>
-        <input type="text" name="domain" placeholder="Domain contains, e.g. foundation" style="min-width:200px;"
-            value="<?= h($filters['domain']) ?>" onchange="this.form.submit()" title="Only show leads whose domain name contains this text">
-        <select name="has_facebook" onchange="this.form.submit()" title="Does it have a Facebook page?">
-            <option value="">Facebook: any</option>
-            <option value="yes" <?= $filters['has_facebook'] === 'yes' ? 'selected' : '' ?>>Has Facebook</option>
-            <option value="no" <?= $filters['has_facebook'] === 'no' ? 'selected' : '' ?>>No Facebook</option>
-        </select>
-        <select name="has_bbb" onchange="this.form.submit()" title="Does it have a BBB profile?">
-            <option value="">BBB: any</option>
-            <option value="yes" <?= $filters['has_bbb'] === 'yes' ? 'selected' : '' ?>>Has BBB</option>
-            <option value="no" <?= $filters['has_bbb'] === 'no' ? 'selected' : '' ?>>No BBB</option>
-        </select>
-        <select name="has_rank" onchange="this.form.submit()" title="Does it have an Ahrefs domain rank?">
-            <option value="">Rank: any</option>
-            <option value="yes" <?= $filters['has_rank'] === 'yes' ? 'selected' : '' ?>>Has rank</option>
-            <option value="no" <?= $filters['has_rank'] === 'no' ? 'selected' : '' ?>>No rank</option>
-        </select>
-        <select name="clone_flag" onchange="this.form.submit()" title="Flagged as sharing its site template with another saved lead?">
-            <option value="">Clone check: any</option>
-            <option value="not_checked" <?= $filters['clone_flag'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
-            <option value="clean" <?= $filters['clone_flag'] === 'clean' ? 'selected' : '' ?>>Clean</option>
-            <option value="flagged" <?= $filters['clone_flag'] === 'flagged' ? 'selected' : '' ?>>Flagged</option>
-        </select>
+            <select name="keyword_match" onchange="this.form.submit()">
+                <option value="">Keyword check: any</option>
+                <option value="yes" <?= $filters['keyword_match'] === 'yes' ? 'selected' : '' ?>>Passed</option>
+                <option value="no" <?= $filters['keyword_match'] === 'no' ? 'selected' : '' ?>>Failed</option>
+            </select>
+            <select name="has_facebook" onchange="this.form.submit()" title="Does it have a Facebook page?">
+                <option value="">Facebook: any</option>
+                <option value="yes" <?= $filters['has_facebook'] === 'yes' ? 'selected' : '' ?>>Has Facebook</option>
+                <option value="no" <?= $filters['has_facebook'] === 'no' ? 'selected' : '' ?>>No Facebook</option>
+            </select>
+            <select name="has_bbb" onchange="this.form.submit()" title="Does it have a BBB profile?">
+                <option value="">BBB: any</option>
+                <option value="yes" <?= $filters['has_bbb'] === 'yes' ? 'selected' : '' ?>>Has BBB</option>
+                <option value="no" <?= $filters['has_bbb'] === 'no' ? 'selected' : '' ?>>No BBB</option>
+            </select>
+            <select name="has_rank" onchange="this.form.submit()" title="Does it have an Ahrefs domain rank?">
+                <option value="">Rank: any</option>
+                <option value="yes" <?= $filters['has_rank'] === 'yes' ? 'selected' : '' ?>>Has rank</option>
+                <option value="no" <?= $filters['has_rank'] === 'no' ? 'selected' : '' ?>>No rank</option>
+            </select>
+            <select name="service_relevance" onchange="this.form.submit()" title="Does the homepage actually mention this niche at all?">
+                <option value="">Relevance: any</option>
+                <option value="not_checked" <?= $filters['service_relevance'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
+                <option value="related" <?= $filters['service_relevance'] === 'related' ? 'selected' : '' ?>>Related</option>
+                <option value="irrelevant" <?= $filters['service_relevance'] === 'irrelevant' ? 'selected' : '' ?>>Irrelevant</option>
+            </select>
+            <select name="service_focus" onchange="this.form.submit()" title="Specialist in this niche, or a generalist that also does other trades?">
+                <option value="">Focus: any</option>
+                <option value="not_checked" <?= $filters['service_focus'] === 'not_checked' ? 'selected' : '' ?>>Not checked / N/A</option>
+                <option value="specialist" <?= $filters['service_focus'] === 'specialist' ? 'selected' : '' ?>>Specialist</option>
+                <option value="generalist" <?= $filters['service_focus'] === 'generalist' ? 'selected' : '' ?>>Generalist</option>
+            </select>
+        </div>
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
-        <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
-        <a class="btn-sm-outline" href="sales.php?is_wordpress=" title="Resets every filter, including the WordPress:Yes default">Clear filters</a>
-        <a class="btn-sm-outline" href="sales_add_lead.php">+ Add a lead</a>
-        <a class="btn-sm-outline" href="sales_coverage.php">Search Coverage</a>
-        <a class="btn-sm-outline" href="sales_jobs.php">Search Jobs</a>
+        <div class="sales-filters sales-filters-row2">
+            <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
+            <a class="btn-sm-outline" href="sales.php?is_wordpress=" title="Resets every filter, including the WordPress:Yes default">Clear filters</a>
+            <a class="btn-sm-outline" href="sales_add_lead.php">+ Add a lead</a>
+            <a class="btn-sm-outline" href="sales_coverage.php">Search Coverage</a>
+            <a class="btn-sm-outline" href="sales_jobs.php">Search Jobs</a>
+        </div>
     </form>
 
     <div class="sales-bar-label" style="margin-top:14px;">Actions on selected leads</div>
@@ -451,6 +475,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline" disabled>Backfill office cities (WordPress only)</button>
         <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
         <button type="button" id="sales-clone-detector-btn" class="btn-sm-outline" disabled>Check for clones</button>
+        <button type="button" id="sales-service-focus-btn" class="btn-sm-outline" disabled title="Does the homepage actually mention this niche, and is it a specialist or a generalist?">Check service focus</button>
         <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:220px;">
         <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline" disabled>Verify homepage contains phrase</button>
         <button type="button" id="sales-build-demos-btn" class="btn-sm-outline" disabled>Build demos + printouts</button>
@@ -485,13 +510,15 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <th>Facebook</th>
             <th>Keyword Check</th>
             <th>Clone Check</th>
+            <th>Relevance</th>
+            <th>Focus</th>
             <th>Status</th>
             <th>Notes</th>
             <th></th>
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="19" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="21" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
@@ -503,7 +530,8 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                         data-office-missing="<?= ($r['office_cities'] === '' && $r['is_wordpress'] === 'yes') ? '1' : '0' ?>"
                         data-bbb-missing="<?= $r['bbb_url'] === '' ? '1' : '0' ?>"
                         data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>"
-                        data-clone-missing="<?= $r['clone_flag'] === '' ? '1' : '0' ?>">
+                        data-clone-missing="<?= $r['clone_flag'] === '' ? '1' : '0' ?>"
+                        data-focus-missing="<?= $r['service_relevance'] === '' ? '1' : '0' ?>">
                 </td>
                 <td><a href="sales_lead.php?id=<?= (int) $r['id'] ?>"><?= h($r['business_name']) ?></a></td>
                 <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
@@ -536,6 +564,16 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                     <span class="sales-pill sales-pill-no" title="<?= h($r['clone_detail']) ?>">Flagged</span>
                 <?php elseif ($r['clone_flag'] === 'clean'): ?>
                     <span class="sales-pill sales-pill-yes">Clean</span>
+                <?php else: ?>&mdash;<?php endif; ?></td>
+                <td><?php if ($r['service_relevance'] === 'related'): ?>
+                    <span class="sales-pill sales-pill-yes" title="<?= h($r['service_relevance_detail']) ?>">Related</span>
+                <?php elseif ($r['service_relevance'] === 'irrelevant'): ?>
+                    <span class="sales-pill sales-pill-no">Irrelevant</span>
+                <?php else: ?>&mdash;<?php endif; ?></td>
+                <td><?php if ($r['service_focus'] === 'specialist'): ?>
+                    <span class="sales-pill sales-pill-yes" title="<?= h($r['service_relevance_detail']) ?>">Specialist</span>
+                <?php elseif ($r['service_focus'] === 'generalist'): ?>
+                    <span class="sales-pill sales-pill-unknown" title="<?= h($r['service_focus_detail']) ?>">Generalist</span>
                 <?php else: ?>&mdash;<?php endif; ?></td>
                 <td>
                     <select class="sales-status-select" data-id="<?= (int) $r['id'] ?>">
@@ -965,6 +1003,12 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far were flagged.',
             stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'service_focus' ? ({
+            running: 'Checking ' + s.done + ' of ' + s.total + ' homepages for service focus&hellip; (' + s.found_new + ' specialists so far)',
+            done: 'Done — ' + s.found_new + ' of ' + s.total + ' leads came back as specialists.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far were specialists.',
+            stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -1155,10 +1199,11 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     var backfillBtn = document.getElementById('sales-backfill-offices-btn');
     var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
     var cloneBtn = document.getElementById('sales-clone-detector-btn');
+    var serviceFocusBtn = document.getElementById('sales-service-focus-btn');
     var verifyBtn = document.getElementById('sales-verify-keyword-btn');
     var verifyPhraseInput = document.getElementById('sales-verify-phrase');
     var buildDemosBtn = document.getElementById('sales-build-demos-btn');
-    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, verifyBtn, buildDemosBtn].filter(Boolean);
+    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, serviceFocusBtn, verifyBtn, buildDemosBtn].filter(Boolean);
 
     function selectedRows() { return rowCheckboxes.filter(function(cb) { return cb.checked; }); }
 
@@ -1266,6 +1311,28 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             cloneBtn.disabled = true; cloneBtn.textContent = 'Starting…';
             var resetBtn = function() { cloneBtn.textContent = 'Check for clones'; updateSelectionUI(); };
             var data = new URLSearchParams({ action: 'clone_detector', ids: idsParam(rows), csrf_token: csrfToken });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the check: ' + err); resetBtn(); });
+        });
+    }
+
+    /* ---- Service Focus check, scoped to the checked selection — a real background job ---- */
+    if (serviceFocusBtn) {
+        serviceFocusBtn.addEventListener('click', function() {
+            var rows = selectedRows();
+            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var missing = rows.filter(function(cb) { return cb.dataset.focusMissing === '1'; });
+            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for service focus.'); return; }
+            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for whether their homepage actually mentions '
+                + 'this niche, and whether they read as a specialist or a generalist. This is free but checks one site at a time, so it may '
+                + 'take a while for a large list. Continue?')) return;
+            serviceFocusBtn.disabled = true; serviceFocusBtn.textContent = 'Starting…';
+            var resetBtn = function() { serviceFocusBtn.textContent = 'Check service focus'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'service_focus', ids: idsParam(rows), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }

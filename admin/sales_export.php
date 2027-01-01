@@ -25,6 +25,8 @@ $filters = [
     'has_bbb'       => trim((string) ($_GET['has_bbb'] ?? '')),
     'has_rank'      => trim((string) ($_GET['has_rank'] ?? '')),
     'clone_flag'    => trim((string) ($_GET['clone_flag'] ?? '')),
+    'service_relevance' => trim((string) ($_GET['service_relevance'] ?? '')),
+    'service_focus' => trim((string) ($_GET['service_focus'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? '')),
     'dir'           => trim((string) ($_GET['dir'] ?? '')),
 ];
@@ -38,6 +40,7 @@ $columns = ['id', 'business_name', 'phone', 'domain', 'website_url', 'niche', 'n
     'office_cities', 'google_rating', 'google_review_count', 'is_wordpress', 'sitemap_url_count', 'domain_rank',
     'bbb_rating', 'bbb_url', 'bbb_accredited', 'facebook_url',
     'homepage_keyword', 'homepage_keyword_match', 'clone_flag', 'clone_detail',
+    'service_relevance', 'service_relevance_detail', 'service_focus', 'service_focus_detail',
     'status', 'notes', 'found_at', 'last_checked_at'];
 fputcsv($out, $columns);
 foreach ($rows as $row) {

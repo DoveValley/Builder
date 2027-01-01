@@ -185,6 +185,25 @@ function sales_db(): PDO
     if (!in_array('clone_fingerprint', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN clone_fingerprint TEXT DEFAULT ""');
     }
+    // Service Focus check (see sales_classify_service_focus()'s docblock). relevance:
+    // '' = not yet checked, 'related' = homepage mentions this niche's own real service
+    // terms, 'irrelevant' = neither — the homepage never mentions the niche at all (a
+    // mismatched search result, e.g. a roofer that matched a "foundation repair" search).
+    // focus is only ever set when relevance='related': '' = not applicable/not checked,
+    // 'specialist', 'generalist' (mentions other, unrelated trades too). *_detail holds
+    // which terms actually matched, for a human to sanity-check the call.
+    if (!in_array('service_relevance', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN service_relevance TEXT DEFAULT ""');
+    }
+    if (!in_array('service_relevance_detail', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN service_relevance_detail TEXT DEFAULT ""');
+    }
+    if (!in_array('service_focus', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN service_focus TEXT DEFAULT ""');
+    }
+    if (!in_array('service_focus_detail', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN service_focus_detail TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -1121,6 +1140,92 @@ function sales_detect_office_cities(array $fetched): array
 }
 
 /**
+ * What "it's actually a generalist, not a specialist" looks like is different
+ * per trade family — a home-repair generalist (roofing/plumbing/HVAC/etc.)
+ * isn't the same signal as a non-specialist medical spa (a primary-care
+ * clinic or plain salon offering a treatment or two on the side). Keyed by
+ * the same niche string sales_prospects.niche stores. Returns [] for any
+ * niche with no family defined yet (e.g. 'digital marketing agency') — the
+ * caller treats that as "focus not checkable," not as "generalist."
+ * @return string[]
+ */
+function sales_service_focus_out_of_category_terms(string $niche): array
+{
+    $homeTrades = [
+        'roofing', 'roof repair', 'plumbing', 'plumber', 'hvac', 'heating and air',
+        'electrician', 'electrical contractor', 'landscaping', 'lawn care',
+        'pest control', 'exterminator', 'siding contractor', 'window installation',
+        'painting contractor', 'general contractor', 'remodeling', 'deck builder',
+        'fencing', 'garage door', 'pressure washing', 'handyman',
+    ];
+    $medSpaAdjacent = [
+        'primary care', 'family medicine', 'general dentistry', 'dental cleaning',
+        'veterinary', 'hair salon', 'haircut', 'nail salon', 'manicure', 'pedicure',
+        'barbershop', 'massage therapy', 'urgent care', 'walk-in clinic',
+    ];
+    if (in_array($niche, ['Foundation repair', 'septic_system_service', 'water_damage_restoration_service'], true)) {
+        return $homeTrades;
+    }
+    if ($niche === 'medical_spa') {
+        return $medSpaAdjacent;
+    }
+    return [];
+}
+
+/**
+ * Two questions about a saved lead's own homepage, from ONE already-fetched
+ * page (reuses $fetched exactly like sales_detect_office_cities() does — no
+ * second request): does it actually talk about this niche at all (relevance),
+ * and if so, does it read like a specialist or a generalist that also does
+ * this trade (focus)? See includes/sales_detect_service_focus_cli.php for the
+ * job that calls this at scale.
+ *
+ * Calibrated 2027-01-01 against 8 real "Foundation repair" leads before being
+ * trusted at scale (the Clone Detector's own hash-vs-shingle lesson applies
+ * here too): a random sample turned up real misses in BOTH directions —
+ * floridianconcretelifting.com never once says the word "foundation" despite
+ * genuinely being a specialist (concrete lifting IS foundation repair), while
+ * cruzroofingandsiding.com and bradspatiosandscreenrooms.com matched the
+ * "foundation repair" search yet mention none of this niche's real service
+ * terms at all. That's why relevance checks the niche's WHOLE real service
+ * list (sales_crm_niche_services(), the same data the site-builder uses),
+ * not one hardcoded word.
+ *
+ * @return array{relevance:string, relevance_detail:string, focus:string, focus_detail:string}
+ *   relevance: ''|'related'|'irrelevant' (blank when this niche has no real
+ *   service list yet, e.g. 'digital marketing agency' — not the same as a
+ *   genuine non-match). focus: ''|'specialist'|'generalist' (blank whenever
+ *   relevance isn't 'related', or this niche has no out-of-category term
+ *   list defined — see sales_service_focus_out_of_category_terms()).
+ */
+function sales_classify_service_focus(string $niche, array $fetched): array
+{
+    $blank = ['relevance' => '', 'relevance_detail' => '', 'focus' => '', 'focus_detail' => ''];
+    $body = $fetched['raw'] ?? '';
+    if ($body === '' || ($fetched['error'] ?? '') !== '') return $blank;
+
+    require_once __DIR__ . '/sales_crm_demo.php';
+    $ownTerms = array_column(sales_crm_niche_services($niche), 'label');
+    if (!$ownTerms) return $blank; // no service list for this niche — not checkable, not "irrelevant"
+
+    $text = strtolower(strip_tags($body));
+    $matchedOwn = array_values(array_filter($ownTerms, fn($term) => str_contains($text, strtolower($term))));
+    if (!$matchedOwn) {
+        return ['relevance' => 'irrelevant', 'relevance_detail' => '', 'focus' => '', 'focus_detail' => ''];
+    }
+
+    $outOfCategory = sales_service_focus_out_of_category_terms($niche);
+    $matchedOther = array_values(array_filter($outOfCategory, fn($term) => str_contains($text, strtolower($term))));
+
+    return [
+        'relevance'        => 'related',
+        'relevance_detail' => implode(', ', array_slice($matchedOwn, 0, 5)),
+        'focus'            => $outOfCategory ? ($matchedOther ? 'generalist' : 'specialist') : '',
+        'focus_detail'     => implode(', ', array_slice($matchedOther, 0, 5)),
+    ];
+}
+
+/**
  * Best-effort "is this homepage a copy of a mass-produced template" signal — real
  * rank-and-rent/lead-gen operators spin up many city-branded domains from ONE
  * shared site template, swapping the city/phone AND a few other per-instance
@@ -1519,6 +1624,14 @@ function sales_prospects_where(array $filters): array
         $where[] = $filters['clone_flag'] === 'not_checked' ? "clone_flag = ''" : 'clone_flag = ?';
         if ($filters['clone_flag'] !== 'not_checked') $params[] = $filters['clone_flag'];
     }
+    if (!empty($filters['service_relevance'])) {
+        $where[] = $filters['service_relevance'] === 'not_checked' ? "service_relevance = ''" : 'service_relevance = ?';
+        if ($filters['service_relevance'] !== 'not_checked') $params[] = $filters['service_relevance'];
+    }
+    if (!empty($filters['service_focus'])) {
+        $where[] = $filters['service_focus'] === 'not_checked' ? "service_focus = ''" : 'service_focus = ?';
+        if ($filters['service_focus'] !== 'not_checked') $params[] = $filters['service_focus'];
+    }
     // Scopes to an explicit set of ids — the results table's row checkboxes, for a
     // bulk action launched against a hand-picked selection rather than "everything
     // matching the current dropdown filters."
@@ -1902,6 +2015,29 @@ function sales_launch_clone_detector_job(array $filters): array
         }
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_detect_clone_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/** Checks every checked lead not yet checked for whether its homepage is actually about its niche, and whether it reads as a specialist or a generalist — see sales_classify_service_focus(). */
+function sales_launch_service_focus_job(array $filters): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_detect_service_focus_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];
