@@ -13,6 +13,10 @@
  *   - GET  action=keyword_group: looks up one saved keyword group by name (for
  *     the New Search form's "keyword to search" suggestions once a non-category
  *     niche name is typed) — read-only, no CSRF needed, same as search_cities.
+ *   - GET  action=matching_ids: every sales_prospects id matching the Filters bar
+ *     above the leads table — read-only, no CSRF needed, same as search_cities.
+ *     Feeds the table's "select all N matching" affordance, since the table
+ *     itself only renders one page of row checkboxes.
  *   - POST action=backfill_offices: launches includes/sales_detect_offices_cli.php
  *     detached via sales_launch_office_detect_job() — backfills office_cities for
  *     every lead id in the results table's checked selection that's missing one.
@@ -97,6 +101,34 @@ if (($_GET['action'] ?? '') === 'keyword_group') {
     if ($name === '' || sales_category_exists($name)) { echo json_encode(['exists' => false, 'keywords' => []]); exit; }
     $group = sales_keyword_group_find($name);
     echo json_encode($group ? ['exists' => true, 'keywords' => $group['keywords']] : ['exists' => false, 'keywords' => []]);
+    exit;
+}
+
+if (($_GET['action'] ?? '') === 'matching_ids') {
+    // The "select all N matching leads" affordance: admin/sales.php's table only
+    // renders one page of checkboxes, so selecting "every page" needs the real id
+    // list from the server. Mirrors admin/sales.php's own $filters construction
+    // (including the is_wordpress 'yes' default) so this selects exactly what the
+    // table is showing — not some independently-drifted filter set (the same class
+    // of bug as commit 51730693, just one field this time instead of the whole set).
+    $filters = [
+        'niche'              => trim((string) ($_GET['niche'] ?? '')),
+        'state'              => trim((string) ($_GET['state'] ?? '')),
+        'status'             => array_values(array_filter(array_map(fn($v) => trim((string) $v), (array) ($_GET['status'] ?? [])), fn($v) => $v !== '')),
+        'is_wordpress'       => array_key_exists('is_wordpress', $_GET) ? trim((string) $_GET['is_wordpress']) : 'yes',
+        'min_dr'             => trim((string) ($_GET['min_dr'] ?? '')),
+        'min_reviews'        => trim((string) ($_GET['min_reviews'] ?? '')),
+        'keyword_match'      => trim((string) ($_GET['keyword_match'] ?? '')),
+        'domain'             => trim((string) ($_GET['domain'] ?? '')),
+        'has_facebook'       => trim((string) ($_GET['has_facebook'] ?? '')),
+        'has_bbb'            => trim((string) ($_GET['has_bbb'] ?? '')),
+        'has_rank'           => trim((string) ($_GET['has_rank'] ?? '')),
+        'clone_flag'         => trim((string) ($_GET['clone_flag'] ?? '')),
+        'service_relevance'  => trim((string) ($_GET['service_relevance'] ?? '')),
+        'service_focus'      => trim((string) ($_GET['service_focus'] ?? '')),
+    ];
+    $ids = sales_list_prospect_ids(array_filter($filters, fn($v) => $v !== ''));
+    echo json_encode(['ids' => $ids, 'total' => count($ids)]);
     exit;
 }
 

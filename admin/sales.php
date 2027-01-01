@@ -103,6 +103,19 @@ function sales_page_link(int $targetPage, string $label, array $filters, bool $d
     $q = $filters; $q['page'] = $targetPage;
     return '<a class="btn-sm-outline" href="sales.php?' . h(http_build_query(array_filter($q, fn($v) => $v !== ''))) . '">' . h($label) . '</a>';
 }
+
+/** A small circular (eye) info button next to a header/label that toggles open a bullet-point explainer popover. */
+function sales_info_popover(string $id, array $bullets): string
+{
+    $items = implode('', array_map(fn($b) => '<li>' . $b . '</li>', $bullets));
+    return '<span class="sales-info-wrap">'
+        . '<button type="button" class="sales-info-btn" onclick="document.getElementById(\'' . h($id) . '\').classList.toggle(\'open\')" title="What do these do?">'
+        . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        . '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'
+        . '</button>'
+        . '<div class="sales-popover" id="' . h($id) . '"><ul>' . $items . '</ul></div>'
+        . '</span>';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -163,6 +176,19 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
 .sales-near-anchor .sales-city-row{background:#fff;}
 .sales-near-anchor .sales-city-row label.sales-city-pick{display:flex;align-items:center;gap:6px;font-weight:400;}
 .sales-bar-label{font-weight:700;font-size:.82rem;color:var(--pc-ink,#1b2433);margin:4px 0 6px;}
+.sales-info-wrap{position:relative;display:inline-block;}
+.sales-info-btn{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;
+    border:1px solid var(--pc-line,#cbd5e1);background:#fff;color:var(--pc-muted,#52607a);cursor:pointer;padding:0;
+    margin-left:6px;vertical-align:middle;}
+.sales-info-btn:hover{background:#f1f5f9;color:var(--pc-ink,#1b2433);}
+.sales-info-btn svg{width:10px;height:10px;}
+.sales-popover{display:none;position:absolute;top:22px;left:0;z-index:50;background:#fff;border:1px solid var(--pc-line,#e2e8f2);
+    border-radius:10px;box-shadow:0 8px 24px rgba(11,27,51,.15);padding:10px 14px;min-width:260px;max-width:360px;
+    font-size:.78rem;font-weight:400;font-style:normal;text-transform:none;letter-spacing:normal;color:var(--pc-ink,#1b2433);}
+.sales-popover.open{display:block;}
+.sales-popover ul{margin:0;padding-left:18px;}
+.sales-popover li{margin:4px 0;}
+.sales-popover li strong{color:var(--pc-ink,#1b2433);}
 .sales-actions-bar button:disabled{opacity:.5;cursor:not-allowed;}
 #sales-selected-count{font-weight:600;align-self:center;}
 </style>
@@ -380,10 +406,26 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <?php endif; ?>
         </div>
     <?php endif; ?>
-    <div class="sales-bar-label">Filters</div>
+    <div class="sales-bar-label">Filters<?= sales_info_popover('sales-pop-filters', [
+        'Most fields apply the instant you change them — no separate "Apply" button.',
+        '<strong>Primary</strong> narrows to the big, common things (category, state, domain text).',
+        '<strong>More</strong> filters on detail/QA data gathered by the action buttons below (WordPress, BBB, clone check, service focus, etc.).',
+        '<strong>Export CSV</strong> and page links keep whatever is currently set here.',
+        '<strong>Clear filters</strong> resets everything, including the default WordPress: Yes.',
+    ]) ?></div>
     <form method="get">
         <div class="sales-filters">
-            <span class="sales-filters-row-label">Primary</span>
+            <span class="sales-filters-row-label">Primary<?= sales_info_popover('sales-pop-primary', [
+                '<strong>All categories</strong> — narrow to one saved niche/category.',
+                '<strong>All states</strong> — narrow to one US state.',
+                '<strong>WordPress</strong> — is the site built on WordPress? Yes / No / Unknown.',
+                '<strong>Clone check</strong> — flagged as sharing its site template with another saved lead (rank-and-rent networks).',
+                '<strong>Domain contains</strong> — only show leads whose domain name contains this text.',
+                '<strong>Min DR</strong> — only show leads with an Ahrefs Domain Rating at or above this.',
+                '<strong>Min reviews</strong> — only show leads with at least this many Google reviews.',
+                '<strong>Relevance</strong> — does the homepage actually mention this niche at all (Related), or is it a mismatched result (Irrelevant)?',
+                '<strong>Focus</strong> — reads as a Specialist in this niche, or a Generalist that also does other trades?',
+            ]) ?></span>
             <select name="niche" onchange="this.form.submit()">
                 <option value="">All categories</option>
                 <?php foreach ($knownNiches as $n): ?>
@@ -414,9 +456,27 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                 value="<?= h($filters['min_dr']) ?>" onchange="this.form.submit()" title="Only show leads with an Ahrefs DR of at least this">
             <input type="number" name="min_reviews" placeholder="Min reviews" step="1" min="0" style="width:100px;"
                 value="<?= h($filters['min_reviews']) ?>" onchange="this.form.submit()" title="Only show leads with at least this many Google reviews">
+            <select name="service_relevance" onchange="this.form.submit()" title="Does the homepage actually mention this niche at all?">
+                <option value="">Relevance: any</option>
+                <option value="not_checked" <?= $filters['service_relevance'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
+                <option value="related" <?= $filters['service_relevance'] === 'related' ? 'selected' : '' ?>>Related</option>
+                <option value="irrelevant" <?= $filters['service_relevance'] === 'irrelevant' ? 'selected' : '' ?>>Irrelevant</option>
+            </select>
+            <select name="service_focus" onchange="this.form.submit()" title="Specialist in this niche, or a generalist that also does other trades?">
+                <option value="">Focus: any</option>
+                <option value="not_checked" <?= $filters['service_focus'] === 'not_checked' ? 'selected' : '' ?>>Not checked / N/A</option>
+                <option value="specialist" <?= $filters['service_focus'] === 'specialist' ? 'selected' : '' ?>>Specialist</option>
+                <option value="generalist" <?= $filters['service_focus'] === 'generalist' ? 'selected' : '' ?>>Generalist</option>
+            </select>
         </div>
         <div class="sales-filters sales-filters-row2">
-            <span class="sales-filters-row-label">More</span>
+            <span class="sales-filters-row-label">More<?= sales_info_popover('sales-pop-more', [
+                '<strong>Status</strong> — check any number of lead statuses; none checked means any status.',
+                '<strong>Keyword check</strong> — passed/failed the homepage phrase verification you ran.',
+                '<strong>Facebook</strong> — does it have a Facebook page found?',
+                '<strong>BBB</strong> — does it have a BBB profile found?',
+                '<strong>Rank</strong> — does it have an Ahrefs domain rank recorded?',
+            ]) ?></span>
             <span style="font-size:.82rem;color:var(--pc-muted,#52607a);align-self:center;">Status:</span>
             <?php foreach ($statusLabels as $k => $label): ?>
                 <label style="font-weight:400;display:flex;align-items:center;gap:4px;font-size:.82rem;" title="Check any number of statuses — none checked means any status">
@@ -444,18 +504,6 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                 <option value="yes" <?= $filters['has_rank'] === 'yes' ? 'selected' : '' ?>>Has rank</option>
                 <option value="no" <?= $filters['has_rank'] === 'no' ? 'selected' : '' ?>>No rank</option>
             </select>
-            <select name="service_relevance" onchange="this.form.submit()" title="Does the homepage actually mention this niche at all?">
-                <option value="">Relevance: any</option>
-                <option value="not_checked" <?= $filters['service_relevance'] === 'not_checked' ? 'selected' : '' ?>>Not checked</option>
-                <option value="related" <?= $filters['service_relevance'] === 'related' ? 'selected' : '' ?>>Related</option>
-                <option value="irrelevant" <?= $filters['service_relevance'] === 'irrelevant' ? 'selected' : '' ?>>Irrelevant</option>
-            </select>
-            <select name="service_focus" onchange="this.form.submit()" title="Specialist in this niche, or a generalist that also does other trades?">
-                <option value="">Focus: any</option>
-                <option value="not_checked" <?= $filters['service_focus'] === 'not_checked' ? 'selected' : '' ?>>Not checked / N/A</option>
-                <option value="specialist" <?= $filters['service_focus'] === 'specialist' ? 'selected' : '' ?>>Specialist</option>
-                <option value="generalist" <?= $filters['service_focus'] === 'generalist' ? 'selected' : '' ?>>Generalist</option>
-            </select>
         </div>
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
@@ -468,9 +516,24 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         </div>
     </form>
 
-    <div class="sales-bar-label" style="margin-top:14px;">Actions on selected leads</div>
+    <div class="sales-bar-label" style="margin-top:14px;">Actions on selected leads<?= sales_info_popover('sales-pop-actions', [
+        '<strong>Look up domain rank</strong> — Ahrefs Domain Rating for each selected lead that doesn\'t have one yet.',
+        '<strong>Backfill office cities (WordPress only)</strong> — finds the city a WordPress lead\'s site content is actually anchored to, for leads missing one.',
+        '<strong>Find BBB + Facebook</strong> — looks up a BBB profile (rating + link) and Facebook page for leads missing either.',
+        '<strong>Check for clones</strong> — flags leads sharing a mass-produced site template with another saved lead (rank-and-rent networks).',
+        '<strong>Check service focus</strong> — does the homepage actually mention this niche, and does it read as a specialist or a generalist that also does other trades?',
+        '<strong>Verify homepage contains phrase</strong> — checks each selected lead\'s homepage for the phrase typed into the box.',
+        '<strong>Build demos + printouts</strong> — builds a preview demo site and a printout for each selected lead.',
+        'All of these run as a background job scoped only to the leads you\'ve checked — either on this page, or, via "Select all N matching leads" once every row on the page is checked, every lead matching the Filters bar across every page.',
+    ]) ?></div>
     <div class="sales-filters sales-actions-bar">
         <span id="sales-selected-count">0 selected</span>
+        <span id="sales-select-all-match" style="display:none;">
+            · <a href="#" id="sales-select-all-match-link">Select all <?= number_format($totalRows) ?> matching leads</a>
+        </span>
+        <span id="sales-select-all-clear" style="display:none;">
+            · <a href="#" id="sales-select-all-clear-link">Clear selection</a>
+        </span>
         <button type="button" id="sales-bulk-rank-btn" class="btn-sm-outline" disabled>Look up domain rank</button>
         <button type="button" id="sales-backfill-offices-btn" class="btn-sm-outline" disabled>Backfill office cities (WordPress only)</button>
         <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
@@ -1189,12 +1252,18 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     });
 
     /* ---- row selection: header "select all" + per-row checkboxes feed every bulk action below.
-       No pagination on this table, so "select all" means every row currently shown (i.e. matching
-       the Filters bar above) — not literally every saved lead. ---- */
+       The table is paginated (SALES_LIST_PAGE_SIZE per page), so the header checkbox only ever
+       reaches the rows actually rendered on THIS page — "allMatchingIds" below is the separate,
+       explicit opt-in for "every lead matching the Filters bar, across every page." ---- */
     var ahrefsUnitsPerCall = <?= (int) SALES_AHREFS_UNITS_PER_DOMAIN_RANK_CALL ?>;
+    var totalMatchingRows = <?= (int) $totalRows ?>;
     var selectAllCheckbox = document.getElementById('sales-select-all');
     var rowCheckboxes = Array.prototype.slice.call(document.querySelectorAll('.sales-row-check'));
     var selectedCountEl = document.getElementById('sales-selected-count');
+    var selectAllMatchWrap = document.getElementById('sales-select-all-match');
+    var selectAllMatchLink = document.getElementById('sales-select-all-match-link');
+    var selectAllClearWrap = document.getElementById('sales-select-all-clear');
+    var selectAllClearLink = document.getElementById('sales-select-all-clear-link');
     var bulkRankBtn = document.getElementById('sales-bulk-rank-btn');
     var backfillBtn = document.getElementById('sales-backfill-offices-btn');
     var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
@@ -1205,42 +1274,98 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     var buildDemosBtn = document.getElementById('sales-build-demos-btn');
     var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, serviceFocusBtn, verifyBtn, buildDemosBtn].filter(Boolean);
 
+    // Non-null = "every id matching the current filters," fetched once from the server —
+    // not just what's checked on this page. Cleared by unchecking anything, changing page,
+    // or the explicit "Clear selection" link.
+    var allMatchingIds = null;
+
     function selectedRows() { return rowCheckboxes.filter(function(cb) { return cb.checked; }); }
+    // Used by the bulk-action handlers below: the real id list to act on, whichever
+    // selection mode is active. currentCount() avoids re-fetching allMatchingIds.length
+    // all over the place.
+    function currentIds() { return allMatchingIds ? allMatchingIds.slice() : selectedRows().map(function(cb) { return parseInt(cb.dataset.id, 10); }); }
+    function currentCount() { return allMatchingIds ? allMatchingIds.length : selectedRows().length; }
 
     function updateSelectionUI() {
-        var n = selectedRows().length;
-        selectedCountEl.textContent = n + ' selected';
+        var n = currentCount();
+        selectedCountEl.textContent = allMatchingIds
+            ? n.toLocaleString() + ' selected (every lead matching the filters above, all pages)'
+            : n + ' selected';
         actionButtons.forEach(function(btn) { btn.disabled = n === 0; });
         if (selectAllCheckbox) {
-            selectAllCheckbox.checked = n > 0 && n === rowCheckboxes.length;
-            selectAllCheckbox.indeterminate = n > 0 && n < rowCheckboxes.length;
+            var checkedOnPage = selectedRows().length;
+            selectAllCheckbox.checked = !allMatchingIds && checkedOnPage > 0 && checkedOnPage === rowCheckboxes.length;
+            selectAllCheckbox.indeterminate = !allMatchingIds && checkedOnPage > 0 && checkedOnPage < rowCheckboxes.length;
         }
+        // Offer "select every matching lead" only once the whole page is checked (the
+        // natural next step after the header checkbox) and there's actually more to get.
+        var showOffer = !allMatchingIds && rowCheckboxes.length > 0 && selectedRows().length === rowCheckboxes.length
+            && totalMatchingRows > rowCheckboxes.length;
+        if (selectAllMatchWrap) selectAllMatchWrap.style.display = showOffer ? '' : 'none';
+        if (selectAllClearWrap) selectAllClearWrap.style.display = allMatchingIds ? '' : 'none';
     }
-    rowCheckboxes.forEach(function(cb) { cb.addEventListener('change', updateSelectionUI); });
+    rowCheckboxes.forEach(function(cb) { cb.addEventListener('change', function() { allMatchingIds = null; updateSelectionUI(); }); });
     if (selectAllCheckbox) {
         selectAllCheckbox.addEventListener('change', function() {
+            allMatchingIds = null;
             rowCheckboxes.forEach(function(cb) { cb.checked = selectAllCheckbox.checked; });
+            updateSelectionUI();
+        });
+    }
+    if (selectAllMatchLink) {
+        selectAllMatchLink.addEventListener('click', function(ev) {
+            ev.preventDefault();
+            var originalText = selectAllMatchLink.textContent;
+            selectAllMatchLink.textContent = 'Loading…';
+            var qs = window.location.search ? window.location.search.slice(1) : '';
+            fetch('sales_launch.php?action=matching_ids' + (qs ? '&' + qs : '')).then(function(r) { return r.json(); }).then(function(s) {
+                selectAllMatchLink.textContent = originalText;
+                if (s.error) { alert(s.error); return; }
+                allMatchingIds = s.ids;
+                updateSelectionUI();
+            }).catch(function(err) {
+                selectAllMatchLink.textContent = originalText;
+                alert('Could not reach the server to select every matching lead: ' + err);
+            });
+        });
+    }
+    if (selectAllClearLink) {
+        selectAllClearLink.addEventListener('click', function(ev) {
+            ev.preventDefault();
+            allMatchingIds = null;
+            rowCheckboxes.forEach(function(cb) { cb.checked = false; });
             updateSelectionUI();
         });
     }
     updateSelectionUI(); // initial: 0 selected, every action button disabled
 
-    function idsParam(rows) { return JSON.stringify(rows.map(function(cb) { return parseInt(cb.dataset.id, 10); })); }
+    function idsParam(ids) { return JSON.stringify(ids); }
 
     /* ---- bulk domain-rank lookup, scoped to the checked selection — a real background job ---- */
     if (bulkRankBtn) {
         bulkRankBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
-            var missing = rows.filter(function(cb) { return cb.dataset.domainRankMissing === '1'; });
-            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have a domain rank.'); return; }
-            var units = missing.length * ahrefsUnitsPerCall;
-            if (!confirm('Look up domain rank for ' + missing.length + ' of ' + rows.length + ' selected lead(s) missing one — '
-                + units + ' Ahrefs API units (no known $/unit rate for this account — check your Ahrefs plan to convert). '
-                + 'Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?')) return;
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                var maxUnits = ids.length * ahrefsUnitsPerCall;
+                msg = 'Look up domain rank for up to ' + ids.length.toLocaleString() + ' matching lead(s) — leads that already have a rank '
+                    + 'are skipped automatically, so the real number checked may be lower (up to ' + maxUnits.toLocaleString() + ' Ahrefs API '
+                    + 'units at the top end; no known $/unit rate for this account — check your Ahrefs plan to convert). Ahrefs allows one '
+                    + 'domain per request, paced about 1 second apart, so this can take a long time for a large list. Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.domainRankMissing === '1'; });
+                if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have a domain rank.'); return; }
+                var units = missing.length * ahrefsUnitsPerCall;
+                msg = 'Look up domain rank for ' + missing.length + ' of ' + rows.length + ' selected lead(s) missing one — '
+                    + units + ' Ahrefs API units (no known $/unit rate for this account — check your Ahrefs plan to convert). '
+                    + 'Ahrefs allows one domain per request, paced about 1 second apart, so this can take a while for a large list. Continue?';
+            }
+            if (!confirm(msg)) return;
             bulkRankBtn.disabled = true; bulkRankBtn.textContent = 'Starting…';
             var resetBtn = function() { bulkRankBtn.textContent = 'Look up domain rank'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'rank_lookup', ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'rank_lookup', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_rank_job() uses started/msg, NOT error, for an "already
@@ -1255,15 +1380,24 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     /* ---- bulk office-city backfill, scoped to the checked selection — a real background job ---- */
     if (backfillBtn) {
         backfillBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
-            var missing = rows.filter(function(cb) { return cb.dataset.officeMissing === '1'; });
-            if (!missing.length) { alert('None of the ' + rows.length + ' selected lead(s) are WordPress leads still missing an office city.'); return; }
-            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected WordPress website(s) for their office city. '
-                + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                msg = 'Check up to ' + ids.length.toLocaleString() + ' matching lead(s) for their office city — leads that aren\'t WordPress, '
+                    + 'or already have one, are skipped automatically. This is free but checks one site at a time, so it may take a long time '
+                    + 'for a large list. Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.officeMissing === '1'; });
+                if (!missing.length) { alert('None of the ' + rows.length + ' selected lead(s) are WordPress leads still missing an office city.'); return; }
+                msg = 'Check ' + missing.length + ' of ' + rows.length + ' selected WordPress website(s) for their office city. '
+                    + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?';
+            }
+            if (!confirm(msg)) return;
             backfillBtn.disabled = true; backfillBtn.textContent = 'Starting…';
             var resetBtn = function() { backfillBtn.textContent = 'Backfill office cities (WordPress only)'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'backfill_offices', ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'backfill_offices', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_office_detect_job() uses started/msg, NOT error, for an "already
@@ -1278,18 +1412,28 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     /* ---- bulk BBB + Facebook lookup, scoped to the checked selection — a real background job ---- */
     if (bulkSocialBtn) {
         bulkSocialBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
-            var missing = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1' || cb.dataset.facebookMissing === '1'; });
-            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have both a BBB profile and a Facebook page.'); return; }
-            var missingBbb = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1'; }).length;
-            var estCost = (missingBbb * 0.002).toFixed(2);
-            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a BBB profile and Facebook page. '
-                + 'Facebook is free (parsed from their own homepage). BBB needs a real search for each lead still missing one ('
-                + missingBbb + ' of them) — about $' + estCost + ' at DataForSEO\'s documented $0.002/call rate. Continue?')) return;
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                var maxCost = (ids.length * 0.002).toFixed(2);
+                msg = 'Check up to ' + ids.length.toLocaleString() + ' matching lead(s) for a BBB profile and Facebook page — leads that '
+                    + 'already have both are skipped automatically. Facebook is free; BBB needs a real search per lead still missing one, up '
+                    + 'to about $' + maxCost + ' at DataForSEO\'s documented $0.002/call rate (less if many already have one). Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1' || cb.dataset.facebookMissing === '1'; });
+                if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) already have both a BBB profile and a Facebook page.'); return; }
+                var missingBbb = rows.filter(function(cb) { return cb.dataset.bbbMissing === '1'; }).length;
+                var estCost = (missingBbb * 0.002).toFixed(2);
+                msg = 'Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a BBB profile and Facebook page. '
+                    + 'Facebook is free (parsed from their own homepage). BBB needs a real search for each lead still missing one ('
+                    + missingBbb + ' of them) — about $' + estCost + ' at DataForSEO\'s documented $0.002/call rate. Continue?';
+            }
+            if (!confirm(msg)) return;
             bulkSocialBtn.disabled = true; bulkSocialBtn.textContent = 'Starting…';
             var resetBtn = function() { bulkSocialBtn.textContent = 'Find BBB + Facebook'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'social_lookup', ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'social_lookup', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 if (s.started === false) { alert(s.msg || 'Could not start the lookup.'); resetBtn(); return; }
@@ -1302,15 +1446,24 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     /* ---- Clone Detector, scoped to the checked selection — a real background job ---- */
     if (cloneBtn) {
         cloneBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
-            var missing = rows.filter(function(cb) { return cb.dataset.cloneMissing === '1'; });
-            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for clones.'); return; }
-            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a shared site template with another saved lead. '
-                + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?')) return;
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                msg = 'Check up to ' + ids.length.toLocaleString() + ' matching lead(s) for a shared site template with another saved lead — '
+                    + 'leads already checked are skipped automatically. This is free but checks one site at a time, so it may take a long '
+                    + 'time for a large list. Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.cloneMissing === '1'; });
+                if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for clones.'); return; }
+                msg = 'Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for a shared site template with another saved lead. '
+                    + 'This is free but checks one site at a time, so it may take a while for a large list. Continue?';
+            }
+            if (!confirm(msg)) return;
             cloneBtn.disabled = true; cloneBtn.textContent = 'Starting…';
             var resetBtn = function() { cloneBtn.textContent = 'Check for clones'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'clone_detector', ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'clone_detector', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
@@ -1323,16 +1476,25 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     /* ---- Service Focus check, scoped to the checked selection — a real background job ---- */
     if (serviceFocusBtn) {
         serviceFocusBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
-            var missing = rows.filter(function(cb) { return cb.dataset.focusMissing === '1'; });
-            if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for service focus.'); return; }
-            if (!confirm('Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for whether their homepage actually mentions '
-                + 'this niche, and whether they read as a specialist or a generalist. This is free but checks one site at a time, so it may '
-                + 'take a while for a large list. Continue?')) return;
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                msg = 'Check up to ' + ids.length.toLocaleString() + ' matching lead(s) for whether their homepage actually mentions this '
+                    + 'niche, and whether they read as a specialist or a generalist — leads already checked are skipped automatically. This '
+                    + 'is free but checks one site at a time, so it may take a long time for a large list. Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.focusMissing === '1'; });
+                if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) have already been checked for service focus.'); return; }
+                msg = 'Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for whether their homepage actually mentions '
+                    + 'this niche, and whether they read as a specialist or a generalist. This is free but checks one site at a time, so it may '
+                    + 'take a while for a large list. Continue?';
+            }
+            if (!confirm(msg)) return;
             serviceFocusBtn.disabled = true; serviceFocusBtn.textContent = 'Starting…';
             var resetBtn = function() { serviceFocusBtn.textContent = 'Check service focus'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'service_focus', ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'service_focus', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
@@ -1345,16 +1507,16 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     /* ---- bulk homepage-keyword verification, scoped to the checked selection — a real background job ---- */
     if (verifyBtn) {
         verifyBtn.addEventListener('click', function() {
-            var rows = selectedRows();
-            if (!rows.length) { alert('Select at least one lead first.'); return; }
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
             var phrase = verifyPhraseInput.value.trim();
             if (!phrase) { alert('Enter a word or phrase to check for first.'); return; }
-            if (!confirm('Check ' + rows.length + ' selected lead(s) for "' + phrase + '" on their homepage. This always re-checks every '
-                + 'selected lead (the phrase can change between runs) and is free, but checks one site at a time, so it may take a while '
-                + 'for a large selection. Continue?')) return;
+            if (!confirm('Check ' + ids.length.toLocaleString() + (allMatchingIds ? ' matching' : ' selected') + ' lead(s) for "' + phrase
+                + '" on their homepage. This always re-checks every selected lead (the phrase can change between runs) and is free, but '
+                + 'checks one site at a time, so it may take a while for a large selection. Continue?')) return;
             verifyBtn.disabled = true; verifyBtn.textContent = 'Starting…';
             var resetBtn = function() { verifyBtn.textContent = 'Verify homepage contains phrase'; updateSelectionUI(); };
-            var data = new URLSearchParams({ action: 'verify_keyword', phrase: phrase, ids: idsParam(rows), csrf_token: csrfToken });
+            var data = new URLSearchParams({ action: 'verify_keyword', phrase: phrase, ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 // sales_launch_keyword_verify_job() uses started/msg, NOT error, for an "already

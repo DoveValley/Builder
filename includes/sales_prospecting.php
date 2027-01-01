@@ -1691,6 +1691,25 @@ function sales_list_prospects(array $filters = []): array
 }
 
 /**
+ * Just the ids matching $filters — the "select all N leads matching the
+ * current filters, across every page" affordance needs every id to feed into
+ * sales_launch.php's explicit-ids bulk actions, not the ~20-column row data
+ * sales_list_prospects() returns for the table itself. No limit/offset: a
+ * plain list of ints is cheap even at tens of thousands of rows (unlike the
+ * full-row render that paginating sales.php's table was built to avoid).
+ * @return int[]
+ */
+function sales_list_prospect_ids(array $filters): array
+{
+    [$where, $params] = sales_prospects_where($filters);
+    $sql = 'SELECT id FROM sales_prospects';
+    if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+    $stmt = sales_db()->prepare($sql);
+    $stmt->execute($params);
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
  * Which states have ANY saved lead for a given niche, and when each was last
  * found — answers "have I covered Texas for septic yet" at a glance. Deliberately
  * just a read over sales_prospects, no separate tracking table: "searched" already
