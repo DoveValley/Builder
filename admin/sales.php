@@ -438,6 +438,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <input type="hidden" name="sort" value="<?= h($filters['sort']) ?>">
         <input type="hidden" name="dir" value="<?= h($filters['dir']) ?>">
         <a class="btn-sm-outline" href="sales_export.php?<?= h(http_build_query(array_filter($filters, fn($v) => $v !== ''))) ?>">Export CSV</a>
+        <a class="btn-sm-outline" href="sales.php?is_wordpress=" title="Resets every filter, including the WordPress:Yes default">Clear filters</a>
         <a class="btn-sm-outline" href="sales_add_lead.php">+ Add a lead</a>
         <a class="btn-sm-outline" href="sales_coverage.php">Search Coverage</a>
         <a class="btn-sm-outline" href="sales_jobs.php">Search Jobs</a>
