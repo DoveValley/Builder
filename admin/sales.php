@@ -26,6 +26,12 @@ if (!empty($_GET['refresh_categories'])) {
     exit;
 }
 
+// A filter as broad as "Foundation repair" + the default WordPress=yes view
+// matches 10,000+ leads — rendering that as one HTML table was 44MB/request
+// and effectively hung the page. Paginated here only; CSV export and the CLI
+// batch jobs call sales_list_prospects() directly and still get the whole set.
+const SALES_LIST_PAGE_SIZE = 200;
+
 $categories = sales_categories_cached();
 $keywordGroups = sales_keyword_groups_list();
 $states = sales_us_states();
@@ -55,7 +61,11 @@ $filters = [
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
-$rows = sales_list_prospects(array_filter($filters, fn($v) => $v !== ''));
+$cleanFilters = array_filter($filters, fn($v) => $v !== '');
+$totalRows  = sales_count_prospects($cleanFilters);
+$totalPages = max(1, (int) ceil($totalRows / SALES_LIST_PAGE_SIZE));
+$page       = max(1, min($totalPages, (int) ($_GET['page'] ?? 1)));
+$rows = sales_list_prospects($cleanFilters + ['limit' => SALES_LIST_PAGE_SIZE, 'offset' => ($page - 1) * SALES_LIST_PAGE_SIZE]);
 
 $knownNiches = sales_db()->query('SELECT DISTINCT niche FROM sales_prospects ORDER BY niche')->fetchAll(PDO::FETCH_COLUMN);
 require_once __DIR__ . '/../includes/sales_crm_demo.php';
@@ -82,6 +92,14 @@ function sales_sort_link(string $col, string $label, array $filters): string
     $q['sort'] = $col; $q['dir'] = $dir;
     $arrow = $filters['sort'] === $col ? ($filters['dir'] === 'desc' ? ' &darr;' : ' &uarr;') : '';
     return '<a href="sales.php?' . h(http_build_query(array_filter($q, fn($v) => $v !== ''))) . '">' . h($label) . $arrow . '</a>';
+}
+
+/** Same filter querystring as sales_sort_link(), with an explicit page number instead of sort/dir. */
+function sales_page_link(int $targetPage, string $label, array $filters, bool $disabled): string
+{
+    if ($disabled) return '<span class="btn-sm-outline" style="opacity:.4;pointer-events:none;">' . h($label) . '</span>';
+    $q = $filters; $q['page'] = $targetPage;
+    return '<a class="btn-sm-outline" href="sales.php?' . h(http_build_query(array_filter($q, fn($v) => $v !== ''))) . '">' . h($label) . '</a>';
 }
 ?>
 <!DOCTYPE html>
@@ -440,6 +458,13 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         Check leads in the table below (or use the header checkbox to select all currently shown), then
         click an action — each one only touches the leads you've checked, not the whole filtered list.
     </small>
+
+    <div class="sales-filters" style="align-items:center;">
+        <span><?= number_format($totalRows) ?> lead<?= $totalRows === 1 ? '' : 's' ?> match<?= $totalRows > 0 ? ', showing ' . number_format(($page - 1) * SALES_LIST_PAGE_SIZE + 1) . '-' . number_format(min($totalRows, $page * SALES_LIST_PAGE_SIZE)) : '' ?></span>
+        <?= sales_page_link($page - 1, '« Prev', $filters, $page <= 1) ?>
+        <span>Page <?= $page ?> of <?= $totalPages ?></span>
+        <?= sales_page_link($page + 1, 'Next »', $filters, $page >= $totalPages) ?>
+    </div>
 
     <table class="sales-table">
         <thead><tr>

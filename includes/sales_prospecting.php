@@ -1458,7 +1458,12 @@ function sales_get_prospect(int $id): ?array
     return $row ?: null;
 }
 
-function sales_list_prospects(array $filters = []): array
+/**
+ * Shared WHERE-builder for sales_list_prospects()/sales_count_prospects() — kept
+ * as one function so the two can never drift apart on what a given filter means.
+ * @return array{0: string[], 1: array}
+ */
+function sales_prospects_where(array $filters): array
 {
     $where = []; $params = [];
     foreach (['niche', 'state', 'is_wordpress'] as $key) {
@@ -1524,6 +1529,32 @@ function sales_list_prospects(array $filters = []): array
             array_push($params, ...$ids);
         }
     }
+    return [$where, $params];
+}
+
+/**
+ * Total rows matching $filters, ignoring sort/page — for pagination controls,
+ * so the page count reflects the full filtered set, not just the page shown.
+ */
+function sales_count_prospects(array $filters = []): int
+{
+    [$where, $params] = sales_prospects_where($filters);
+    $sql = 'SELECT COUNT(*) FROM sales_prospects';
+    if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
+    $stmt = sales_db()->prepare($sql);
+    $stmt->execute($params);
+    return (int) $stmt->fetchColumn();
+}
+
+/**
+ * $filters['limit']/['offset'] are opt-in — every existing caller (CSV export,
+ * the CLI batch jobs) omits them and keeps getting the whole filtered set, which
+ * is what those genuinely need. Only the interactive admin/sales.php table page
+ * passes them, to avoid rendering thousands of rows into one HTML response.
+ */
+function sales_list_prospects(array $filters = []): array
+{
+    [$where, $params] = sales_prospects_where($filters);
     $sql = 'SELECT * FROM sales_prospects';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
 
@@ -1531,6 +1562,15 @@ function sales_list_prospects(array $filters = []): array
     $sort = in_array($filters['sort'] ?? '', $allowedSort, true) ? $filters['sort'] : 'found_at';
     $dir  = (($filters['dir'] ?? 'desc') === 'asc') ? 'ASC' : 'DESC';
     $sql .= " ORDER BY $sort $dir";
+
+    if (!empty($filters['limit'])) {
+        $sql .= ' LIMIT ?';
+        $params[] = (int) $filters['limit'];
+        if (!empty($filters['offset'])) {
+            $sql .= ' OFFSET ?';
+            $params[] = (int) $filters['offset'];
+        }
+    }
 
     $stmt = sales_db()->prepare($sql);
     $stmt->execute($params);
