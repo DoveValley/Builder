@@ -333,7 +333,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
 </div>
 
 <div class="pc-card">
-    <h3 style="margin-top:0;">Saved leads (<?= count($rows) ?>)</h3>
+    <h3 style="margin-top:0;">Saved leads (<?= number_format($totalRows) ?>)</h3>
     <?php if ($filters['niche'] !== ''): ?>
         <?php
         $coverage = sales_niche_state_coverage($filters['niche']);
