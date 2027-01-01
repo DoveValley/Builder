@@ -119,7 +119,7 @@ function infra_http(string $method, string $url, array $opts = []): array
  * their own docs) explicitly warn that a burst near their rate ceiling causes
  * more errors than a steady flow at a lower concurrency does.
  *
- * @param array $jobs list of ['method'=>,'url'=>,'opts'=>[headers[],body,verify,timeout]]
+ * @param array $jobs list of ['method'=>,'url'=>,'opts'=>[headers[],body,verify,timeout,follow_redirects]]
  *   (same $opts shape infra_http() takes)
  * @return array same length/order as $jobs, each {code:int,raw:string,json:mixed,error:string}
  */
@@ -148,6 +148,13 @@ function infra_http_multi(array $jobs, int $concurrency): array
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
         ]);
+        // Same opt-in as infra_http() — see that function's own comment for the
+        // real incident (an ordinary http->https/no-www->www redirect read as
+        // "blocked" because the redirect response itself has an empty body).
+        if (!empty($opts['follow_redirects'])) {
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_MAXREDIRS, 5);
+        }
         if (array_key_exists('body', $opts)) {
             $body = is_string($opts['body']) ? $opts['body'] : json_encode($opts['body']);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);

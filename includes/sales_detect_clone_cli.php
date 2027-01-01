@@ -67,42 +67,58 @@ $done = 0; $foundCount = 0;
 $updSelf    = sales_db()->prepare('UPDATE sales_prospects SET clone_flag = :flag, clone_detail = :detail, clone_fingerprint = :fp, last_checked_at = :checked WHERE id = :id');
 $updSibling = sales_db()->prepare('UPDATE sales_prospects SET clone_flag = :flag, clone_detail = :detail WHERE id = :id');
 
-foreach ($rows as $row) {
-    $url = $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']);
-    $homepage = sales_fetch_homepage($url);
-    $sketch = sales_clone_sketch($homepage, $row['city']);
+require_once __DIR__ . '/../admin/infra/lib/http.php';
 
-    if ($sketch === null) {
-        // Couldn't sketch it (dead page, parked domain, too little content) —
-        // left blank (clone_flag stays '') rather than guessed at, so it's still
-        // eligible to retry later, same "blank means not yet checked" convention
-        // is_wordpress's own 'unknown' state follows elsewhere.
+// Homepage fetches are overlapped in batches (same curl_multi pattern as
+// sales_check_businesses_concurrent()) since that network round-trip is what
+// actually dominates this job's wall-clock time — the sibling match/DB-write
+// step per row stays sequential *within* a batch, in original order, so a pair
+// of mutual siblings fetched in the same batch still always sees the earlier
+// one's fingerprint already written before the later one is compared.
+foreach (array_chunk($rows, SALES_SITE_CHECK_CONCURRENCY) as $batch) {
+    $jobs = array_map(fn($row) => [
+        'method' => 'GET',
+        'url'    => $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']),
+        'opts'   => ['timeout' => 12, 'verify' => false, 'follow_redirects' => true],
+    ], $batch);
+    $homepages = infra_http_multi($jobs, SALES_SITE_CHECK_CONCURRENCY);
+
+    foreach ($batch as $bi => $row) {
+        $homepage = $homepages[$bi];
+        $sketch = sales_clone_sketch($homepage, $row['city']);
+
+        if ($sketch === null) {
+            // Couldn't sketch it (dead page, parked domain, too little content) —
+            // left blank (clone_flag stays '') rather than guessed at, so it's still
+            // eligible to retry later, same "blank means not yet checked" convention
+            // is_wordpress's own 'unknown' state follows elsewhere.
+            $done++;
+            $writeStatus('running', $done, $total, $foundCount);
+            continue;
+        }
+        $fp = sales_clone_sketch_encode($sketch);
+
+        $siblings = sales_clone_siblings($sketch, (int) $row['id']);
+        if ($siblings) {
+            $allDomains = array_merge([$row['domain']], array_column($siblings, 'domain'));
+            $detail = 'Matches template with: ' . implode(', ', array_diff($allDomains, [$row['domain']]));
+            $updSelf->execute([':flag' => 'flagged', ':detail' => $detail, ':fp' => $fp, ':checked' => gmdate('c'), ':id' => $row['id']]);
+            // Back-fill every sibling's own detail too, so each one's row lists its
+            // siblings too — approximate when overlap isn't transitive (A~B, B~C but
+            // not necessarily A~C), but still correct for the pairwise match that got
+            // each sibling flagged in the first place, and purely advisory text either way.
+            foreach ($siblings as $sib) {
+                $sibDomains = array_diff($allDomains, [$sib['domain']]);
+                $updSibling->execute([':flag' => 'flagged', ':detail' => 'Matches template with: ' . implode(', ', $sibDomains), ':id' => $sib['id']]);
+            }
+            $foundCount++;
+            $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'flagged', 'msg' => $detail];
+        } else {
+            $updSelf->execute([':flag' => 'clean', ':detail' => '', ':fp' => $fp, ':checked' => gmdate('c'), ':id' => $row['id']]);
+        }
         $done++;
         $writeStatus('running', $done, $total, $foundCount);
-        continue;
     }
-    $fp = sales_clone_sketch_encode($sketch);
-
-    $siblings = sales_clone_siblings($sketch, (int) $row['id']);
-    if ($siblings) {
-        $allDomains = array_merge([$row['domain']], array_column($siblings, 'domain'));
-        $detail = 'Matches template with: ' . implode(', ', array_diff($allDomains, [$row['domain']]));
-        $updSelf->execute([':flag' => 'flagged', ':detail' => $detail, ':fp' => $fp, ':checked' => gmdate('c'), ':id' => $row['id']]);
-        // Back-fill every sibling's own detail too, so each one's row lists its
-        // siblings too — approximate when overlap isn't transitive (A~B, B~C but
-        // not necessarily A~C), but still correct for the pairwise match that got
-        // each sibling flagged in the first place, and purely advisory text either way.
-        foreach ($siblings as $sib) {
-            $sibDomains = array_diff($allDomains, [$sib['domain']]);
-            $updSibling->execute([':flag' => 'flagged', ':detail' => 'Matches template with: ' . implode(', ', $sibDomains), ':id' => $sib['id']]);
-        }
-        $foundCount++;
-        $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'flagged', 'msg' => $detail];
-    } else {
-        $updSelf->execute([':flag' => 'clean', ':detail' => '', ':fp' => $fp, ':checked' => gmdate('c'), ':id' => $row['id']]);
-    }
-    $done++;
-    $writeStatus('running', $done, $total, $foundCount);
 }
 
 $writeStatus('done', $done, $total, $foundCount);

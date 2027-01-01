@@ -65,17 +65,30 @@ $total = count($rows);
 $done = 0; $foundCount = 0;
 $upd = sales_db()->prepare('UPDATE sales_prospects SET office_cities = :office_cities, last_checked_at = :checked WHERE id = :id');
 
-foreach ($rows as $row) {
-    $url = $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']);
-    $homepage = sales_fetch_homepage($url);
-    $cities = sales_detect_office_cities($homepage);
-    $upd->execute([':office_cities' => implode('; ', $cities), ':checked' => gmdate('c'), ':id' => $row['id']]);
-    if ($cities) {
-        $foundCount++;
-        $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => implode('; ', $cities)];
+require_once __DIR__ . '/../admin/infra/lib/http.php';
+
+// Homepage fetches overlapped in batches (same curl_multi pattern as
+// sales_check_businesses_concurrent()/the Clone Detector) — each row's write
+// is fully independent of every other row here, so there's no ordering
+// constraint at all, unlike the Clone Detector's sibling matching.
+foreach (array_chunk($rows, SALES_SITE_CHECK_CONCURRENCY) as $batch) {
+    $jobs = array_map(fn($row) => [
+        'method' => 'GET',
+        'url'    => $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']),
+        'opts'   => ['timeout' => 12, 'verify' => false, 'follow_redirects' => true],
+    ], $batch);
+    $homepages = infra_http_multi($jobs, SALES_SITE_CHECK_CONCURRENCY);
+
+    foreach ($batch as $bi => $row) {
+        $cities = sales_detect_office_cities($homepages[$bi]);
+        $upd->execute([':office_cities' => implode('; ', $cities), ':checked' => gmdate('c'), ':id' => $row['id']]);
+        if ($cities) {
+            $foundCount++;
+            $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => implode('; ', $cities)];
+        }
+        $done++;
+        $writeStatus('running', $done, $total, $foundCount);
     }
-    $done++;
-    $writeStatus('running', $done, $total, $foundCount);
 }
 
 $writeStatus('done', $done, $total, $foundCount);

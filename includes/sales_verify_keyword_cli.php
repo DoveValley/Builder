@@ -67,19 +67,31 @@ $total = count($rows);
 $done = 0; $foundCount = 0;
 $upd = sales_db()->prepare('UPDATE sales_prospects SET homepage_keyword = :phrase, homepage_keyword_match = :match, last_checked_at = :checked WHERE id = :id');
 
-foreach ($rows as $row) {
-    $url = $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']);
-    $homepage = sales_fetch_homepage($url);
-    $match = sales_check_homepage_keyword($homepage, $phrase) ? 'yes' : 'no';
-    $upd->execute([':phrase' => $phrase, ':match' => $match, ':checked' => gmdate('c'), ':id' => $row['id']]);
-    if ($match === 'yes') {
-        $foundCount++;
-        $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => 'found "' . $phrase . '"'];
-    } else {
-        $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'failed', 'msg' => 'not found'];
+require_once __DIR__ . '/../admin/infra/lib/http.php';
+
+// Homepage fetches overlapped in batches (same curl_multi pattern as
+// sales_check_businesses_concurrent()/the Clone Detector) — each row's write
+// is fully independent of every other row here, no ordering constraint.
+foreach (array_chunk($rows, SALES_SITE_CHECK_CONCURRENCY) as $batch) {
+    $jobs = array_map(fn($row) => [
+        'method' => 'GET',
+        'url'    => $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']),
+        'opts'   => ['timeout' => 12, 'verify' => false, 'follow_redirects' => true],
+    ], $batch);
+    $homepages = infra_http_multi($jobs, SALES_SITE_CHECK_CONCURRENCY);
+
+    foreach ($batch as $bi => $row) {
+        $match = sales_check_homepage_keyword($homepages[$bi], $phrase) ? 'yes' : 'no';
+        $upd->execute([':phrase' => $phrase, ':match' => $match, ':checked' => gmdate('c'), ':id' => $row['id']]);
+        if ($match === 'yes') {
+            $foundCount++;
+            $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => 'found "' . $phrase . '"'];
+        } else {
+            $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'failed', 'msg' => 'not found'];
+        }
+        $done++;
+        $writeStatus('running', $done, $total, $foundCount);
     }
-    $done++;
-    $writeStatus('running', $done, $total, $foundCount);
 }
 
 $writeStatus('done', $done, $total, $foundCount);

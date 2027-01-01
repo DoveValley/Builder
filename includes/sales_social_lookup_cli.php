@@ -77,45 +77,66 @@ $total = count($rows);
 $done = 0; $foundCount = 0;
 $upd = sales_db()->prepare('UPDATE sales_prospects SET bbb_rating = :bbb_rating, bbb_url = :bbb_url, bbb_accredited = :bbb_accredited, facebook_url = :facebook_url, last_checked_at = :checked WHERE id = :id');
 
-foreach ($rows as $row) {
-    $url = $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']);
+require_once __DIR__ . '/../admin/infra/lib/http.php';
 
-    $fbUrl = $row['facebook_url'];
-    if ($fbUrl === '') {
-        $homepage = sales_fetch_homepage($url);
-        $fbUrl = sales_find_facebook_url($homepage) ?? '';
-    }
-
-    $bbbUrl = $row['bbb_url'];
-    $bbbRating = $row['bbb_rating'];
-    $bbbAccredited = $row['bbb_accredited'];
-    if ($bbbUrl === '' && $dfsReady) {
-        $bbb = sales_find_bbb_profile($c, $row['business_name'], $row['city'], $row['state']);
-        $costDataforseoUsd += $bbb['cost'];
-        sales_log_cost($runId, 'dataforseo', 'bbb_lookup', $bbb['cost'], 'usd');
-        if ($bbb['url'] !== null) {
-            $bbbUrl = $bbb['url'];
-            $bbbRating = $bbb['rating'] ?? '';
-            $bbbAccredited = $bbb['accredited'] ?? '';
+// Only the free Facebook homepage fetch is batched concurrently (same pattern
+// as the Clone Detector/office backfill/keyword verify). The paid DataForSEO
+// BBB lookup below stays exactly as it was — one call at a time, in order,
+// logged to sales_cost_log the moment each returns — since there's no bulk
+// BBB-lookup helper yet and DataForSEO's SERP endpoints have their own
+// documented burst-vs-steady-rate behavior (see infra_http_multi()'s docblock).
+foreach (array_chunk($rows, SALES_SITE_CHECK_CONCURRENCY) as $batch) {
+    $jobs = []; $jobBatchIndex = []; // local job index => index within $batch
+    foreach ($batch as $bi => $row) {
+        if ($row['facebook_url'] === '') {
+            $jobs[] = [
+                'method' => 'GET',
+                'url'    => $row['website_url'] !== '' ? $row['website_url'] : ('https://' . $row['domain']),
+                'opts'   => ['timeout' => 12, 'verify' => false, 'follow_redirects' => true],
+            ];
+            $jobBatchIndex[] = $bi;
         }
     }
+    $homepages = $jobs ? infra_http_multi($jobs, SALES_SITE_CHECK_CONCURRENCY) : [];
+    $homepageByBatchIndex = array_combine($jobBatchIndex, $homepages);
 
-    $upd->execute([
-        ':bbb_rating' => $bbbRating, ':bbb_url' => $bbbUrl, ':bbb_accredited' => $bbbAccredited, ':facebook_url' => $fbUrl,
-        ':checked' => gmdate('c'), ':id' => $row['id'],
-    ]);
-    if ($bbbUrl !== '' || $fbUrl !== '') {
-        $foundCount++;
-        $parts = [];
-        if ($bbbUrl !== '') {
-            $bbbNote = trim($bbbRating . ($bbbAccredited === 'yes' ? ' accredited' : ($bbbAccredited === 'no' ? ' not accredited' : '')));
-            $parts[] = 'BBB' . ($bbbNote !== '' ? " ($bbbNote)" : '');
+    foreach ($batch as $bi => $row) {
+        $fbUrl = $row['facebook_url'];
+        if ($fbUrl === '') {
+            $fbUrl = sales_find_facebook_url($homepageByBatchIndex[$bi]) ?? '';
         }
-        if ($fbUrl !== '') $parts[] = 'Facebook';
-        $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => implode(' + ', $parts) . ' found'];
+
+        $bbbUrl = $row['bbb_url'];
+        $bbbRating = $row['bbb_rating'];
+        $bbbAccredited = $row['bbb_accredited'];
+        if ($bbbUrl === '' && $dfsReady) {
+            $bbb = sales_find_bbb_profile($c, $row['business_name'], $row['city'], $row['state']);
+            $costDataforseoUsd += $bbb['cost'];
+            sales_log_cost($runId, 'dataforseo', 'bbb_lookup', $bbb['cost'], 'usd');
+            if ($bbb['url'] !== null) {
+                $bbbUrl = $bbb['url'];
+                $bbbRating = $bbb['rating'] ?? '';
+                $bbbAccredited = $bbb['accredited'] ?? '';
+            }
+        }
+
+        $upd->execute([
+            ':bbb_rating' => $bbbRating, ':bbb_url' => $bbbUrl, ':bbb_accredited' => $bbbAccredited, ':facebook_url' => $fbUrl,
+            ':checked' => gmdate('c'), ':id' => $row['id'],
+        ]);
+        if ($bbbUrl !== '' || $fbUrl !== '') {
+            $foundCount++;
+            $parts = [];
+            if ($bbbUrl !== '') {
+                $bbbNote = trim($bbbRating . ($bbbAccredited === 'yes' ? ' accredited' : ($bbbAccredited === 'no' ? ' not accredited' : '')));
+                $parts[] = 'BBB' . ($bbbNote !== '' ? " ($bbbNote)" : '');
+            }
+            if ($fbUrl !== '') $parts[] = 'Facebook';
+            $results[] = ['city' => $row['domain'], 'state' => '', 'status' => 'ok', 'msg' => implode(' + ', $parts) . ' found'];
+        }
+        $done++;
+        $writeStatus('running', $done, $total, $foundCount);
     }
-    $done++;
-    $writeStatus('running', $done, $total, $foundCount);
 }
 
 $writeStatus('done', $done, $total, $foundCount);
