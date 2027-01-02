@@ -60,6 +60,7 @@ $filters = [
     'clone_flag'    => trim((string) ($_GET['clone_flag'] ?? '')),
     'service_relevance' => trim((string) ($_GET['service_relevance'] ?? '')),
     'service_focus' => trim((string) ($_GET['service_focus'] ?? '')),
+    'google_ads_flag' => trim((string) ($_GET['google_ads_flag'] ?? '')),
     'sort'          => trim((string) ($_GET['sort'] ?? 'found_at')),
     'dir'           => trim((string) ($_GET['dir'] ?? 'desc')),
 ];
@@ -425,6 +426,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                 '<strong>Min reviews</strong> — only show leads with at least this many Google reviews.',
                 '<strong>Relevance</strong> — does the homepage actually mention this niche at all (Related), or is it a mismatched result (Irrelevant)?',
                 '<strong>Focus</strong> — reads as a Specialist in this niche, or a Generalist that also does other trades?',
+                '<strong>Google Ads</strong> — is this lead\'s own domain currently running Google Ads, per Google\'s real Ads Transparency data? Checked via the "Check Google Ads" button below the results table.',
             ]) ?></span>
             <select name="niche" onchange="this.form.submit()">
                 <option value="">All categories</option>
@@ -467,6 +469,10 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                 <option value="not_checked" <?= $filters['service_focus'] === 'not_checked' ? 'selected' : '' ?>>Not checked / N/A</option>
                 <option value="specialist" <?= $filters['service_focus'] === 'specialist' ? 'selected' : '' ?>>Specialist</option>
                 <option value="generalist" <?= $filters['service_focus'] === 'generalist' ? 'selected' : '' ?>>Generalist</option>
+            </select>
+            <select name="google_ads_flag" onchange="this.form.submit()" title="Is this lead's own domain currently running Google Ads?">
+                <option value="">Google Ads: any</option>
+                <option value="yes" <?= $filters['google_ads_flag'] === 'yes' ? 'selected' : '' ?>>Yes</option>
             </select>
         </div>
         <div class="sales-filters sales-filters-row2">
@@ -522,6 +528,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         '<strong>Find BBB + Facebook</strong> — looks up a BBB profile (rating + link) and Facebook page for leads missing either.',
         '<strong>Check for clones</strong> — flags leads sharing a mass-produced site template with another saved lead (rank-and-rent networks).',
         '<strong>Check service focus</strong> — does the homepage actually mention this niche, and does it read as a specialist or a generalist that also does other trades?',
+        '<strong>Check Google Ads</strong> — is the lead\'s own domain currently running Google Ads, per Google\'s real Ads Transparency data? Skips leads checked in the last 30 days; real DataForSEO cost per lead checked.',
         '<strong>Verify homepage contains phrase</strong> — checks each selected lead\'s homepage for the phrase typed into the box.',
         '<strong>Build demos + printouts</strong> — builds a preview demo site and a printout for each selected lead.',
         'All of these run as a background job scoped only to the leads you\'ve checked — either on this page, or, via "Select all N matching leads" once every row on the page is checked, every lead matching the Filters bar across every page.',
@@ -539,6 +546,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         <button type="button" id="sales-bulk-social-btn" class="btn-sm-outline" disabled>Find BBB + Facebook</button>
         <button type="button" id="sales-clone-detector-btn" class="btn-sm-outline" disabled>Check for clones</button>
         <button type="button" id="sales-service-focus-btn" class="btn-sm-outline" disabled title="Does the homepage actually mention this niche, and is it a specialist or a generalist?">Check service focus</button>
+        <button type="button" id="sales-google-ads-btn" class="btn-sm-outline" disabled title="Is this lead's own domain currently running Google Ads, per Google's real Ads Transparency data?">Check Google Ads</button>
         <input type="text" id="sales-verify-phrase" placeholder="Phrase to check for, e.g. foundation repair" style="min-width:220px;">
         <button type="button" id="sales-verify-keyword-btn" class="btn-sm-outline" disabled>Verify homepage contains phrase</button>
         <button type="button" id="sales-build-demos-btn" class="btn-sm-outline" disabled>Build demos + printouts</button>
@@ -575,13 +583,14 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             <th>Clone Check</th>
             <th>Relevance</th>
             <th>Focus</th>
+            <th>Google Ads</th>
             <th>Status</th>
             <th>Notes</th>
             <th></th>
         </tr></thead>
         <tbody>
         <?php if (!$rows): ?>
-            <tr><td colspan="21" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
+            <tr><td colspan="22" style="text-align:center;color:var(--pc-muted,#52607a);">No leads yet — run a search above.</td></tr>
         <?php endif; ?>
         <?php foreach ($rows as $r): ?>
             <tr data-id="<?= (int) $r['id'] ?>">
@@ -594,7 +603,8 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                         data-bbb-missing="<?= $r['bbb_url'] === '' ? '1' : '0' ?>"
                         data-facebook-missing="<?= $r['facebook_url'] === '' ? '1' : '0' ?>"
                         data-clone-missing="<?= $r['clone_flag'] === '' ? '1' : '0' ?>"
-                        data-focus-missing="<?= $r['service_relevance'] === '' ? '1' : '0' ?>">
+                        data-focus-missing="<?= $r['service_relevance'] === '' ? '1' : '0' ?>"
+                        data-ads-missing="<?= $r['ad_activity_checked_at'] === '' ? '1' : '0' ?>">
                 </td>
                 <td><a href="sales_lead.php?id=<?= (int) $r['id'] ?>"><?= h($r['business_name']) ?></a></td>
                 <td><?= h(sales_category_label($r['niche'])) ?><?php if ($r['niche_keyword'] !== ''): ?>
@@ -637,6 +647,9 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
                     <span class="sales-pill sales-pill-yes" title="<?= h($r['service_relevance_detail']) ?>">Specialist</span>
                 <?php elseif ($r['service_focus'] === 'generalist'): ?>
                     <span class="sales-pill sales-pill-unknown" title="<?= h($r['service_focus_detail']) ?>">Generalist</span>
+                <?php else: ?>&mdash;<?php endif; ?></td>
+                <td><?php if ($r['google_ads_flag'] === 'yes'): ?>
+                    <span class="sales-pill sales-pill-yes" title="<?= h($r['google_ads_detail']) ?>">&#10003;</span>
                 <?php else: ?>&mdash;<?php endif; ?></td>
                 <td>
                     <select class="sales-status-select" data-id="<?= (int) $r['id'] ?>">
@@ -1072,6 +1085,12 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far were specialists.',
             stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
             pending: 'Starting&hellip;'
+        }[s.state] || s.state) : s.job_type === 'ad_activity' ? ({
+            running: 'Checking ' + s.done + ' of ' + s.total + ' leads for Google Ads&hellip; (' + s.found_new + ' running ads so far)',
+            done: 'Done — ' + s.found_new + ' of ' + s.total + ' leads are currently running Google Ads.',
+            failed: 'Finished with errors — ' + s.found_new + ' of ' + s.done + ' checked so far were running ads.',
+            stale: 'The check stopped unexpectedly (' + s.done + ' of ' + s.total + ' checked). Safe to start a new one.',
+            pending: 'Starting&hellip;'
         }[s.state] || s.state) : ({
             running: 'Searching ' + s.done + ' of ' + s.total + ' cities&hellip; (' + s.found_new + ' new, ' + s.skipped_known + ' already known)',
             done: 'Done — ' + s.found_new + ' new leads found, ' + s.skipped_known + ' already known.',
@@ -1218,6 +1237,7 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
         });
     });
 
+
     /* ---- inline status/notes/refresh on the results table ---- */
     document.querySelectorAll('.sales-status-select').forEach(function(el) {
         var prevValue = el.value;
@@ -1269,10 +1289,11 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
     var bulkSocialBtn = document.getElementById('sales-bulk-social-btn');
     var cloneBtn = document.getElementById('sales-clone-detector-btn');
     var serviceFocusBtn = document.getElementById('sales-service-focus-btn');
+    var googleAdsBtn = document.getElementById('sales-google-ads-btn');
     var verifyBtn = document.getElementById('sales-verify-keyword-btn');
     var verifyPhraseInput = document.getElementById('sales-verify-phrase');
     var buildDemosBtn = document.getElementById('sales-build-demos-btn');
-    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, serviceFocusBtn, verifyBtn, buildDemosBtn].filter(Boolean);
+    var actionButtons = [bulkRankBtn, backfillBtn, bulkSocialBtn, cloneBtn, serviceFocusBtn, googleAdsBtn, verifyBtn, buildDemosBtn].filter(Boolean);
 
     // Non-null = "every id matching the current filters," fetched once from the server —
     // not just what's checked on this page. Cleared by unchecking anything, changing page,
@@ -1495,6 +1516,38 @@ table.sales-table th.sales-check-col,table.sales-table td.sales-check-col{writin
             serviceFocusBtn.disabled = true; serviceFocusBtn.textContent = 'Starting…';
             var resetBtn = function() { serviceFocusBtn.textContent = 'Check service focus'; updateSelectionUI(); };
             var data = new URLSearchParams({ action: 'service_focus', ids: idsParam(ids), csrf_token: csrfToken });
+            fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
+                if (s.error) { alert(s.error); resetBtn(); return; }
+                if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }
+                progressCard.style.display = 'block';
+                poll(s.run_id);
+            }).catch(function(err) { alert('Could not reach the server to start the check: ' + err); resetBtn(); });
+        });
+    }
+
+    /* ---- Google Ads check, scoped to the checked selection — a real background job, real DataForSEO cost ---- */
+    if (googleAdsBtn) {
+        googleAdsBtn.addEventListener('click', function() {
+            var ids = currentIds();
+            if (!ids.length) { alert('Select at least one lead first.'); return; }
+            var msg;
+            if (allMatchingIds) {
+                var maxCost = (ids.length * 0.002).toFixed(2);
+                msg = 'Check up to ' + ids.length.toLocaleString() + ' matching lead(s) for whether their own domain is currently running '
+                    + 'Google Ads — leads checked in the last 30 days are skipped automatically. Up to $' + maxCost + ' at DataForSEO\'s '
+                    + 'documented $0.002/call rate (less if many were checked recently). Continue?';
+            } else {
+                var rows = selectedRows();
+                var missing = rows.filter(function(cb) { return cb.dataset.adsMissing === '1'; });
+                if (!missing.length) { alert('All ' + rows.length + ' selected lead(s) were checked for Google Ads in the last 30 days.'); return; }
+                var estCost = (missing.length * 0.002).toFixed(2);
+                msg = 'Check ' + missing.length + ' of ' + rows.length + ' selected lead(s) for whether their own domain is currently running '
+                    + 'Google Ads — about $' + estCost + ' at DataForSEO\'s documented $0.002/call rate. Continue?';
+            }
+            if (!confirm(msg)) return;
+            googleAdsBtn.disabled = true; googleAdsBtn.textContent = 'Starting…';
+            var resetBtn = function() { googleAdsBtn.textContent = 'Check Google Ads'; updateSelectionUI(); };
+            var data = new URLSearchParams({ action: 'ad_activity', ids: idsParam(ids), csrf_token: csrfToken });
             fetch('sales_launch.php', {method: 'POST', body: data}).then(function(r) { return r.json(); }).then(function(s) {
                 if (s.error) { alert(s.error); resetBtn(); return; }
                 if (s.started === false) { alert(s.msg || 'Could not start the check.'); resetBtn(); return; }

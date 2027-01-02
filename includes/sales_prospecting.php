@@ -204,6 +204,29 @@ function sales_db(): PDO
     if (!in_array('service_focus_detail', $existingCols, true)) {
         $db->exec('ALTER TABLE sales_prospects ADD COLUMN service_focus_detail TEXT DEFAULT ""');
     }
+    // Ad Activity check (see sales_launch_ad_activity_job()'s docblock) — is this
+    // LEAD'S OWN DOMAIN currently running Google Ads, per Google's real Ads
+    // Transparency data (sales_dataforseo_ads_search_many())? '' = not found running
+    // any (either never checked, or checked and none on record); 'yes' = at least one
+    // ad on record for this domain. google_ads_detail holds the most recent ad's
+    // title + last-shown date, for a human to judge how current it still is — no
+    // recency cutoff is baked into the flag itself; a lead checked long ago should be
+    // re-checked (ad_activity_checked_at) rather than trusted as still accurate.
+    // NOTE: an earlier version of this migration also added lsa_flag/lsa_detail
+    // (Local Services Ads) — dropped from scope, no reliable data source exists for
+    // it (confirmed 2027-01-02: every live-SERP method tried, old code and new,
+    // came back empty even for guaranteed-LSA categories). Two harmless orphan
+    // columns of that name may still exist on a database that ran the old
+    // migration; nothing reads or writes them.
+    if (!in_array('google_ads_flag', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN google_ads_flag TEXT DEFAULT ""');
+    }
+    if (!in_array('google_ads_detail', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN google_ads_detail TEXT DEFAULT ""');
+    }
+    if (!in_array('ad_activity_checked_at', $existingCols, true)) {
+        $db->exec('ALTER TABLE sales_prospects ADD COLUMN ad_activity_checked_at TEXT DEFAULT ""');
+    }
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_niche_state ON sales_prospects(niche, state)');
     $db->exec('CREATE INDEX IF NOT EXISTS idx_sales_prospects_status ON sales_prospects(status)');
     // A saved keyword GROUP: a stable display name (e.g. "Digital Marketing Agency") plus
@@ -762,6 +785,79 @@ function sales_dataforseo_search_many(array $c, array $cities, bool $isCategory,
         if (isset($items[0]['items']) && is_array($items[0]['items'])) $items = $items[0]['items'];
         return ['ok' => true, 'msg' => '', 'items' => $items, 'cost' => $r['cost']];
     }, $raw);
+}
+
+/**
+ * Per-DOMAIN Google Ads check via serp/google/ads_advertisers' sibling
+ * endpoint, serp/google/ads_search/live/advanced — real data from Google's own
+ * Ads Transparency platform (adstransparency.google.com), not a live-rendered
+ * SERP. This replaces an earlier design that searched each city's organic
+ * SERP for type='paid'/'local_services' items: confirmed live 2027-01-02 that
+ * approach returns ZERO ad data on this DataForSEO account even for
+ * guaranteed-to-be-running-ads queries ("personal injury lawyer" in Los
+ * Angeles) — true of the OLD proven infra_serp_fetch() too, not just new code,
+ * so it's Google suppressing ad rendering for automated/proxy traffic, not a
+ * bug. ads_advertisers (keyword-based, "who's advertising for X") was also
+ * tried and rejected: it only accepts NATIONAL location codes (a real city
+ * code and a real state code were both rejected live), and most results carry
+ * an advertiser TITLE with no domain to match against a saved lead. ads_search
+ * with `target=domain` has neither problem — it answers the question this
+ * tool actually needs ("is THIS domain running ads") directly, no location
+ * targeting or name-matching required.
+ *
+ * `target` must be the bare host, no `www.` — confirmed live: www.geico.com
+ * returned empty while geico.com (same site) returned 40 real ads.
+ * sales_normalize_domain() already strips it.
+ *
+ * A domain with no ad history isn't an error, it's the single most common
+ * real answer — DataForSEO reports it as task status_code 40102 "No Search
+ * Results," which infra_kw_dfs_interpret() (shared by every DataForSEO caller)
+ * treats as ok:false like any other failure. Re-interpreted to ok:true/empty
+ * here rather than changing the shared interpreter for every other caller.
+ *
+ * @param string[] $domains bare hosts, no scheme/www
+ * @return array<string,array{ok:bool,msg:string,items:array,cost:float}> keyed by domain, same domains as input
+ */
+function sales_dataforseo_ads_search_many(array $c, array $domains, int $concurrency): array
+{
+    $domains = array_values(array_unique(array_filter($domains)));
+    $tasks = array_map(fn($domain) => ['target' => $domain, 'language_code' => 'en'], $domains);
+    $raw = infra_kw_dfs_post_many($c, 'serp/google/ads_search/live/advanced', $tasks, $concurrency);
+
+    $out = [];
+    foreach ($domains as $i => $domain) {
+        $r = $raw[$i];
+        if (!$r['ok'] && str_contains($r['msg'], 'No Search Results')) {
+            $out[$domain] = ['ok' => true, 'msg' => '', 'items' => [], 'cost' => $r['cost']];
+            continue;
+        }
+        if (!$r['ok']) {
+            $out[$domain] = ['ok' => false, 'msg' => $r['msg'], 'items' => [], 'cost' => $r['cost']];
+            continue;
+        }
+        $items = $r['result'];
+        if (isset($items[0]['items']) && is_array($items[0]['items'])) $items = $items[0]['items'];
+        $out[$domain] = ['ok' => true, 'msg' => '', 'items' => $items, 'cost' => $r['cost']];
+    }
+    return $out;
+}
+
+/**
+ * Turns one domain's raw ads_search items into the two sales_prospects columns.
+ * Presence of ANY item on record = 'yes' — no recency cutoff is applied here
+ * (see the google_ads_flag migration comment for why); detail carries the most
+ * recently-shown ad's date and title so a human can judge currency at a glance.
+ * @return array{flag:string,detail:string} flag is '' or 'yes'
+ */
+function sales_classify_ad_activity(array $items): array
+{
+    if (!$items) return ['flag' => '', 'detail' => ''];
+    usort($items, fn($a, $b) => strcmp((string) ($b['last_shown'] ?? ''), (string) ($a['last_shown'] ?? '')));
+    $top = $items[0];
+    $shown = (string) ($top['last_shown'] ?? '');
+    $title = (string) ($top['title'] ?? '');
+    $detail = trim(($shown !== '' ? 'Last seen ' . substr($shown, 0, 10) : 'Seen on record') . ($title !== '' ? " — \"$title\"" : ''));
+    return ['flag' => 'yes', 'detail' => $detail];
 }
 
 /**
@@ -1571,7 +1667,7 @@ function sales_get_prospect(int $id): ?array
 function sales_prospects_where(array $filters): array
 {
     $where = []; $params = [];
-    foreach (['niche', 'state', 'is_wordpress'] as $key) {
+    foreach (['niche', 'state', 'is_wordpress', 'google_ads_flag'] as $key) {
         if (!empty($filters[$key])) { $where[] = "$key = ?"; $params[] = $filters[$key]; }
     }
     // Multi-select — one or more statuses at once (e.g. "New" + "Contacted"
@@ -2057,6 +2153,41 @@ function sales_launch_service_focus_job(array $filters): array
         }
         $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
         $script = __DIR__ . '/sales_detect_service_focus_cli.php';
+        $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
+        ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
+        return ['run_id' => $runId, 'started' => true, 'msg' => ''];
+    });
+}
+
+/**
+ * Launches includes/sales_detect_ad_activity_cli.php detached — for each
+ * SAVED lead matching $filters, checks whether ITS OWN domain is running
+ * Google Ads via sales_dataforseo_ads_search_many() (Google's real Ads
+ * Transparency data, see that function's docblock for why this replaced an
+ * earlier per-city live-SERP design that didn't work). Same shape as
+ * sales_launch_service_focus_job() — a bulk check over an id/filter set, not
+ * a new-lead discovery search — NOT sales_launch_job()'s cities-file pattern;
+ * there is no city/niche-keyword input here, it checks leads already on file.
+ * Same launch lock (one background job of any kind at a time).
+ * @param array $filters sales_list_prospects()-shaped filters, normally just {ids:[...]}
+ * @return array{run_id:string,started:bool,msg:string}
+ */
+function sales_launch_ad_activity_job(array $filters): array
+{
+    require_once __DIR__ . '/multisite/batch.php';
+
+    $dir = sales_runs_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
+        return ['run_id' => '', 'started' => false, 'msg' => 'Could not create the job directory.'];
+    }
+
+    return ms_with_launch_lock($dir . '/.lock', function () use ($dir, $filters) {
+        $active = ms_active_run($dir . '/runs');
+        if ($active) {
+            return ['run_id' => $active['run_id'], 'started' => false, 'msg' => 'A search or backfill is already running.'];
+        }
+        $runId  = gmdate('Ymd-His') . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+        $script = __DIR__ . '/sales_detect_ad_activity_cli.php';
         $args = ['--run-id=' . $runId, '--filters=' . json_encode($filters)];
         ms_launch_job_now($dir, '__SALES_DONE__', $script, $args);
         return ['run_id' => $runId, 'started' => true, 'msg' => ''];

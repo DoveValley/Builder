@@ -1,6 +1,6 @@
 <?php
 /**
- * admin/sales_launch.php — JSON endpoint for the New Search form, six actions:
+ * admin/sales_launch.php — JSON endpoint for the New Search form, seven actions:
  *   - GET  action=search_cities: read-only city-picker lookup (no CSRF needed,
  *     same reasoning admin/sales_export.php's GET already uses).
  *   - GET  action=cities_near: the N nearest cities to a given lat/lng — the
@@ -41,7 +41,13 @@
  *     yet checked, does its homepage actually mention this niche at all
  *     (service_relevance), and if so, does it read as a specialist or a
  *     generalist that also does other trades (service_focus).
- *   All six bulk actions above take `ids` (JSON array of sales_prospects ids —
+ *   - POST action=ad_activity: launches includes/sales_detect_ad_activity_cli.php
+ *     detached via sales_launch_ad_activity_job() — for every checked lead not
+ *     checked in the last 30 days, is ITS OWN domain currently running Google
+ *     Ads, per Google's real Ads Transparency data (not a city/keyword search —
+ *     there is no reliable way to detect this live from a simulated SERP, see
+ *     sales_dataforseo_ads_search_many()'s docblock).
+ *   All seven bulk actions above take `ids` (JSON array of sales_prospects ids —
  *   the results table's row checkboxes), NOT the dropdown filters above the
  *   table — a past bug here (the filters were silently dropped, see commit
  *   51730693) had these launches re-matching the FULL unfiltered table; scoping
@@ -50,7 +56,7 @@
  *   - POST preview=1: validates inputs and returns the cost estimate, nothing launched.
  *   - POST (default): validates inputs and launches includes/sales_prospecting_cli.php
  *     detached via sales_launch_job(). Mirrors admin/save.php's CSRF check exactly.
- * All eight folded into one file rather than eight, per the plan's file-count discipline.
+ * All folded into one file rather than one-per-action, per the plan's file-count discipline.
  */
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/functions.php';
@@ -126,6 +132,7 @@ if (($_GET['action'] ?? '') === 'matching_ids') {
         'clone_flag'         => trim((string) ($_GET['clone_flag'] ?? '')),
         'service_relevance'  => trim((string) ($_GET['service_relevance'] ?? '')),
         'service_focus'      => trim((string) ($_GET['service_focus'] ?? '')),
+        'google_ads_flag'    => trim((string) ($_GET['google_ads_flag'] ?? '')),
     ];
     $ids = sales_list_prospect_ids(array_filter($filters, fn($v) => $v !== ''));
     echo json_encode(['ids' => $ids, 'total' => count($ids)]);
@@ -209,6 +216,44 @@ if (($_POST['action'] ?? '') === 'clone_detector') {
     exit;
 }
 
+if (($_POST['action'] ?? '') === 'ad_activity') {
+    $ids = sales_launch_ids_from_post();
+    if (!$ids) { echo json_encode(['error' => 'Select at least one lead first.']); exit; }
+    echo json_encode(sales_launch_ad_activity_job(['ids' => $ids]));
+    exit;
+}
+
+/**
+ * Shared by the default search launch below — takes the New Search
+ * city-picker payload. Resolves city_id server-side, not trusted from the
+ * browser — the city-picker endpoints already return a real `id` from
+ * fleet.db's cities table, but this payload never asked the client to
+ * round-trip it, so it's looked up fresh here for the search-coverage ledger
+ * (sales_coverage_mark_searched()).
+ * @return array each {city,state,ss,lat,lng,radius_km,city_id}
+ */
+function sales_clean_cities_from_post(array $cities): array
+{
+    $clean = [];
+    foreach ($cities as $city) {
+        $ss = strtoupper(trim((string) ($city['ss'] ?? '')));
+        $name = trim((string) ($city['city'] ?? ''));
+        $lat = (string) ($city['lat'] ?? '');
+        $lng = (string) ($city['lng'] ?? '');
+        if ($name === '' || !isset(sales_us_states()[$ss]) || $lat === '' || $lng === '') continue;
+        $clean[] = [
+            'city'      => $name,
+            'state'     => (string) ($city['state'] ?? $ss),
+            'ss'        => $ss,
+            'lat'       => $lat,
+            'lng'       => $lng,
+            'radius_km' => max(1, min(100000, (int) ($city['radius_km'] ?? 20))),
+            'city_id'   => sales_city_id_for($name, $ss) ?? '',
+        ];
+    }
+    return $clean;
+}
+
 $nicheInput = trim((string) ($_POST['niche'] ?? ''));
 $keywordInput = trim((string) ($_POST['keyword'] ?? ''));
 $businessesPerCity = max(1, min(1000, (int) ($_POST['businesses_per_city'] ?? 20)));
@@ -216,28 +261,7 @@ $domainRankEnabled = !empty($_POST['domain_rank']);
 $domainContains = trim((string) ($_POST['domain_contains'] ?? ''));
 
 $cities = json_decode((string) ($_POST['cities'] ?? ''), true);
-$cities = is_array($cities) ? $cities : [];
-$cleanCities = [];
-foreach ($cities as $city) {
-    $ss = strtoupper(trim((string) ($city['ss'] ?? '')));
-    $name = trim((string) ($city['city'] ?? ''));
-    $lat = (string) ($city['lat'] ?? '');
-    $lng = (string) ($city['lng'] ?? '');
-    if ($name === '' || !isset(sales_us_states()[$ss]) || $lat === '' || $lng === '') continue;
-    $cleanCities[] = [
-        'city'      => $name,
-        'state'     => (string) ($city['state'] ?? $ss),
-        'ss'        => $ss,
-        'lat'       => $lat,
-        'lng'       => $lng,
-        'radius_km' => max(1, min(100000, (int) ($city['radius_km'] ?? 20))),
-        // Resolved server-side, not trusted from the browser — the city-picker
-        // endpoints already return a real `id` from fleet.db's cities table, but
-        // this payload never asked the client to round-trip it, so it's looked up
-        // fresh here for the search-coverage ledger (sales_coverage_mark_searched()).
-        'city_id'   => sales_city_id_for($name, $ss) ?? '',
-    ];
-}
+$cleanCities = sales_clean_cities_from_post(is_array($cities) ? $cities : []);
 
 if ($nicheInput === '') { echo json_encode(['error' => 'Enter a business category or keyword group.']); exit; }
 if (!$cleanCities) { echo json_encode(['error' => 'Add at least one city.']); exit; }
